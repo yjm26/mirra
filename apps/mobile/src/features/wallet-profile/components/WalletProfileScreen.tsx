@@ -42,6 +42,7 @@ const RANGES = [
   { value: '24h', label: '24h' },
   { value: '7d', label: '7d' },
   { value: '30d', label: '30d' },
+  { value: 'all', label: 'All' },
 ] as const;
 const LISTS = [
   { value: 'tokens', label: 'Tokens' },

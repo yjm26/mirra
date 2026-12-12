@@ -13,6 +13,7 @@ const RANGES = [
   { value: '24h', label: '24h' },
   { value: '7d', label: '7d' },
   { value: '30d', label: '30d' },
+  { value: 'all', label: 'All' },
 ] as const;
 
 const month = (ms: number) => new Date(ms).toLocaleDateString('en-US', { month: 'short', year: 'numeric' });
@@ -22,7 +23,7 @@ export function ProfileScreen() {
   const { username, walletAddress, followed, joinedAt } = useSession();
   const q = useWalletProfile(walletAddress ?? '');
   const p = walletAddress ? q.data : undefined;
-  const [range, setRange] = useState<'24h' | '7d' | '30d'>('7d');
+  const [range, setRange] = useState<'24h' | '7d' | '30d' | 'all'>('7d');
   const [list, setList] = useState<'positions' | 'activity'>('positions');
   const [at, setAt] = useState<number | null>(null);
   const s = p?.stats[range];

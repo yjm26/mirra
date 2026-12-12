@@ -69,7 +69,7 @@ export async function walletProfile(db: Db, wallet: string, now = Date.now()) {
     tags,
     copyScore,
     avgHoldMins: medHoldMins,
-    stats: { '24h': rangeStats(positions, swaps, 1, now), '7d': rangeStats(positions, swaps, 7, now), '30d': rangeStats(positions, swaps, 30, now) },
+    stats: { '24h': rangeStats(positions, swaps, 1, now), '7d': rangeStats(positions, swaps, 7, now), '30d': rangeStats(positions, swaps, 30, now), all: rangeStats(positions, swaps, (now - (st?.oldest_ts ?? now - 30 * 86_400_000)) / 86_400_000 + 1, now) },
     topTokens,
     holdings: priced.slice(0, 15).map((h) => {
       const t = tokens.get(h.mint);
