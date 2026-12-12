@@ -1,0 +1,13 @@
+{
+  "name": "mirra",
+  "private": true,
+  "packageManager": "pnpm@10.8.1",
+  "scripts": {
+    "mobile": "pnpm --filter @mirra/mobile start",
+    "web": "pnpm --filter @mirra/mobile web",
+    "server": "pnpm --filter @mirra/server dev",
+    "typecheck": "pnpm -r typecheck",
+    "lint": "pnpm -r lint",
+    "test": "pnpm -r test"
+  }
+}

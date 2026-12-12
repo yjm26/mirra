@@ -1,0 +1,52 @@
+import { label } from '../wallets/labels.ts';
+import { topTraders, trending, type TokenRef, type Trader } from './market.ts';
+
+// Leaderboard: the best traders across today's trending Solana tokens, from CoinGecko top traders.
+export const BOARD = {
+  tokens: 10, // trending tokens to scan
+  maxTrades: 3000, // more swaps than this on one token reads as a market-making bot
+  minBoughtUsd: 200, // dust traders and airdrop sellers are skipped
+};
+
+export type BoardRow = { address: string; label: string | null; realizedUsd: number; unrealizedUsd: number; tokens: number; winRate: number; trades: number; best: { token: TokenRef; realizedUsd: number } };
+export type TopTrade = { id: string; trader: string; traderAddress: string; token: TokenRef; open: boolean; pnlUsd: number };
+
+const isBot = (t: Trader) => t.buys + t.sells > BOARD.maxTrades;
+const counts = (t: Trader) => t.boughtUsd >= BOARD.minBoughtUsd && !isBot(t);
+
+async function scan() {
+  const toks = (await trending()).slice(0, BOARD.tokens);
+  const lists = await Promise.all(toks.map((m) => topTraders(m.token.address).then((t) => ({ token: m.token, traders: t.filter(counts) })).catch(() => ({ token: m.token, traders: [] as Trader[] }))));
+  return lists;
+}
+
+export async function leaderboard(): Promise<BoardRow[]> {
+  const by = new Map<string, BoardRow>();
+  for (const { token, traders } of await scan()) {
+    for (const t of traders) {
+      const r = by.get(t.address) ?? { address: t.address, label: label(t.address), realizedUsd: 0, unrealizedUsd: 0, tokens: 0, winRate: 0, trades: 0, best: { token, realizedUsd: -Infinity } };
+      r.realizedUsd += t.realizedUsd;
+      r.unrealizedUsd += t.unrealizedUsd ?? 0;
+      r.tokens += 1;
+      r.winRate += t.realizedUsd > 0 ? 1 : 0; // wins for now, turned into a rate below
+      r.trades += t.buys + t.sells;
+      if (t.realizedUsd > r.best.realizedUsd) r.best = { token, realizedUsd: t.realizedUsd };
+      by.set(t.address, r);
+    }
+  }
+  return [...by.values()]
+    .map((r) => ({ ...r, winRate: r.winRate / r.tokens }))
+    .sort((a, b) => b.realizedUsd - a.realizedUsd)
+    .slice(0, 50);
+}
+
+export async function topTrades(): Promise<TopTrade[]> {
+  const rows: TopTrade[] = [];
+  for (const { token, traders } of await scan()) {
+    const t = traders[0];
+    if (!t) continue;
+    const name = label(t.address) ?? `${t.address.slice(0, 4)}…${t.address.slice(-4)}`;
+    rows.push({ id: `${token.address}:${t.address}`, trader: name, traderAddress: t.address, token, open: (t.balance ?? 0) > 0 && (t.unrealizedUsd ?? 0) !== 0, pnlUsd: t.realizedUsd + (t.unrealizedUsd ?? 0) });
+  }
+  return rows.sort((a, b) => b.pnlUsd - a.pnlUsd).slice(0, 8);
+}

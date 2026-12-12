@@ -1,0 +1,162 @@
+import type { Db } from '../db/db.ts';
+import { assetsByOwner } from '../sources/helius.ts';
+import type { Swap } from './parse.ts';
+import { buildPositions, usableValue } from './positions.ts';
+import { rangeStats } from './stats.ts';
+import { analyzeWallet } from './tags.ts';
+import { getTokens } from './tokens.ts';
+import { syncFresh, syncOrigin, syncState } from './sync.ts';
+
+type SwapRow = { signature: string; ts: number; mint: string; side: 'buy' | 'sell'; amount: number; quote: 'SOL' | 'USD'; quote_amount: number; usd: number; venue: string | null };
+
+export const loadSwaps = (db: Db, wallet: string, since: number): Swap[] =>
+  (db.prepare('SELECT * FROM swaps WHERE wallet = ? AND ts >= ? ORDER BY ts ASC').all(wallet, since) as SwapRow[]).map((r) => ({
+    signature: r.signature,
+    ts: r.ts,
+    mint: r.mint,
+    side: r.side,
+    amount: r.amount,
+    quote: r.quote,
+    quoteAmount: r.quote_amount,
+    usd: r.usd,
+    venue: r.venue,
+  }));
+
+const tokenOut = (mint: string, t: { symbol: string | null; name: string | null; image: string | null } | undefined) => ({ address: mint, symbol: t?.symbol ?? mint.slice(0, 4), name: t?.name ?? 'Unknown token', imageUrl: t?.image ?? null });
+
+async function holdingsOf(wallet: string) {
+  try {
+    const r = await assetsByOwner(wallet);
+    const sol = (r.nativeBalance?.lamports ?? 0) / 1e9;
+    const items = r.items
+      .filter((a) => (a.token_info?.balance ?? 0) > 0)
+      .map((a) => ({ mint: a.id, amount: (a.token_info!.balance ?? 0) / 10 ** (a.token_info!.decimals ?? 0), valueUsd: a.token_info!.price_info?.total_price ?? null, supplyRaw: a.token_info!.supply ?? null, balanceRaw: a.token_info!.balance ?? 0, symbol: a.token_info!.symbol ?? a.content?.metadata?.symbol ?? null }));
+    return { sol, solUsd: r.nativeBalance?.total_price ?? null, items };
+  } catch (e) {
+    console.warn('holdings failed', (e as Error).message);
+    return { sol: null, solUsd: null, items: [] };
+  }
+}
+
+// Everything the profile screen shows, computed from the synced history.
+export async function walletProfile(db: Db, wallet: string, now = Date.now()) {
+  const [, , held] = await Promise.all([syncFresh(db, wallet), syncOrigin(db, wallet).catch((e: Error) => console.warn('origin failed', e.message)), holdingsOf(wallet)]);
+  const st = syncState(db, wallet);
+  const swaps = loadSwaps(db, wallet, now - 30 * 86_400_000);
+  // Helius prices only the bigger tokens; CoinGecko fills in memecoins (first 60 held).
+  const tokens = await getTokens(db, [...swaps.map((s) => s.mint), ...held.items.slice(0, 60).map((h) => h.mint)]);
+  const priced = held.items
+    .map((h) => ({ ...h, valueUsd: tokens.has(h.mint) ? usableValue(tokens.get(h.mint), h.amount) : (h.valueUsd ?? 0) }))
+    .filter((h) => h.valueUsd >= 1)
+    .sort((a, b) => b.valueUsd - a.valueUsd);
+  const positions = buildPositions(swaps, tokens, now);
+  const portfolioUsd = (held.solUsd ?? 0) + priced.reduce((a, h) => a + h.valueUsd, 0);
+  const { tags, copyScore, medHoldMins } = analyzeWallet(positions, swaps, portfolioUsd, now, st?.tx_count ?? 0);
+
+  const topTokens = positions
+    .filter((p) => !p.partial && (p.sells > 0 || p.unrealizedUsd))
+    .sort((a, b) => Math.abs(b.realizedUsd) - Math.abs(a.realizedUsd))
+    .slice(0, 10)
+    .map((p) => ({ token: tokenOut(p.mint, tokens.get(p.mint)), pnlUsd: p.realizedUsd, roi: p.roi, unrealizedUsd: p.unrealizedUsd, open: !p.closed }));
+
+  return {
+    address: wallet,
+    firstSeen: st?.first_seen ?? null,
+    coverage: { from: st?.oldest_ts ?? null, complete: !!st?.complete, transactions: st?.tx_count ?? 0, syncedAt: st?.synced_at ?? null },
+    sol: held.sol,
+    solUsd: held.solUsd,
+    portfolioUsd,
+    tags,
+    copyScore,
+    avgHoldMins: medHoldMins,
+    stats: { '7d': rangeStats(positions, swaps, 7, now), '30d': rangeStats(positions, swaps, 30, now) },
+    topTokens,
+    holdings: priced.slice(0, 15).map((h) => {
+      const t = tokens.get(h.mint);
+      return { token: tokenOut(h.mint, t ?? { symbol: h.symbol, name: null, image: null }), amount: h.amount, valueUsd: h.valueUsd, supplyPct: h.supplyRaw ? h.balanceRaw / h.supplyRaw : null };
+    }),
+  };
+}
+
+// Newest swaps first, with market cap at the time and how much of supply the wallet held after.
+// Trades, newest first, each with the wallet's position in that token right now.
+export async function walletFeed(db: Db, wallet: string, limit = 50, now = Date.now(), sync = true) {
+  if (sync) await syncFresh(db, wallet);
+  const swaps = loadSwaps(db, wallet, now - 30 * 86_400_000);
+  const tokens = await getTokens(db, [...new Set(swaps.slice(-limit).map((s) => s.mint))]);
+  const pos = new Map(buildPositions(swaps.filter((s) => tokens.has(s.mint)), tokens, now).map((p) => [p.mint, p]));
+  const qty = new Map<string, number>();
+  const rows = swaps.map((s) => {
+    const q = Math.max(0, (qty.get(s.mint) ?? 0) + (s.side === 'buy' ? s.amount : -s.amount));
+    qty.set(s.mint, q);
+    const t = tokens.get(s.mint);
+    const p = pos.get(s.mint);
+    return {
+      id: s.signature + s.mint,
+      wallet,
+      signature: s.signature,
+      side: s.side,
+      token: tokenOut(s.mint, t),
+      amount: s.amount,
+      quote: s.quote,
+      quoteAmount: s.quoteAmount,
+      totalUsd: s.usd,
+      mcUsd: t?.supply && s.amount ? (s.usd / s.amount) * t.supply : null,
+      holdPct: q <= 0 ? null : t?.supply ? q / t.supply : null,
+      venue: s.venue,
+      at: s.ts,
+      position: p ? { valueUsd: p.closed ? 0 : usableValue(t, p.qty), pnlUsd: p.realizedUsd + p.unrealizedUsd, open: !p.closed } : null,
+    };
+  });
+  return rows.slice(-limit).reverse();
+}
+
+// One feed across many wallets. Wallets with saved history answer now; the rest sync in the background.
+export async function multiFeed(db: Db, wallets: string[], limit = 60) {
+  const lists = await Promise.all(
+    wallets.map(async (w) => {
+      if (!syncState(db, w)?.newest_sig) {
+        syncFresh(db, w).catch((e: Error) => console.warn('feed sync failed', w.slice(0, 6), e.message));
+        return [];
+      }
+      syncFresh(db, w).catch(() => {});
+      return walletFeed(db, w, 15, Date.now(), false).catch(() => []);
+    }),
+  );
+  return lists
+    .flat()
+    .sort((a, b) => b.at - a.at)
+    .slice(0, limit);
+}
+
+// One wallet on one token: the position now and every trade, newest first.
+export async function walletToken(db: Db, wallet: string, mint: string, now = Date.now()) {
+  await syncFresh(db, wallet);
+  const swaps = loadSwaps(db, wallet, now - 30 * 86_400_000).filter((s) => s.mint === mint);
+  const tokens = await getTokens(db, [mint]);
+  const t = tokens.get(mint);
+  const p = buildPositions(swaps, tokens, now)[0];
+  const buys = swaps.filter((s) => s.side === 'buy');
+  const boughtQty = buys.reduce((a, s) => a + s.amount, 0);
+  const boughtUsd = buys.reduce((a, s) => a + s.usd, 0);
+  return {
+    token: tokenOut(mint, t),
+    priceUsd: t?.priceUsd ?? null,
+    position: p
+      ? {
+          qty: p.qty,
+          valueUsd: p.closed ? 0 : usableValue(t, p.qty),
+          investedUsd: boughtUsd,
+          avgEntryUsd: boughtQty ? boughtUsd / boughtQty : null,
+          realizedUsd: p.realizedUsd,
+          unrealizedUsd: p.unrealizedUsd,
+          pnlUsd: p.realizedUsd + p.unrealizedUsd,
+          roi: boughtUsd ? (p.realizedUsd + p.unrealizedUsd) / boughtUsd : null,
+          open: !p.closed,
+        }
+      : null,
+    trades: swaps
+      .map((s) => ({ id: s.signature, side: s.side, usd: s.usd, amount: s.amount, at: s.ts, mcUsd: t?.supply && s.amount ? (s.usd / s.amount) * t.supply : null }))
+      .reverse(),
+  };
+}

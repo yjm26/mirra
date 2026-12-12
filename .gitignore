@@ -1,0 +1,22 @@
+node_modules/
+.env
+.env.*
+!.env.example
+dist/
+build/
+.expo/
+web-build/
+android/
+ios/
+*.apk
+*.keystore
+*.db
+coverage/
+.DS_Store
+*.db-shm
+*.db-wal
+apps/server/data/
+# Switzer (Fontshare) may not be redistributed; fetched by apps/mobile/scripts/fetch-fonts.mjs
+apps/mobile/assets/fonts/Switzer-*
+.claude/
+*.tar

@@ -1,0 +1,56 @@
+import { balances } from './sources/helius.ts';
+const WSOL = 'So11111111111111111111111111111111111111112';
+import { config } from './config.ts';
+import { openDb } from './db/db.ts';
+import { createRouter, HttpError } from './http/router.ts';
+import { leaderboard, topTrades } from './market/leaderboard.ts';
+import { activeTraders, search, token, topTraders, trending } from './market/market.ts';
+import { chart, type Tf } from './market/chart.ts';
+import { taggedHolders } from './market/holders.ts';
+import { multiFeed, walletFeed, walletProfile, walletToken } from './wallets/profile.ts';
+import { relatedWallets } from './wallets/related.ts';
+import { syncFresh, syncOrigin } from './wallets/sync.ts';
+
+const db = openDb(config.dbPath);
+const { get, server } = createRouter(config.origins);
+
+const ADDRESS = /^[1-9A-HJ-NP-Za-km-z]{32,44}$/;
+const address = (a: string | undefined) => {
+  if (!a || !ADDRESS.test(a)) throw new HttpError(400, 'bad_address', 'Not a Solana address');
+  return a;
+};
+
+get('/health', async () => ({ ok: true, at: Date.now() }));
+get('/wallets/:address', async ({ params }) => walletProfile(db, address(params.address)));
+get('/wallets/:address/feed', async ({ params, query }) => walletFeed(db, address(params.address), Math.min(Number(query.get('limit') ?? 50), 100)));
+get('/wallets/:address/related', async ({ params }) => {
+  const a = address(params.address);
+  await Promise.all([syncFresh(db, a), syncOrigin(db, a)]);
+  return relatedWallets(db, a);
+});
+
+get('/tokens/trending', async () => trending());
+get('/tokens/search', async ({ query }) => search(query.get('q') ?? ''));
+get('/tokens/:address', async ({ params }) => token(address(params.address)));
+get('/tokens/:address/holders', async ({ params }) => taggedHolders(address(params.address)));
+get('/tokens/:address/chart', async ({ params, query }) => {
+  const tf = query.get('tf') ?? '4h';
+  if (tf !== '1h' && tf !== '4h' && tf !== 'all') throw new HttpError(400, 'bad_tf', 'tf is 1h, 4h or all');
+  return chart(address(params.address), tf as Tf);
+});
+get('/wallets/:address/balance', async ({ params, query }) => {
+  const [b, sol] = await Promise.all([balances(address(params.address), address(query.get('mint') ?? '')), token(WSOL).catch(() => null)]);
+  return { ...b, solUsd: sol?.priceUsd ?? null };
+});
+get('/wallets/:address/tokens/:mint', async ({ params }) => walletToken(db, address(params.address), address(params.mint)));
+get('/tokens/:address/traders', async ({ params }) => topTraders(address(params.address)));
+get('/leaderboard', async () => leaderboard());
+// Feed across wallets: ?wallets=a,b,c (followed) plus wallets trading trending tokens right now when ?top=1.
+get('/feed', async ({ query }) => {
+  const given = (query.get('wallets') ?? '').split(',').filter((a) => ADDRESS.test(a));
+  const top = query.get('top') === '1' ? await activeTraders() : [];
+  return multiFeed(db, [...new Set([...given, ...top])].slice(0, 30));
+});
+get('/top-trades', async () => topTrades());
+
+server.listen(config.port, config.host, () => console.log(`mirra api on http://${config.host}:${config.port}`));
