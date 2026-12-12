@@ -41,7 +41,7 @@ export function CopyTradeSheet() {
         {alert && step === 'review' && (
           <Animated.View entering={motion.fadeIn} style={{ gap: space[4] }}>
             <View style={styles.row}>
-              <TokenBadge symbol={alert.trade.token.symbol} size={44} />
+              <TokenBadge symbol={alert.trade.token.symbol} imageUrl={alert.trade.token.imageUrl} size={44} />
               <View style={{ flex: 1 }}>
                 <Text variant="caption" tone="secondary">
                   Copy {alert.walletLabel ?? shortAddress(alert.trade.wallet)}

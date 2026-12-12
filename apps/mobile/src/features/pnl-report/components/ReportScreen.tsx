@@ -103,7 +103,7 @@ export function ReportScreen() {
               {rows.map((r, i) => (
                 <Animated.View key={r.token.address} entering={motion.enterUp(i)}>
                   <Card style={styles.row}>
-                    <TokenBadge symbol={r.token.symbol} size={32} />
+                    <TokenBadge symbol={r.token.symbol} imageUrl={r.token.imageUrl} size={32} />
                     <View style={{ flex: 1 }}>
                       <Text variant="bodyStrong">{r.token.symbol}</Text>
                       <Text variant="caption" tone="muted">

@@ -364,7 +364,7 @@ function TokenRow({ t, i }: { t: WalletProfile['topTokens'][number]; i: number }
         }
         accessibilityRole="link"
       >
-        <TokenBadge symbol={t.token.symbol} size={40} />
+        <TokenBadge symbol={t.token.symbol} imageUrl={t.token.imageUrl} size={40} />
         <View style={styles.rowMid}>
           <Text variant="bodyStrong" numberOfLines={1}>
             {t.token.symbol}
