@@ -31,7 +31,18 @@ export const WalletProfile = z.object({
   avgHoldMins: z.number().nullable(),
   stats: z.object({ '24h': RangeStats, '7d': RangeStats, '30d': RangeStats, all: RangeStats }),
   topTokens: z.array(z.object({ token: Token, pnlUsd: z.number(), roi: z.number().nullable(), unrealizedUsd: z.number(), open: z.boolean() })),
-  holdings: z.array(z.object({ token: Token, amount: z.number(), valueUsd: z.number(), supplyPct: z.number().nullable() })),
+  holdings: z.array(
+    z.object({
+      token: Token,
+      amount: z.number(),
+      valueUsd: z.number(),
+      supplyPct: z.number().nullable(),
+      costUsd: z.number().nullable().optional(),
+      pnlUsd: z.number().nullable().optional(),
+      avgEntryMcUsd: z.number().nullable().optional(),
+      mcUsd: z.number().nullable().optional(),
+    }),
+  ),
 });
 
 export const WalletTrade = z.object({

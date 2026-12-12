@@ -98,3 +98,18 @@ export async function balances(owner: string, mint: string) {
   const qty = acc.value.reduce((a, x) => a + (x.account.data.parsed.info.tokenAmount.uiAmount ?? 0), 0);
   return { sol: sol.value / 1e9, qty };
 }
+
+// Raw token balance and decimals, for building an exact sell amount.
+export async function rawTokenBalance(owner: string, mint: string) {
+  type Acc = { value: { account: { data: { parsed: { info: { tokenAmount: { amount: string; decimals: number } } } } } }[] };
+  const acc = await rpc<Acc>('getTokenAccountsByOwner', [owner, { mint }, { encoding: 'jsonParsed' }]);
+  let raw = 0n;
+  let decimals = 0;
+  for (const x of acc.value) {
+    raw += BigInt(x.account.data.parsed.info.tokenAmount.amount);
+    decimals = x.account.data.parsed.info.tokenAmount.decimals;
+  }
+  return { raw, decimals };
+}
+
+export const mintDecimals = async (mint: string) => (await rpc<{ value: { decimals: number } }>('getTokenSupply', [mint])).value.decimals;

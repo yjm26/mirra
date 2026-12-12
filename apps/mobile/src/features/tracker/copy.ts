@@ -31,7 +31,9 @@ export function judge(item: FeedItem, r: CopyRules, spent: number): Verdict {
 export function rulesSummary(r: CopyRules) {
   const size = r.mode === 'fixed' ? `${money(r.fixedUsd)} per buy` : `${Math.round(r.matchPct * 100)}% of their size, max ${money(r.maxUsd)}`;
   const sells = r.sells === 'same' ? 'sell when they sell' : r.sells === 'all' ? 'sell all when they sell' : 'keep on their sells';
-  return `${size} · ${sells}`;
+  // != null: rules saved before TP/SL existed have them undefined.
+  const exits = [r.tp != null ? `TP ${r.tp + 1}x` : null, r.sl != null ? `SL −${Math.round(r.sl * 100)}%` : null].filter(Boolean).join(' · ');
+  return [size, sells, exits].filter(Boolean).join(' · ');
 }
 
 export const isSolAddress = (s: string) => /^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(s.trim());

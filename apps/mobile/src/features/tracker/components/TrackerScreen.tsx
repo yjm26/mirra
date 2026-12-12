@@ -27,7 +27,7 @@ import {
   toast,
 } from '@/shared/ui'
 import { isSolAddress, judge, money, rulesSummary } from '../copy'
-import { DEFAULT_RULES, spentToday, useTracker, useWalletLabel } from '../store'
+import { DEFAULT_RULES, spentToday, useCopyRules, useTracker, useWalletLabel, type Copy } from '../store'
 
 type Tab = 'wallets' | 'copy'
 const tint = (hex: string) => `${hex}1F`
@@ -310,6 +310,7 @@ function CopyList({ copying, items, loading }: { copying: string[]; items: FeedI
       <Text variant="caption" tone="muted" align="center">
         No Mirra fee. You sign each copy in your wallet.
       </Text>
+      <YourCopies />
       <Text variant="label" tone="muted">
         THEIR LATEST TRADES
       </Text>
@@ -324,9 +325,60 @@ function CopyList({ copying, items, loading }: { copying: string[]; items: FeedI
   )
 }
 
+// Coins you bought by copying: live move vs your entry, and where take profit / stop loss sit.
+function YourCopies() {
+  const copies = useTracker((s) => s.copies)
+  if (!copies.length) return null
+  return (
+    <View style={{ gap: space[3] }}>
+      <Text variant="label" tone="muted">
+        YOUR COPIES
+      </Text>
+      <View style={styles.summary}>
+        {copies.slice(0, 10).map((c, i) => (
+          <CopyRow key={c.id} c={c} last={i === Math.min(copies.length, 10) - 1} />
+        ))}
+      </View>
+    </View>
+  )
+}
+
+function CopyRow({ c, last }: { c: Copy; last: boolean }) {
+  const info = useTokenInfo(c.mint)
+  const label = useWalletLabel(c.wallet)
+  const rules = useCopyRules(c.wallet)
+  const price = info.data?.priceUsd ?? null
+  const move = price ? price / c.entryPrice - 1 : null
+  const token = { address: c.mint, symbol: c.symbol, name: c.symbol, imageUrl: c.imageUrl }
+  const exits = [rules.tp !== null ? `TP ${rules.tp + 1}x` : null, rules.sl !== null ? `SL −${Math.round(rules.sl * 100)}%` : null].filter(Boolean).join(' · ')
+  return (
+    <View style={[styles.copyLine, !last && styles.divide]}>
+      <Pressable onPress={() => useCoinSheet.getState().open(c.mint, token)} accessibilityRole="button" accessibilityLabel={`Open ${c.symbol}`}>
+        <TokenBadge symbol={c.symbol} imageUrl={c.imageUrl} size={32} />
+      </Pressable>
+      <View style={{ flex: 1, gap: 2 }}>
+        <Text variant="bodyStrong" numberOfLines={1}>
+          {c.symbol}
+        </Text>
+        <Text variant="caption" tone="muted" numberOfLines={1}>
+          {money(c.usd)} after {label ?? shortAddress(c.wallet)}
+          {exits ? ` · ${exits}` : ''}
+        </Text>
+      </View>
+      {move !== null ? (
+        <Text variant="bodyStrong" tone={move >= 0 ? 'up' : 'down'} style={styles.num}>
+          {move >= 0 ? '+' : '−'}
+          {Math.abs(Math.round(move * 100))}%
+        </Text>
+      ) : null}
+      <Button label="Sell" size="sm" variant="secondary" onPress={() => useTradeSheet.getState().open(token, 'sell', price)} />
+    </View>
+  )
+}
+
 function CopyingLine({ address }: { address: string }) {
   const label = useWalletLabel(address)
-  const r = useTracker((s) => s.rules[address]) ?? DEFAULT_RULES
+  const r = useCopyRules(address)
   const spent = useTracker((s) => spentToday(s, address))
   return (
     <Tappable
@@ -585,6 +637,7 @@ const styles = StyleSheet.create({
   },
   summary: { backgroundColor: color.bg.surface, borderRadius: radius.lg, overflow: 'hidden' },
   copyLine: { flexDirection: 'row', alignItems: 'center', gap: space[3], padding: space[3] },
+  divide: { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: color.border.hairline },
   signal: {
     backgroundColor: color.bg.surface,
     padding: space[3],

@@ -6,17 +6,25 @@ import { shortAddress } from '@/shared/lib/format';
 import { color, fontFamily, space, radius } from '@/shared/theme';
 import { Avatar, Button, Choice, Divider, Field, Header, Screen, Text, toast } from '@/shared/ui';
 import { copySize, money, rulesSummary } from '../copy';
-import { useCopyRules, useTracker, useWalletLabel, type CopyRules } from '../store';
+import { PRESETS, presetOf, useCopyRules, useTracker, useWalletLabel, type CopyRules } from '../store';
 
 const usd = (v: number | null) => (v === null ? 'No limit' : money(v));
 const pct = (v: number | null) => (v === null ? 'Never' : `${Math.round(v * 100)}%`);
 
 // One tracked wallet: name, alerts, and copy trading rules.
+const PRESET_LABEL = { safe: 'Safe', balanced: 'Balanced', degen: 'Degen' } as const;
+const PRESET_HINT = {
+  safe: '$25 a buy, 10% late guard, TP 2x, SL −20%',
+  balanced: '$50 a buy, 25% late guard, TP 3x, SL −30%',
+  degen: '$100 a buy, 50% late guard, TP 10x, SL −50%',
+} as const;
+
 export function TrackedWalletScreen({ address }: { address: string }) {
   const { followed, followMany, toggleFollow, muted, toggleMute } = useSession();
   const { setLabel, setRules, forget } = useTracker();
   const label = useWalletLabel(address);
   const r = useCopyRules(address);
+  const preset = presetOf(r);
   const [name, setName] = useState(label ?? '');
   const tracked = followed.includes(address);
   const set = (patch: Partial<CopyRules>) => {
@@ -66,6 +74,10 @@ export function TrackedWalletScreen({ address }: { address: string }) {
 
       {r.on ? (
         <>
+          <Field title="PRESET" hint={preset ? PRESET_HINT[preset] : 'Custom'}>
+            <Choice value={preset} options={['safe', 'balanced', 'degen'] as const} label={(v) => (v ? PRESET_LABEL[v] : 'Custom')} onChange={(p) => p && set(PRESETS[p])} />
+          </Field>
+
           <Field title="HOW MUCH TO BUY">
             <Choice value={r.mode} options={['fixed', 'match'] as const} label={(v) => (v === 'fixed' ? 'Fixed amount' : 'Match their size')} onChange={(mode) => set({ mode })} />
             {r.mode === 'fixed' ? (
@@ -98,6 +110,14 @@ export function TrackedWalletScreen({ address }: { address: string }) {
 
           <Field title="SKIP COINS WITH MC OVER">
             <Choice value={r.maxMcUsd} options={[1e6, 1e7, 1e8, null] as const} label={usd} onChange={(maxMcUsd) => set({ maxMcUsd })} />
+          </Field>
+
+          <Field title="TAKE PROFIT ALERT">
+            <Choice value={r.tp} options={[0.5, 1, 2, 9, null] as const} label={(v) => (v === null ? 'Off' : `${v + 1}x`)} onChange={(tp) => set({ tp })} />
+          </Field>
+
+          <Field title="STOP LOSS ALERT">
+            <Choice value={r.sl} options={[0.2, 0.3, 0.5, null] as const} label={(v) => (v === null ? 'Off' : `−${v * 100}%`)} onChange={(sl) => set({ sl })} />
           </Field>
 
           <Field title="DAILY LIMIT">

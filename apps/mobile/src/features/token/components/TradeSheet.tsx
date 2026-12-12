@@ -2,7 +2,11 @@ import { useEffect, useState } from 'react';
 import { StyleSheet, TextInput, View } from 'react-native';
 import Animated from 'react-native-reanimated';
 import { router } from 'expo-router';
+import { useQueryClient } from '@tanstack/react-query';
+import { z } from 'zod';
 import { useSession } from '@/features/session';
+import { signTransaction } from '@/features/session/wallet';
+import { apiPost } from '@/shared/lib/api';
 import { formatCount, formatPct, formatUsd } from '@/shared/lib/format';
 import { color, motion, space } from '@/shared/theme';
 import { Button, Sheet, Skeleton, Tappable, Text, TokenBadge, toast } from '@/shared/ui';
@@ -15,6 +19,10 @@ const BUY_USD = [25, 50, 100, 250];
 const SELL_PCT = [25, 50, 100];
 const FEE_SOL = 0.000005;
 type Step = 'amount' | 'review' | 'signing';
+
+const SwapOrder = z.object({ transaction: z.string(), requestId: z.string(), out: z.number(), priceImpactPct: z.number().nullable() });
+const SwapResult = z.object({ ok: z.boolean(), signature: z.string().nullable(), error: z.string().nullable() });
+const walletFail = { declined: 'Cancelled in wallet', no_wallet: 'No Solana wallet app found', failed: 'The wallet did not sign' } as const;
 
 const clean = (s: string) => s.replace(/[^0-9.]/g, '').replace(/(\..*)\./g, '$1');
 
@@ -35,6 +43,8 @@ export function TradeSheet() {
   const [step, setStep] = useState<Step>('amount');
   const [input, setInput] = useState('');
   const [ack, setAck] = useState(false);
+  const [phase, setPhase] = useState<'route' | 'wallet' | 'landing'>('route');
+  const qc = useQueryClient();
 
   useEffect(() => {
     if (target) {
@@ -64,13 +74,45 @@ export function TradeSheet() {
   const error = !wallet ? null : empty ? `You hold no ${token?.symbol}` : over ? (buy ? 'More than your SOL balance' : `You only have ${formatCount(haveQty ?? 0)} ${token?.symbol}`) : null;
   const canReview = !!wallet && value > 0 && !error;
 
+  // Jupiter builds the swap for this wallet, the wallet app signs it, Jupiter lands it.
   async function sign() {
+    if (!token || !wallet) return;
     setStep('signing');
-    await new Promise((r) => setTimeout(r, 1200));
-    if (buy && entry?.copyOf) useTracker.getState().recordCopy(entry.copyOf, value);
-    close();
-    if (buy) toast.ok(`Bought ${token?.symbol}`, `${formatUsd(value)} · about ${formatCount(getQty ?? 0)} ${token?.symbol}`);
-    else toast.ok(`Sold ${formatCount(value)} ${token?.symbol}`, payUsd !== null ? `About ${formatUsd(payUsd)}` : undefined);
+    setPhase('route');
+    try {
+      const all = !buy && haveQty !== null && value >= haveQty * 0.999;
+      const order = await apiPost(
+        '/swap/order',
+        { side, mint: token.address, taker: wallet, slippageBps: Math.round(SLIPPAGE * 10_000), ...(buy ? { usd: value } : all ? { all: true } : { qty: value }) },
+        SwapOrder,
+      );
+      setPhase('wallet');
+      const s = await signTransaction(order.transaction);
+      if ('fail' in s) {
+        setStep('review');
+        toast.error(walletFail[s.fail], s.fail === 'no_wallet' ? 'Trading needs the Android app and a Solana wallet.' : undefined);
+        return;
+      }
+      setPhase('landing');
+      const r = await apiPost('/swap/execute', { signedTransaction: s.signed, requestId: order.requestId }, SwapResult);
+      if (!r.ok) {
+        setStep('review');
+        toast.error('Trade failed', r.error ?? undefined);
+        return;
+      }
+      if (buy && entry?.copyOf) {
+        useTracker.getState().recordCopy(entry.copyOf, value);
+        if (order.out > 0) useTracker.getState().addCopy({ wallet: entry.copyOf, mint: token.address, symbol: token.symbol, imageUrl: token.imageUrl, usd: value, entryPrice: value / order.out });
+      }
+      if (!buy && all) useTracker.getState().closeCopies(token.address);
+      qc.invalidateQueries({ queryKey: ['wallet', wallet] });
+      close();
+      if (buy) toast.ok(`Bought ${formatCount(order.out)} ${token.symbol}`, `${formatUsd(value)} · landed on Solana`);
+      else toast.ok(`Sold ${token.symbol}`, `Got about ${formatCount(order.out)} SOL`);
+    } catch (e) {
+      setStep('review');
+      toast.error('Trade failed', e instanceof Error ? e.message : undefined);
+    }
   }
 
   return (
@@ -206,7 +248,7 @@ export function TradeSheet() {
               <View style={styles.presets}>
                 <Button label="Back" variant="secondary" style={[styles.btn, { flex: 1 }]} disabled={step === 'signing'} onPress={() => setStep('amount')} />
                 <Button
-                  label={step === 'signing' ? 'Confirm in wallet…' : buy ? 'Confirm buy' : 'Confirm sell'}
+                  label={step === 'signing' ? (phase === 'route' ? 'Getting route…' : phase === 'wallet' ? 'Confirm in wallet…' : 'Sending…') : buy ? 'Confirm buy' : 'Confirm sell'}
                   loading={step === 'signing'}
                   disabled={needAck && !ack}
                   variant={buy ? 'primary' : 'danger'}

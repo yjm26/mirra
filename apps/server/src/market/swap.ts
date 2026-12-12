@@ -1,0 +1,74 @@
+import { HttpError } from '../http/router.ts';
+import { getJson } from '../sources/fetch.ts';
+import { mintDecimals, rawTokenBalance } from '../sources/helius.ts';
+import { token } from './market.ts';
+
+// Swaps through Jupiter Swap V2: /order builds the transaction for the user's wallet,
+// the wallet signs it on the phone, /execute lands it. Mirra adds no fee and never holds funds.
+const JUP = process.env.JUPITER_BASE_URL ?? 'https://api.jup.ag/swap/v2';
+const WSOL = 'So11111111111111111111111111111111111111112';
+const ADDRESS = /^[1-9A-HJ-NP-Za-km-z]{32,44}$/;
+const headers = (): Record<string, string> => ({ 'content-type': 'application/json', ...(process.env.JUPITER_API_KEY ? { 'x-api-key': process.env.JUPITER_API_KEY } : {}) });
+
+type Order = { transaction: string | null; requestId: string; inAmount: string; outAmount: string; priceImpact?: number; errorCode?: number; errorMessage?: string };
+
+export async function swapOrder(body: unknown) {
+  const b = (body ?? {}) as { side?: unknown; mint?: unknown; taker?: unknown; usd?: unknown; qty?: unknown; all?: unknown; slippageBps?: unknown };
+  if (b.side !== 'buy' && b.side !== 'sell') throw new HttpError(400, 'bad_side', 'Side must be buy or sell');
+  if (typeof b.mint !== 'string' || !ADDRESS.test(b.mint) || b.mint === WSOL) throw new HttpError(400, 'bad_mint', 'Not a token mint');
+  if (typeof b.taker !== 'string' || !ADDRESS.test(b.taker)) throw new HttpError(400, 'bad_taker', 'Not a wallet address');
+  const slippage = typeof b.slippageBps === 'number' && b.slippageBps > 0 && b.slippageBps <= 5000 ? Math.round(b.slippageBps) : null;
+
+  let amount: bigint;
+  let decimalsOut = 9;
+  if (b.side === 'buy') {
+    if (typeof b.usd !== 'number' || !(b.usd > 0) || b.usd > 100_000) throw new HttpError(400, 'bad_amount', 'Amount must be over $0');
+    const sol = await token(WSOL);
+    if (!sol.priceUsd) throw new HttpError(503, 'no_price', 'SOL price unavailable');
+    amount = BigInt(Math.floor((b.usd / sol.priceUsd) * 1e9));
+    decimalsOut = await mintDecimals(b.mint).catch(() => 6);
+  } else {
+    const held = await rawTokenBalance(b.taker, b.mint);
+    if (held.raw === 0n) throw new HttpError(400, 'nothing_held', 'You hold none of this token');
+    if (b.all === true) amount = held.raw;
+    else {
+      if (typeof b.qty !== 'number' || !(b.qty > 0)) throw new HttpError(400, 'bad_amount', 'Amount must be over 0');
+      amount = BigInt(Math.floor(b.qty * 10 ** held.decimals));
+      if (amount > held.raw) amount = held.raw;
+    }
+  }
+  if (amount <= 0n) throw new HttpError(400, 'bad_amount', 'Amount too small');
+
+  const q = new URLSearchParams({
+    inputMint: b.side === 'buy' ? WSOL : b.mint,
+    outputMint: b.side === 'buy' ? b.mint : WSOL,
+    amount: amount.toString(),
+    taker: b.taker,
+    ...(slippage ? { slippageBps: String(slippage) } : {}),
+  });
+  const o = await getJson<Order>(`${JUP}/order?${q}`, { headers: headers() }, 2).catch((e: Error) => {
+    throw new HttpError(502, 'route_failed', `No route: ${e.message.slice(0, 120)}`);
+  });
+  if (!o.transaction) throw new HttpError(422, 'no_route', o.errorMessage ?? 'No route for this trade');
+  const outRaw = Number(o.outAmount);
+  return {
+    transaction: o.transaction,
+    requestId: o.requestId,
+    out: b.side === 'buy' ? outRaw / 10 ** decimalsOut : outRaw / 1e9,
+    priceImpactPct: typeof o.priceImpact === 'number' ? o.priceImpact : null,
+  };
+}
+
+export async function swapExecute(body: unknown) {
+  const b = (body ?? {}) as { signedTransaction?: unknown; requestId?: unknown };
+  if (typeof b.signedTransaction !== 'string' || b.signedTransaction.length > 4000) throw new HttpError(400, 'bad_tx', 'Missing signed transaction');
+  if (typeof b.requestId !== 'string' || b.requestId.length > 200) throw new HttpError(400, 'bad_request_id', 'Missing request id');
+  const r = await getJson<{ status: string; signature?: string; code?: number; error?: string }>(
+    `${JUP}/execute`,
+    { method: 'POST', headers: headers(), body: JSON.stringify({ signedTransaction: b.signedTransaction, requestId: b.requestId }) },
+    1,
+  ).catch((e: Error) => {
+    throw new HttpError(502, 'execute_failed', e.message.slice(0, 160));
+  });
+  return { ok: r.status === 'Success', signature: r.signature ?? null, error: r.status === 'Success' ? null : (r.error ?? `Failed (${r.code ?? '?'})`) };
+}

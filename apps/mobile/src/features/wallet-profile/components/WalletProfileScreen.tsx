@@ -400,13 +400,31 @@ export function HoldingRow({ h, i }: { h: WalletProfile['holdings'][number]; i: 
       <Tappable style={styles.row} onPress={() => router.push({ pathname: '/token/[address]', params: { address: h.token.address } })} accessibilityRole="link" accessibilityLabel={`Open ${h.token.symbol}`}>
         <TokenBadge symbol={h.token.symbol} imageUrl={h.token.imageUrl} size={40} />
         <View style={styles.rowMid}>
-          <Text variant="bodyStrong">{h.token.symbol}</Text>
-          <Text variant="caption" tone="muted">
-            {formatCount(h.amount)} {h.token.symbol}
-            {h.supplyPct !== null && h.supplyPct >= 0.0005 ? ` · ${formatPct(h.supplyPct, 2)} of supply` : ''}
+          <Text variant="bodyStrong" numberOfLines={1}>
+            {h.token.symbol}
+            {h.supplyPct != null && h.supplyPct >= 0.0005 ? (
+              <Text variant="caption" tone="muted">{`  ${formatPct(h.supplyPct, 2)} of supply`}</Text>
+            ) : null}
+          </Text>
+          <Text variant="caption" tone="muted" numberOfLines={1}>
+            {h.avgEntryMcUsd ? `Avg ${formatUsd(h.avgEntryMcUsd, true)} → ` : 'MC '}
+            {h.mcUsd ? formatUsd(h.mcUsd, true) : '—'}
+            {h.avgEntryMcUsd ? ' MC' : ''}
           </Text>
         </View>
-        <Text variant="numberSm">{formatUsd(h.valueUsd)}</Text>
+        <View style={styles.rowEnd}>
+          <Text variant="numberSm">{formatUsd(h.valueUsd)}</Text>
+          {h.pnlUsd != null && h.costUsd ? (
+            <Text variant="caption" tone={h.pnlUsd >= 0 ? 'up' : 'down'} style={{ fontVariant: ['tabular-nums'] }}>
+              {formatSignedUsd(h.pnlUsd, true)} · {h.pnlUsd >= 0 ? '+' : '−'}
+              {formatPct(Math.abs(h.pnlUsd / h.costUsd))}
+            </Text>
+          ) : (
+            <Text variant="caption" tone="muted">
+              {formatCount(h.amount)}
+            </Text>
+          )}
+        </View>
       </Tappable>
     </Animated.View>
   );

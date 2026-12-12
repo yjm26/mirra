@@ -1,4 +1,5 @@
 import { SeekerConnect, SeekerConnectError } from '@solana-mobile/seeker-connect-react-native';
+import { getBase64Decoder, getBase64Encoder } from '@solana/kit';
 
 // Mobile Wallet Adapter via Seeker Connect. Sign-In With Solana = connect + one signed message.
 export type WalletFail = 'declined' | 'no_wallet' | 'failed';
@@ -27,5 +28,20 @@ export async function disconnectWallet() {
     await SeekerConnect.disconnect();
   } catch {
     // Already gone.
+  }
+}
+
+// Signs one base64 transaction in the wallet app and returns it signed, base64.
+export async function signTransaction(base64: string): Promise<{ signed: string } | { fail: WalletFail }> {
+  try {
+    await ready;
+    const [signed] = await SeekerConnect.signTransactions([new Uint8Array(getBase64Encoder().encode(base64))]);
+    if (!signed) return { fail: 'failed' };
+    return { signed: getBase64Decoder().decode(signed) };
+  } catch (e) {
+    const code = e instanceof SeekerConnectError ? e.code : null;
+    if (code === 'no-wallet-found') return { fail: 'no_wallet' };
+    if (code === 'authorization-declined' || code === 'request-declined' || code === 'cancelled') return { fail: 'declined' };
+    return { fail: 'failed' };
   }
 }

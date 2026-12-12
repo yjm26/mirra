@@ -10,3 +10,8 @@ export async function signInWithWallet(): Promise<{ address: string } | { fail: 
 }
 
 export async function disconnectWallet() {}
+
+// No wallet on web: trades stay a preview.
+export async function signTransaction(_base64: string): Promise<{ signed: string } | { fail: WalletFail }> {
+  return { fail: 'no_wallet' };
+}

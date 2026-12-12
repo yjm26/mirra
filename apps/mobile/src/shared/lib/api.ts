@@ -29,7 +29,11 @@ export async function apiPost<T extends z.ZodType>(path: string, body: unknown, 
   } catch {
     throw new ApiError('offline');
   }
-  if (!res.ok) throw new ApiError(res.status === 400 ? 'not_found' : 'server', `HTTP ${res.status}`);
+  if (!res.ok) {
+    // Keep the server's plain message (e.g. "No route for this trade") for the screen.
+    const msg = ((await res.json().catch(() => null)) as { message?: string } | null)?.message;
+    throw new ApiError(res.status === 400 ? 'not_found' : 'server', msg ?? `HTTP ${res.status}`);
+  }
   const parsed = schema.safeParse(await res.json());
   if (!parsed.success) throw new ApiError('invalid_data', parsed.error.message);
   return parsed.data;

@@ -15,6 +15,8 @@ export type CopyRules = {
   maxLate: number | null; // warn past this much above their entry
   maxMcUsd: number | null; // skip coins bigger than this
   dailyUsd: number | null; // total copy spend per day
+  tp: number | null; // alert to sell at this gain (1 = 2x)
+  sl: number | null; // alert to sell at this loss (0.3 = -30%)
 };
 
 export const DEFAULT_RULES: CopyRules = {
@@ -28,7 +30,27 @@ export const DEFAULT_RULES: CopyRules = {
   maxLate: 0.25,
   maxMcUsd: null,
   dailyUsd: 500,
+  tp: 1,
+  sl: 0.3,
 };
+
+// One tap fills every rule; any number can be changed after.
+export const PRESETS = {
+  safe: { mode: 'fixed', fixedUsd: 25, minTheirUsd: 500, sells: 'all', maxLate: 0.1, maxMcUsd: null, dailyUsd: 100, tp: 1, sl: 0.2 },
+  balanced: { mode: 'fixed', fixedUsd: 50, minTheirUsd: 100, sells: 'same', maxLate: 0.25, maxMcUsd: null, dailyUsd: 500, tp: 2, sl: 0.3 },
+  degen: { mode: 'fixed', fixedUsd: 100, minTheirUsd: 0, sells: 'same', maxLate: 0.5, maxMcUsd: null, dailyUsd: 1000, tp: 9, sl: 0.5 },
+} as const satisfies Record<string, Partial<CopyRules>>;
+export type PresetName = keyof typeof PRESETS;
+
+export function presetOf(r: CopyRules): PresetName | null {
+  for (const [k, p] of Object.entries(PRESETS) as [PresetName, Partial<CopyRules>][]) {
+    if ((Object.keys(p) as (keyof CopyRules)[]).every((key) => r[key] === p[key])) return k;
+  }
+  return null;
+}
+
+// A coin bought by copying, kept to watch take profit and stop loss.
+export type Copy = { id: string; wallet: string; mint: string; symbol: string; imageUrl: string | null; usd: number; entryPrice: number; at: number; alerted: 'tp' | 'sl' | null };
 
 const today = () => new Date().toISOString().slice(0, 10);
 
@@ -36,6 +58,10 @@ type TrackerState = {
   labels: Record<string, string>;
   rules: Record<string, CopyRules>;
   spent: Record<string, { day: string; usd: number }>;
+  copies: Copy[];
+  addCopy: (c: Omit<Copy, 'id' | 'at' | 'alerted'>) => void;
+  markCopy: (id: string, alerted: Copy['alerted']) => void;
+  closeCopies: (mint: string) => void;
   setLabel: (address: string, label: string | null) => void;
   setRules: (address: string, patch: Partial<CopyRules>) => void;
   recordCopy: (address: string, usd: number) => void;
@@ -48,6 +74,10 @@ export const useTracker = create<TrackerState>()(
       labels: {},
       rules: {},
       spent: {},
+      copies: [],
+      addCopy: (c) => set((s) => ({ copies: [{ ...c, id: `${c.mint}:${Date.now()}`, at: Date.now(), alerted: null }, ...s.copies].slice(0, 30) })),
+      markCopy: (id, alerted) => set((s) => ({ copies: s.copies.map((c) => (c.id === id ? { ...c, alerted } : c)) })),
+      closeCopies: (mint) => set((s) => ({ copies: s.copies.filter((c) => c.mint !== mint) })),
       setLabel: (a, label) =>
         set((s) => {
           const labels = { ...s.labels };
@@ -78,7 +108,8 @@ export function useWalletLabel(address: string | null | undefined): string | nul
 
 export function useCopyRules(address: string): CopyRules {
   const r = useTracker((s) => s.rules[address]);
-  return r ?? DEFAULT_RULES;
+  // Rules saved before a field existed get its default.
+  return r ? { ...DEFAULT_RULES, ...r } : DEFAULT_RULES;
 }
 
 export const spentToday = (s: TrackerState, a: string) => (s.spent[a]?.day === today() ? s.spent[a].usd : 0);

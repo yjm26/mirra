@@ -50,6 +50,7 @@ export async function walletProfile(db: Db, wallet: string, now = Date.now()) {
     .filter((h) => h.valueUsd >= 1)
     .sort((a, b) => b.valueUsd - a.valueUsd);
   const positions = buildPositions(swaps, tokens, now);
+  const byMint = new Map(positions.map((p) => [p.mint, p]));
   const portfolioUsd = (held.solUsd ?? 0) + priced.reduce((a, h) => a + h.valueUsd, 0);
   const { tags, copyScore, medHoldMins } = analyzeWallet(positions, swaps, portfolioUsd, now, st?.tx_count ?? 0);
 
@@ -73,7 +74,21 @@ export async function walletProfile(db: Db, wallet: string, now = Date.now()) {
     topTokens,
     holdings: priced.slice(0, 15).map((h) => {
       const t = tokens.get(h.mint);
-      return { token: tokenOut(h.mint, t ?? { symbol: h.symbol, name: null, image: null }), amount: h.amount, valueUsd: h.valueUsd, supplyPct: h.supplyRaw ? h.balanceRaw / h.supplyRaw : null };
+      // Cost of what is still held (average cost), from the swaps we have; null when bought before our history.
+      const p = byMint.get(h.mint);
+      const known = p && p.buys > 0 && p.qty > 0 && !p.partial;
+      const costUsd = known ? p.costLeft * Math.min(1, h.amount / p.qty) : null;
+      const supply = t?.supply ?? null;
+      return {
+        token: tokenOut(h.mint, t ?? { symbol: h.symbol, name: null, image: null }),
+        amount: h.amount,
+        valueUsd: h.valueUsd,
+        supplyPct: h.supplyRaw ? h.balanceRaw / h.supplyRaw : null,
+        costUsd,
+        pnlUsd: costUsd !== null ? h.valueUsd - costUsd : null,
+        avgEntryMcUsd: known && supply ? (p.costLeft / p.qty) * supply : null,
+        mcUsd: supply && t?.priceUsd ? supply * t.priceUsd : null,
+      };
     }),
   };
 }

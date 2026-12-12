@@ -12,6 +12,7 @@ import { periodBoard } from './market/periodPnl.ts';
 import { richTrending } from './trend/trending.ts';
 import { stocks } from './market/markets.ts';
 import { registerDevice, startWatcher } from './alerts/push.ts';
+import { swapExecute, swapOrder } from './market/swap.ts';
 import { multiFeed, walletFeed, walletProfile, walletToken } from './wallets/profile.ts';
 import { relatedWallets } from './wallets/related.ts';
 import { syncFresh, syncOrigin } from './wallets/sync.ts';
@@ -74,6 +75,9 @@ void stocks().catch((e: Error) => console.warn('stocks warm', e.message));
 void topTrades().catch((e: Error) => console.warn('top trades warm', e.message));
 // Phone registers its Expo push token with the wallets it follows.
 post('/devices', async ({ body }) => registerDevice(db, body));
+// Buy and sell: Jupiter builds the transaction, the phone's wallet signs, Jupiter lands it.
+post('/swap/order', async ({ body }) => swapOrder(body));
+post('/swap/execute', async ({ body }) => swapExecute(body));
 startWatcher(db);
 
 server.listen(config.port, config.host, () => console.log(`mirra api on http://${config.host}:${config.port}`));
