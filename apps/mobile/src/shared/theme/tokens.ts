@@ -1,7 +1,17 @@
+import { Appearance as RNAppearance } from 'react-native';
+import { storage } from '../lib/storage';
 import { PALETTES, type PaletteName } from './palettes';
 
-// The app's palette. Dev builds on web can preview another with ?palette=name.
-const BRAND: PaletteName = 'cobalt';
+// Light and dark themes, picked once at launch (Settings > Appearance, else the system).
+export type Appearance = 'system' | 'light' | 'dark';
+export const APPEARANCE_KEY = 'mirra-appearance';
+export const appearance: Appearance = (() => {
+  const v = storage.getItem(APPEARANCE_KEY);
+  return v === 'light' || v === 'dark' ? v : 'system';
+})();
+const systemDark = RNAppearance.getColorScheme() === 'dark';
+const BRAND: PaletteName = (appearance === 'system' ? systemDark : appearance === 'dark') ? 'cobaltDark' : 'cobalt';
+// Dev builds on web can preview another palette with ?palette=name.
 const preview = (() => {
   if (!__DEV__ || typeof window === 'undefined' || !window.location?.search) return null;
   const p = new URLSearchParams(window.location.search).get('palette');

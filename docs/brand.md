@@ -22,25 +22,17 @@
 
 ## Colour
 
-| Role | Value |
-| --- | --- |
-| Background | `#FFFFFF` |
-| Surface (cards) | `#F4F6F8` |
-| Text | `#111418` |
-| Up | `#0E9F62` |
-| Down | `#E0464C` |
-| Accent | one of the options below |
+Two colours do all the work: cobalt and white (black and white in the light theme). Green and red only mean up and down.
 
-Accent options, defined in `apps/mobile/src/shared/theme/palettes.ts`:
+- **Cobalt** fills what you can act on or have picked: the primary button, the selected tab or range, the active nav item. Text on cobalt is always white.
+- **The logo** is never cobalt. It is white on dark and black on light.
 
-| Name | Fill | Reads as |
+| Role | Light | Dark |
 | --- | --- | --- |
-| Cobalt | `#2D4BFF` | trusted, precise (default) |
-| Ember | `#FF6A1F` | energetic, degen-friendly |
-| Violet | `#6E4BFF` | playful, crypto-native |
-| Lime | `#C6F432` | loud, needs dark text on top |
+| Background | `#FFFFFF` | `#0E1116` |
+| Surface (cards) | `#F4F6F8` | `#161A21` |
+| Text | `#111418` | `#EEF1F5` |
+| Cobalt | `#2D4BFF` | `#4462FF` |
+| Up / down | `#0E9F62` / `#E0464C` | `#3DD68C` / `#FF6B6B` |
 
-To preview any palette in the web dev build, add `?palette=cobalt` (or another name) to the URL.
-
-![Accent options, Home](screens/accent-home.png)
-![Accent options, Token](screens/accent-token.png)
+The theme follows the phone, or Settings > Appearance (System, Light, Dark). It is picked when the app opens. Colours live in `apps/mobile/src/shared/theme/palettes.ts`. In the web dev build, `?palette=cobalt` or `?palette=cobaltDark` previews a theme.

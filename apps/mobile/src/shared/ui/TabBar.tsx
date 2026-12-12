@@ -27,7 +27,7 @@ const TABS: Record<string, { label: string; icon: keyof typeof ICONS }> = {
 
 const ICON = 28;
 // Clay renders read on light grounds; dark palettes tint them flat.
-const tint = (on: boolean) => (color.dark ? { tintColor: on ? color.accent.fill : color.text.muted } : null);
+const tint = (on: boolean) => (color.dark ? { tintColor: on ? color.accent.on : color.text.muted } : null);
 
 function NavIcon({ name, on }: { name: keyof typeof ICONS; on: boolean }) {
   const t = useSharedValue(on ? 1 : 0);
@@ -98,7 +98,7 @@ const styles = StyleSheet.create({
     borderColor: color.border.hairline,
   },
   item: { width: 48, height: 48, alignItems: 'center', justifyContent: 'center' },
-  itemOn: { backgroundColor: color.accent.soft },
+  itemOn: { backgroundColor: color.dark ? color.accent.fill : color.accent.soft },
   icon: { width: ICON, height: ICON },
   img: { width: ICON, height: ICON },
   search: { width: SIZE, height: SIZE, backgroundColor: color.bg.surface, borderWidth: 1, borderColor: color.border.hairline, alignItems: 'center', justifyContent: 'center' },

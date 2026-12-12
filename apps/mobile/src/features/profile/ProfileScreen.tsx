@@ -128,7 +128,7 @@ export function ProfileScreen() {
 }
 
 // Flat line placeholder for an empty chart.
-function Wave() {
+export function Wave() {
   const d = Array.from({ length: 41 }, (_, i) => `${i ? 'L' : 'M'}${i * 7.5} ${50 - Math.sin((i / 40) * Math.PI * 4) * 24}`).join(' ');
   return (
     <Svg width="100%" height={100} viewBox="0 0 300 100" preserveAspectRatio="none">

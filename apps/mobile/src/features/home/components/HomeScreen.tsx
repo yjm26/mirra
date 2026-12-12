@@ -6,21 +6,21 @@ import { Share2, Star } from 'lucide-react-native';
 import { useShareCard } from '@/features/token';
 import { useSession } from '@/features/session';
 import Svg, { Path } from 'react-native-svg';
-import { CoinGeckoCredit, Card, EmptyState, LineChart, ListSkeleton, MirraMark, PnlText, QueryView, Screen, Segmented, Skeleton, Tappable, Text, TokenBadge } from '@/shared/ui';
+import { Button, CoinGeckoCredit, Card, EmptyState, LineChart, ListSkeleton, MirraMark, PnlText, QueryView, Screen, Segmented, Skeleton, Tappable, Text, TokenBadge } from '@/shared/ui';
 import { formatPct, formatUsd } from '@/shared/lib/format';
-import type { Range } from '@/shared/lib/mock';
 import { color, hitSlop, motion, space } from '@/shared/theme';
 import { useTrendingTokens } from '@/features/discover/api';
 import { TrendingInfo } from '@/features/discover/components/TrendingInfo';
-import { useMarket, usePortfolio, useTopTrades, type MarketRow } from '../api';
+import { useMarket, useTopTrades, type MarketRow } from '../api';
+import { Wave } from '@/features/profile';
+import { useWalletProfile } from '@/features/wallet-profile';
 import { TopTradeCard } from './TopTradeCard';
 
 const RANGES = [
-  { value: '24h', label: '24h' },
   { value: '7d', label: '7d' },
   { value: '30d', label: '30d' },
-  { value: 'all', label: 'All' },
 ] as const;
+type Range = (typeof RANGES)[number]['value'];
 const LISTS = [
   { value: 'memes', label: 'Memecoins' },
   { value: 'stocks', label: 'Stocks' },
@@ -28,22 +28,20 @@ const LISTS = [
 ] as const;
 
 export function HomeScreen() {
-  const portfolio = usePortfolio();
   const [at, setAt] = useState<number | null>(null);
-  const [range, setRange] = useState<Range>('24h');
+  const [range, setRange] = useState<Range>('7d');
   const [list, setList] = useState<(typeof LISTS)[number]['value']>('memes');
   const share = useShareCard((s) => s.open);
   const wallet = useSession((s) => s.walletAddress);
+  const mine = useWalletProfile(wallet ?? '');
   const sharePnl = () => {
-    const p = portfolio.data;
-    if (!p) return;
-    const series = p.series[range];
-    const change = (series.at(-1) ?? 0) - (series[0] ?? 0);
-    share({ wallet: wallet ?? 'demo', token: null, title: 'Portfolio', pnlUsd: change, roi: change / (series[0] || 1), sub: `Last ${range}` });
+    const st = wallet ? mine.data?.stats[range] : undefined;
+    if (!wallet || !st) return router.push('/connect');
+    share({ wallet, token: null, title: 'Realized PnL', pnlUsd: st.realizedUsd, roi: st.roi, sub: `Realized · ${range}` });
   };
 
   return (
-    <Screen refreshControl={<RefreshControl refreshing={portfolio.isRefetching} onRefresh={() => void portfolio.refetch()} tintColor={color.text.secondary} />}>
+    <Screen refreshControl={<RefreshControl refreshing={mine.isRefetching} onRefresh={() => void mine.refetch()} tintColor={color.text.secondary} />}>
       <View style={styles.top}>
         <MirraMark size={30} />
         <Pressable hitSlop={hitSlop} accessibilityRole="button" accessibilityLabel="Share PnL card" style={styles.iconBtn} onPress={sharePnl}>
@@ -51,38 +49,7 @@ export function HomeScreen() {
         </Pressable>
       </View>
 
-      <QueryView query={portfolio} loading={<BalanceSkeleton />}>
-        {(p) => {
-          const series = p.series[range];
-          // While the chart is scrubbed, the balance and change follow the marked point.
-          const point = at !== null && at < series.length ? at : null;
-          const value = point === null ? p.valueUsd : series[point]!;
-          const change = (point === null ? (series.at(-1) ?? 0) : series[point]!) - (series[0] ?? 0);
-          const pct = change / (series[0] || 1);
-          const [whole, cents] = formatUsd(value).split('.');
-          return (
-            <Animated.View entering={motion.fadeIn} style={{ gap: space[2] }}>
-              <Text style={styles.balance} accessibilityLabel={`Balance ${formatUsd(value)}`}>
-                {whole}
-                <Text style={[styles.balance, { color: color.text.disabled }]}>.{cents}</Text>
-              </Text>
-              <View style={styles.changeRow}>
-                <PnlText variant="numberSm" value={change} />
-                <Text variant="numberSm" tone={change >= 0 ? 'up' : 'down'}>
-                  ({formatPct(Math.abs(pct), 2)})
-                </Text>
-                <Text variant="caption" tone="muted">
-                  {range === 'all' ? 'all time' : range}
-                </Text>
-              </View>
-              <LineChart data={series} height={150} onScrub={setAt} />
-              <View style={{ alignItems: 'flex-end' }}>
-                <Segmented value={range} options={RANGES} onChange={setRange} />
-              </View>
-            </Animated.View>
-          );
-        }}
-      </QueryView>
+      <Balance wallet={wallet} at={at} setAt={setAt} range={range} setRange={setRange} />
 
       <TopTradesStrip />
 
@@ -92,6 +59,49 @@ export function HomeScreen() {
       {list === 'memes' ? <Memes /> : list === 'stocks' ? <Stocks /> : <Watchlist />}
       <CoinGeckoCredit />
     </Screen>
+  );
+}
+
+// Real balance of the connected wallet; realized PnL for the range under it.
+function Balance({ wallet, at, setAt, range, setRange }: { wallet: string | null; at: number | null; setAt: (i: number | null) => void; range: Range; setRange: (r: Range) => void }) {
+  const q = useWalletProfile(wallet ?? '');
+  if (!wallet) {
+    return (
+      <View style={{ gap: space[2] }}>
+        <Text style={styles.balance}>
+          $0<Text style={[styles.balance, { color: color.text.disabled }]}>.00</Text>
+        </Text>
+        <Text variant="caption" tone="muted">
+          Connect a wallet to see your balance and PnL
+        </Text>
+        <Wave />
+        <Button label="Connect wallet" onPress={() => router.push('/connect')} />
+      </View>
+    );
+  }
+  if (q.isPending) return <BalanceSkeleton />;
+  const p = q.data;
+  const st = p?.stats[range];
+  const series = st?.series.map((x) => x.usd) ?? [];
+  const point = at !== null && at < series.length ? at : null;
+  const [whole, cents] = formatUsd(p?.portfolioUsd ?? 0).split('.');
+  return (
+    <Animated.View entering={motion.fadeIn} style={{ gap: space[2] }}>
+      <Text style={styles.balance} accessibilityLabel={`Balance ${formatUsd(p?.portfolioUsd ?? 0)}`}>
+        {whole}
+        <Text style={[styles.balance, { color: color.text.disabled }]}>.{cents}</Text>
+      </Text>
+      <View style={styles.changeRow}>
+        <PnlText variant="numberSm" value={point !== null ? series[point]! : (st?.realizedUsd ?? 0)} />
+        <Text variant="caption" tone="muted">
+          realized {range}
+        </Text>
+      </View>
+      {series.length > 1 ? <LineChart data={series} height={150} onScrub={setAt} /> : <Wave />}
+      <View style={{ alignItems: 'flex-end' }}>
+        <Segmented value={range} options={RANGES} onChange={(r) => (setAt(null), setRange(r))} />
+      </View>
+    </Animated.View>
   );
 }
 

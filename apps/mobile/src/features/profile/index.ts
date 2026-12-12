@@ -1,1 +1,1 @@
-export { ProfileScreen } from './ProfileScreen';
+export { ProfileScreen, Wave } from './ProfileScreen';

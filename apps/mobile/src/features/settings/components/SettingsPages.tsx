@@ -1,11 +1,12 @@
 import { useState } from 'react';
-import { Pressable, StyleSheet, TextInput, View } from 'react-native';
+import { DevSettings, Platform, Pressable, StyleSheet, TextInput, View } from 'react-native';
 import { router } from 'expo-router';
 import { useQueryClient } from '@tanstack/react-query';
 import { useSession } from '@/features/session';
 import { DEV_STATES, useDevState } from '@/shared/lib/devState';
 import { shortAddress } from '@/shared/lib/format';
-import { color, fontFamily, space } from '@/shared/theme';
+import { APPEARANCE_KEY, appearance, color, fontFamily, space, type Appearance } from '@/shared/theme';
+import { storage } from '@/shared/lib/storage';
 import { Button, Divider, Header, Screen, Text, toast } from '@/shared/ui';
 import { useNotificationPermission } from '../useNotificationPermission';
 
@@ -103,6 +104,37 @@ export function TradingSettings() {
       <Field title="MAX SLIPPAGE">
         <Choice value={slippage} options={[0.005, 0.01, 0.03] as const} label={(v) => `${v * 100}%`} onChange={setSlippage} />
       </Field>
+    </Screen>
+  );
+}
+
+const LABEL: Record<Appearance, string> = { system: 'System', light: 'Light', dark: 'Dark' };
+
+export function AppearanceSettings() {
+  const [picked, setPicked] = useState<Appearance>(appearance);
+  const pending = picked !== appearance;
+  return (
+    <Screen>
+      <Header title="Appearance" back />
+      <Field title="THEME">
+        <Choice
+          value={picked}
+          options={['system', 'light', 'dark'] as const}
+          label={(v) => LABEL[v]}
+          onChange={(v) => {
+            storage.setItem(APPEARANCE_KEY, v);
+            setPicked(v);
+            if (v === appearance) return;
+            if (Platform.OS === 'web') globalThis.location?.reload();
+            else if (__DEV__) DevSettings.reload();
+          }}
+        />
+      </Field>
+      {pending ? (
+        <Text variant="caption" tone="muted">
+          Close and reopen Mirra to switch.
+        </Text>
+      ) : null}
     </Screen>
   );
 }

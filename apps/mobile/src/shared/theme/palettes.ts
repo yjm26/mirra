@@ -28,11 +28,10 @@ const mono: Theme = {
   onInverse: { primary: '#FFFFFF', muted: '#8A929A', hairline: '#262B32', raised: '#22272E', up: '#3DDC97', down: '#FF6B6B' },
 };
 
-// Mono plus one accent: primary buttons, selected tabs, the mark, links.
+// Mono plus one accent: primary buttons, selected tabs, links. The logo stays black or white.
 const withAccent = (fill: string, soft: string, text: string, on = '#FFFFFF'): Theme => ({
   ...mono,
   text: { ...mono.text, brand: text },
-  brand: { mark: fill },
   accent: { fill, on, soft, text },
   focus: text,
 });
@@ -42,5 +41,20 @@ const ember = withAccent('#FF6A1F', '#FFEDE3', '#D9520C');
 const violet = withAccent('#6E4BFF', '#EEE9FF', '#5A36F0');
 const lime = withAccent('#C6F432', '#F1FBD3', '#4E6A00', '#111418');
 
-export const PALETTES = { mono, cobalt, ember, violet, lime } as const;
+// Cobalt on graphite: the dark theme. Soft text, never pure white on pure black.
+const cobaltDark: Theme = {
+  dark: true,
+  bg: { base: '#0E1116', surface: '#161A21', raised: '#1E232C', inverse: '#EEF1F5' },
+  text: { primary: '#EEF1F5', secondary: '#A9B1BC', muted: '#7C8591', disabled: '#4D5560', inverse: '#0E1116', brand: '#8FA2FF' },
+  border: { hairline: '#232933', strong: '#323A46' },
+  brand: { mark: '#EEF1F5' },
+  accent: { fill: '#4462FF', on: '#FFFFFF', soft: '#1B2350', text: '#8FA2FF' },
+  alert: { bg: '#4462FF', text: '#FFFFFF' },
+  pnl: { up: '#3DD68C', down: '#FF6B6B', flat: '#7C8591' },
+  safety: { safe: '#3DD68C', caution: '#F5C04A', danger: '#FF6B6B' },
+  focus: '#8FA2FF',
+  onInverse: { primary: '#0E1116', muted: '#4D5560', hairline: '#A9B1BC', raised: '#D5DAE1', up: '#0E9F62', down: '#E0464C' },
+};
+
+export const PALETTES = { mono, cobalt, cobaltDark, ember, violet, lime } as const;
 export type PaletteName = keyof typeof PALETTES;
