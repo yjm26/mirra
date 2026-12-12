@@ -20,3 +20,27 @@ export function useTopTraders() {
     staleTime: 5 * 60_000,
   });
 }
+
+export type Period = '24h' | '7d' | '30d';
+const PeriodRow = z.object({
+  address: z.string(),
+  label: z.string().nullable(),
+  pnlUsd: z.number(),
+  trades: z.number(),
+  winRate: z.number(),
+  best: z.object({ symbol: z.string(), pnlUsd: z.number() }).nullable(),
+});
+
+// PnL from each wallet's CoinGecko trades in the window, valued at its average buy price.
+export function usePeriodTraders(period: Period) {
+  return useQuery({
+    queryKey: [...leaderboardKeys.traders, period],
+    queryFn: async ({ signal }): Promise<TopTrader[]> => {
+      if (!LIVE_API) return mockFetch(mockTopTraders, { emptyValue: [] });
+      const rows = await apiGet(`/leaderboard/${period}`, z.array(PeriodRow), signal);
+      return rows.map((r) => ({ address: r.address, name: r.label ?? short(r.address), pnlUsd: r.pnlUsd, winRate: r.winRate, trades: r.trades, best: r.best?.symbol ?? null }));
+    },
+    staleTime: 5 * 60_000,
+    placeholderData: (prev) => prev,
+  });
+}

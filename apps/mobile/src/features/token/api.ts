@@ -5,7 +5,7 @@ import { apiGet } from '@/shared/lib/api';
 import { ApiError } from '@/shared/lib/errors';
 import { MarketToken, TokenRefS } from '@/shared/market/schema';
 
-export type Tf = '1h' | '4h' | 'all';
+export type Tf = 'live' | '1h' | '4h' | 'all';
 
 const check = (a: string) => {
   if (!SolAddress.safeParse(a).success) throw new ApiError('not_found');
@@ -13,7 +13,7 @@ const check = (a: string) => {
 const retry = (n: number, e: Error) => !(e instanceof ApiError && e.kind === 'not_found') && n < 2;
 
 export const TokenInfo = MarketToken.extend({ supply: z.number().nullable().optional() });
-export const Chart = z.object({ points: z.array(z.object({ t: z.number(), p: z.number() })) });
+export const Chart = z.object({ points: z.array(z.object({ t: z.number(), p: z.number(), o: z.number().optional(), h: z.number().optional(), l: z.number().optional() })) });
 
 const Tag = z.object({ id: z.enum(['dev', 'insider', 'sniper', 'early', 'whale', 'exchange', 'pool']), label: z.string(), reason: z.string() });
 export type HolderTag = z.infer<typeof Tag>;
@@ -68,7 +68,7 @@ export function useTokenChart(address: string, tf: Tf) {
     queryFn: ({ signal }) => apiGet(`/tokens/${address}/chart?tf=${tf}`, Chart, signal),
     retry,
     placeholderData: (prev) => prev,
-    refetchInterval: tf === '1h' ? 30_000 : 120_000,
+    refetchInterval: tf === 'live' ? 10_000 : tf === '1h' ? 30_000 : 120_000,
   });
 }
 

@@ -8,6 +8,7 @@ import { activeTraders, search, token, topTraders, trending } from './market/mar
 import { chart, type Tf } from './market/chart.ts';
 import { taggedHolders } from './market/holders.ts';
 import { safety } from './market/safety.ts';
+import { periodBoard } from './market/periodPnl.ts';
 import { registerDevice, startWatcher } from './alerts/push.ts';
 import { multiFeed, walletFeed, walletProfile, walletToken } from './wallets/profile.ts';
 import { relatedWallets } from './wallets/related.ts';
@@ -38,7 +39,7 @@ get('/tokens/:address/holders', async ({ params }) => taggedHolders(address(para
 get('/tokens/:address/safety', async ({ params }) => safety(address(params.address)));
 get('/tokens/:address/chart', async ({ params, query }) => {
   const tf = query.get('tf') ?? '4h';
-  if (tf !== '1h' && tf !== '4h' && tf !== 'all') throw new HttpError(400, 'bad_tf', 'tf is 1h, 4h or all');
+  if (tf !== 'live' && tf !== '1h' && tf !== '4h' && tf !== 'all') throw new HttpError(400, 'bad_tf', 'tf is live, 1h, 4h or all');
   return chart(address(params.address), tf as Tf);
 });
 get('/wallets/:address/balance', async ({ params, query }) => {
@@ -48,6 +49,11 @@ get('/wallets/:address/balance', async ({ params, query }) => {
 get('/wallets/:address/tokens/:mint', async ({ params }) => walletToken(db, address(params.address), address(params.mint)));
 get('/tokens/:address/traders', async ({ params }) => topTraders(address(params.address)));
 get('/leaderboard', async () => leaderboard());
+get('/leaderboard/:period', async ({ params }) => {
+  const p = params.period;
+  if (p !== '24h' && p !== '7d' && p !== '30d') throw new HttpError(400, 'bad_period', 'period is 24h, 7d or 30d');
+  return periodBoard(p);
+});
 // Feed across wallets: ?wallets=a,b,c (followed) plus wallets trading trending tokens right now when ?top=1.
 get('/feed', async ({ query }) => {
   const given = (query.get('wallets') ?? '').split(',').filter((a) => ADDRESS.test(a));

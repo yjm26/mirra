@@ -6,7 +6,7 @@ const usdTiny = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'U
 // Memecoin prices like $0.0000189 keep 3 significant digits.
 export const formatUsd = (v: number, compact = false) => {
   if (v !== 0 && Math.abs(v) < 1) return usdTiny.format(v);
-  return (compact && Math.abs(v) >= 10_000 ? usdCompact : usd).format(v);
+  return (compact && Math.abs(v) >= 1_000 ? usdCompact : usd).format(v);
 };
 
 export const formatSignedUsd = (v: number, compact = false) =>
