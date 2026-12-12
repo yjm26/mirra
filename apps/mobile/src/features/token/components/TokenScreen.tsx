@@ -154,11 +154,11 @@ export function TokenScreen({ address }: { address: string }) {
                           hoverColor={color.bg.raised}
                           accessibilityRole="button"
                           accessibilityState={{ selected: isFollowed }}
-                          accessibilityLabel={isFollowed ? 'Unfollow' : 'Follow'}
+                          accessibilityLabel={isFollowed ? 'Stop tracking' : 'Track'}
                           onPress={() => toggleFollow(h.address)}
                         >
                           <Text variant="caption" tone={isFollowed ? 'muted' : 'primary'} style={{ fontWeight: '600' }}>
-                            {isFollowed ? 'Following' : 'Follow'}
+                            {isFollowed ? 'Tracking' : 'Track'}
                           </Text>
                         </Tappable>
                       )}

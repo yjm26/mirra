@@ -9,6 +9,7 @@ import { Button, Sheet, Skeleton, Tappable, Text, TokenBadge, toast } from '@/sh
 import { useBalance, useTokenInfo, useTokenSafety } from '../api';
 import { safetyOf } from './SafetyCard';
 import { useTradeSheet } from '../store';
+import { useTracker } from '@/features/tracker/store';
 
 const BUY_USD = [25, 50, 100, 250];
 const SELL_PCT = [25, 50, 100];
@@ -27,6 +28,7 @@ export function TradeSheet() {
   const supply = info.data?.supply ?? null;
   const nowMc = supply && priceUsd ? priceUsd * supply : null;
   const late = side === 'buy' && entry && nowMc ? nowMc / entry.mcUsd - 1 : null;
+  const tooLate = late !== null && entry?.maxLate != null && late > entry.maxLate;
   const wallet = useSession((s) => s.walletAddress);
   const SLIPPAGE = useSession((s) => s.slippage);
   const [token, setToken] = useState(target);
@@ -65,6 +67,7 @@ export function TradeSheet() {
   async function sign() {
     setStep('signing');
     await new Promise((r) => setTimeout(r, 1200));
+    if (buy && entry?.copyOf) useTracker.getState().recordCopy(entry.copyOf, value);
     close();
     if (buy) toast.ok(`Bought ${token?.symbol}`, `${formatUsd(value)} · about ${formatCount(getQty ?? 0)} ${token?.symbol}`);
     else toast.ok(`Sold ${formatCount(value)} ${token?.symbol}`, payUsd !== null ? `About ${formatUsd(payUsd)}` : undefined);
@@ -84,8 +87,9 @@ export function TradeSheet() {
                 {priceUsd !== null ? `Price ${formatUsd(priceUsd)}` : 'Price unknown'}
               </Text>
               {late !== null && entry ? (
-                <Text variant="caption" tone={late >= 0.25 ? 'down' : late <= -0.05 ? 'up' : 'secondary'}>
+                <Text variant="caption" tone={tooLate || late >= 0.25 ? 'down' : late <= -0.05 ? 'up' : 'secondary'}>
                   {Math.abs(late) < 0.05 ? `Near ${entry.who}'s entry` : `${formatPct(Math.abs(late))} ${late > 0 ? 'above' : 'below'} ${entry.who}'s entry`}
+                  {tooLate ? ' · over your limit' : ''}
                 </Text>
               ) : null}
             </View>

@@ -36,6 +36,7 @@ import {
 import { color, hitSlop, motion, radius, space, surface } from '@/shared/theme';
 import { useRelatedWallets, useWalletFeed, useWalletProfile } from '../api';
 import { knownName } from '../mock';
+import { useCopyRules, useWalletLabel } from '@/features/tracker/store';
 import type { ProfileRange, RelatedWallets, WalletProfile, WalletTrade } from '../schema';
 
 const RANGES = [
@@ -58,7 +59,7 @@ const openWallet = (address: string) => router.push({ pathname: '/wallet/[addres
 
 export function WalletProfileScreen({ address }: { address: string }) {
   const q = useWalletProfile(address);
-  const name = knownName(address);
+  const name = useWalletLabel(address);
 
   return (
     <Screen>
@@ -118,6 +119,7 @@ function Profile({ p, name }: { p: WalletProfile; name: string | null }) {
   const s = p.stats[range];
   const share = useShareCard((x) => x.open);
   const on = followed.includes(p.address);
+  const copyOn = useCopyRules(p.address).on;
   // While the chart is scrubbed, the big number follows the marked point.
   const pt = at !== null ? s.series[at] : undefined;
   const shown = pt ? pt.usd : s.realizedUsd;
@@ -133,13 +135,16 @@ function Profile({ p, name }: { p: WalletProfile; name: string | null }) {
       <View style={{ gap: space[3] }}>
         <View style={styles.idRow}>
           <Avatar seed={p.address} size={76} />
-          <Button
-            label={on ? 'Following' : 'Follow'}
-            variant={on ? 'secondary' : 'primary'}
-            onPress={() => toggleFollow(p.address)}
-            style={styles.follow}
-            accessibilityState={{ selected: on }}
-          />
+          <View style={styles.idActions}>
+            <Button
+              label={on ? 'Tracking' : 'Track'}
+              variant={on ? 'secondary' : 'primary'}
+              onPress={() => toggleFollow(p.address)}
+              style={styles.follow}
+              accessibilityState={{ selected: on }}
+            />
+            <Button label={copyOn ? 'Copying' : 'Copy trade'} variant="secondary" onPress={() => router.push({ pathname: '/tracker/[address]', params: { address: p.address } })} style={styles.follow} />
+          </View>
         </View>
         <View style={{ gap: 2 }}>
           <Text variant="title" numberOfLines={1}>
@@ -671,7 +676,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
   },
-  follow: { minWidth: 120 },
+  follow: { minWidth: 110 },
+  idActions: { flexDirection: 'row', gap: space[2] },
   addr: {
     flexDirection: 'row',
     alignItems: 'center',

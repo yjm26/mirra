@@ -7,37 +7,8 @@ import { DEV_STATES, useDevState } from '@/shared/lib/devState';
 import { shortAddress } from '@/shared/lib/format';
 import { APPEARANCE_KEY, appearance, color, fontFamily, space, type Appearance } from '@/shared/theme';
 import { storage } from '@/shared/lib/storage';
-import { Button, Divider, Header, Screen, Text, toast } from '@/shared/ui';
+import { Button, Choice, Divider, Field, Header, Screen, Text, toast } from '@/shared/ui';
 import { useNotificationPermission } from '../useNotificationPermission';
-
-// One row of choices, the picked one filled.
-function Choice<T extends number | string>({ value, options, label, onChange }: { value: T; options: readonly T[]; label: (v: T) => string; onChange: (v: T) => void }) {
-  return (
-    <View style={styles.seg} accessibilityRole="radiogroup">
-      {options.map((v) => {
-        const on = v === value;
-        return (
-          <Pressable key={String(v)} accessibilityRole="radio" accessibilityState={{ checked: on }} onPress={() => onChange(v)} style={[styles.segItem, on && styles.segOn]}>
-            <Text variant="numberSm" style={{ color: on ? color.accent.on : color.text.secondary }}>
-              {label(v)}
-            </Text>
-          </Pressable>
-        );
-      })}
-    </View>
-  );
-}
-
-function Field({ title, children }: { title: string; children: React.ReactNode }) {
-  return (
-    <View style={{ gap: space[3] }}>
-      <Text variant="label" tone="muted">
-        {title}
-      </Text>
-      {children}
-    </View>
-  );
-}
 
 export function AccountSettings() {
   const { username, setUsername, walletAddress, setWallet } = useSession();
@@ -144,7 +115,7 @@ const LEGAL = [
   ['Your keys', 'You sign in your wallet. We never hold funds or keys.'],
   ['Data', 'Market data: CoinGecko. Wallet history: Helius.'],
   ['xStocks', 'Not for US persons.'],
-  ['What we store', 'Your push token and the wallets you follow.'],
+  ['What we store', 'Your push token and the wallets you track.'],
 ] as const;
 
 export function LegalSettings() {
@@ -203,10 +174,8 @@ export function DeveloperSettings() {
 
 const styles = StyleSheet.create({
   line: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  seg: { flexDirection: 'row', backgroundColor: color.bg.raised, padding: 4 },
-  segItem: { flex: 1, minHeight: 40, alignItems: 'center', justifyContent: 'center' },
-  segOn: { backgroundColor: color.accent.fill },
   wrap: { flexDirection: 'row', flexWrap: 'wrap', gap: space[2] },
+  segOn: { backgroundColor: color.accent.fill },
   chip: { paddingHorizontal: space[3], paddingVertical: space[2], backgroundColor: color.bg.raised },
   input: { minHeight: 48, paddingHorizontal: space[3], backgroundColor: color.bg.surface, borderWidth: 1, borderColor: color.border.hairline, color: color.text.primary, fontFamily: fontFamily.regular, fontSize: 16 },
 });

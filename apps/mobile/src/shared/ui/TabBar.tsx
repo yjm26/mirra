@@ -13,7 +13,7 @@ const ICONS = {
   home: { active: require('../../../assets/icons/nav/home-active.png'), idle: require('../../../assets/icons/nav/home-idle.png') },
   trophy: { active: require('../../../assets/icons/nav/trophy-active.png'), idle: require('../../../assets/icons/nav/trophy-idle.png') },
   mark: { active: require('../../../assets/icons/nav/mark-active.png'), idle: require('../../../assets/icons/nav/mark-idle.png') },
-  bell: { active: require('../../../assets/icons/nav/bell-active.png'), idle: require('../../../assets/icons/nav/bell-idle.png') },
+  tracker: { active: require('../../../assets/icons/nav/tracker-active.png'), idle: require('../../../assets/icons/nav/tracker-idle.png') },
   profile: { active: require('../../../assets/icons/nav/profile-active.png'), idle: require('../../../assets/icons/nav/profile-idle.png') },
   search: { active: require('../../../assets/icons/nav/search-active.png'), idle: require('../../../assets/icons/nav/search-idle.png') },
 } satisfies Record<string, { active: ImageSourcePropType; idle: ImageSourcePropType }>;
@@ -22,7 +22,7 @@ const TABS: Record<string, { label: string; icon: keyof typeof ICONS }> = {
   home: { label: 'Home', icon: 'home' },
   leaderboard: { label: 'Leaderboard', icon: 'trophy' },
   following: { label: 'Feed', icon: 'mark' },
-  alerts: { label: 'Alerts', icon: 'bell' },
+  tracker: { label: 'Tracker', icon: 'tracker' },
   profile: { label: 'Profile', icon: 'profile' },
 };
 
@@ -60,7 +60,7 @@ function NavIcon({ name, on }: { name: keyof typeof ICONS; on: boolean }) {
   );
 }
 
-// Floating pill nav: Home · Leaderboard · Feed · Alerts · Profile, search on its own.
+// Floating pill nav: Home · Leaderboard · Feed · Tracker · Profile, search on its own.
 export function TabBar({ state, navigateToTab }: BottomTabBarProps) {
   const insets = useSafeAreaInsets();
   return (

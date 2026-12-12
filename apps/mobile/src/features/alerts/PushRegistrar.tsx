@@ -22,7 +22,7 @@ async function pushToken() {
   const perm = await Notifications.getPermissionsAsync();
   if (!perm.granted) return null;
   if (Platform.OS === 'android') {
-    await Notifications.setNotificationChannelAsync('trades', { name: 'Trades by wallets you follow', importance: Notifications.AndroidImportance.HIGH });
+    await Notifications.setNotificationChannelAsync('trades', { name: 'Trades by wallets you track', importance: Notifications.AndroidImportance.HIGH });
   }
   return (await Notifications.getExpoPushTokenAsync({ projectId })).data;
 }

@@ -8,7 +8,7 @@ export default function TabsLayout() {
       <Tabs.Screen name="home" />
       <Tabs.Screen name="leaderboard" />
       <Tabs.Screen name="following" />
-      <Tabs.Screen name="alerts" />
+      <Tabs.Screen name="tracker" />
       <Tabs.Screen name="profile" />
       <Tabs.Screen name="discover" options={{ href: null }} />
       <Tabs.Screen name="report" options={{ href: null }} />

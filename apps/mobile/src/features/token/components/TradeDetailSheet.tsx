@@ -52,7 +52,7 @@ function Body({ wallet, mint, onLeave }: { wallet: string; mint: string; onLeave
           </Tappable>
           <Tappable style={[styles.follow, !isFollowed && styles.followOn]} accessibilityRole="button" accessibilityState={{ selected: isFollowed }} onPress={() => toggleFollow(wallet)}>
             <Text variant="caption" style={{ fontWeight: '600', color: isFollowed ? color.text.primary : color.bg.base }}>
-              {isFollowed ? 'Following' : 'Follow'}
+              {isFollowed ? 'Tracking' : 'Track'}
             </Text>
           </Tappable>
         </View>

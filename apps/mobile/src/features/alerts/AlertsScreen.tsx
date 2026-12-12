@@ -18,14 +18,14 @@ export function AlertsScreen() {
 
   return (
     <Screen>
-      <Header title="Alerts" />
+      <Header title="Alerts" back />
       {perm.state === 'undetermined' || perm.state === 'denied' ? (
         <Tappable style={styles.banner} hoverColor={color.bg.raised} accessibilityRole="button" onPress={() => void perm.request()}>
           <Bell size={18} color={color.text.primary} strokeWidth={1.75} />
           <View style={{ flex: 1 }}>
             <Text variant="bodyStrong">Turn on notifications</Text>
             <Text variant="caption" tone="muted">
-              {perm.state === 'denied' ? 'Allow them in system settings' : 'Get a push when a wallet you follow trades'}
+              {perm.state === 'denied' ? 'Allow them in system settings' : 'Get a push when a wallet you track trades'}
             </Text>
           </View>
         </Tappable>
@@ -36,8 +36,8 @@ export function AlertsScreen() {
           icon="bell"
           fill
           title="No alerts yet"
-          body="Follow a wallet to get its trades here."
-          action={{ label: 'Find wallets', onPress: () => router.push('/leaderboard') }}
+          body="Track a wallet to get its trades here."
+          action={{ label: 'Find wallets', onPress: () => router.push('/tracker') }}
         />
       ) : feed.isPending ? (
         <ListSkeleton />
@@ -48,13 +48,13 @@ export function AlertsScreen() {
           icon="bell"
           fill
           title="Quiet for now"
-          body={`No trades over ${formatUsd(minUsd, true)} from the ${followed.length} wallets you follow yet.`}
+          body={`No trades over ${formatUsd(minUsd, true)} from the ${followed.length} wallets you track yet.`}
           action={{ label: 'Change minimum', onPress: () => router.push('/settings/notifications') }}
         />
       ) : (
         <View style={{ gap: space[2] }}>
           <Text variant="caption" tone="muted">
-            Trades over {formatUsd(minUsd, true)} from {followed.length} wallets you follow
+            Trades over {formatUsd(minUsd, true)} from {followed.length} wallets you track
           </Text>
           {list.map((t, i) => (
             <FeedCard key={t.id} item={t} index={i} />

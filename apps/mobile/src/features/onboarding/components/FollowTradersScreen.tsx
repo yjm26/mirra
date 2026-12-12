@@ -43,7 +43,7 @@ export function FollowTradersScreen() {
       <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
         <Animated.View entering={motion.enterUp()} style={styles.head}>
           <Text variant="title" align="center">
-            Follow top traders
+            Track top traders
           </Text>
           <Text tone="secondary" align="center">
             Top PnL this week.
@@ -95,7 +95,7 @@ function TraderRow({ trader, rank, followed, onToggle }: { trader: TopTrader; ra
         style={[styles.follow, followed ? styles.followOn : styles.followOff]}
         accessibilityRole="button"
         accessibilityState={{ selected: followed }}
-        accessibilityLabel={followed ? `Unfollow ${trader.name}` : `Follow ${trader.name}`}
+        accessibilityLabel={followed ? `Stop tracking ${trader.name}` : `Track ${trader.name}`}
       >
         {followed ? <UserCheck size={18} color={color.text.secondary} strokeWidth={2} /> : <UserPlus size={18} color={color.accent.on} strokeWidth={2} />}
       </Pressable>

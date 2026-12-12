@@ -72,7 +72,7 @@ export function LeaderboardScreen() {
                             tone={on ? 'muted' : 'primary'}
                             style={{ fontSize: 12, fontWeight: '500' }}
                           >
-                            {on ? 'Following' : 'Follow'}
+                            {on ? 'Tracking' : 'Track'}
                           </Text>
                         </Pressable>
                         <Text variant="caption" tone="muted">

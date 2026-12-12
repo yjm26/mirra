@@ -7,11 +7,13 @@ import { Avatar, PnlText, Tappable, Text, TokenBadge } from '@/shared/ui';
 import { Pressable } from 'react-native';
 import * as Haptics from 'expo-haptics';
 import { useTradeDetail, useTradeSheet } from '@/features/token';
+import { useWalletLabel } from '@/features/tracker/store';
 import type { FeedItem } from '../api';
 
 // One trade: who and when, the trade size as the headline, then where their position stands now.
 export function FeedCard({ item, index, name }: { item: FeedItem; index: number; name?: string | null }) {
-  const who = name ?? shortAddress(item.wallet);
+  const label = useWalletLabel(item.wallet);
+  const who = name ?? label ?? shortAddress(item.wallet);
   const buy = item.side === 'buy';
   const p = item.position;
   const openWallet = () => router.push({ pathname: '/wallet/[address]', params: { address: item.wallet } });

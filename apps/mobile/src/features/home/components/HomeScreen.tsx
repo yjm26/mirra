@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Pressable, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
 import Animated from 'react-native-reanimated';
 import { router } from 'expo-router';
-import { Share2 } from 'lucide-react-native';
+import { Bell, Share2 } from 'lucide-react-native';
 import { useShareCard } from '@/features/token';
 import { useSession } from '@/features/session';
 import Svg, { Path } from 'react-native-svg';
@@ -46,9 +46,14 @@ export function HomeScreen() {
     <Screen refreshControl={<RefreshControl refreshing={mine.isRefetching} onRefresh={() => void mine.refetch()} tintColor={color.text.secondary} />}>
       <View style={styles.top}>
         <MirraMark size={30} />
-        <Pressable hitSlop={hitSlop} accessibilityRole="button" accessibilityLabel="Share PnL card" style={styles.iconBtn} onPress={sharePnl}>
-          <Share2 size={18} color={color.text.secondary} strokeWidth={1.75} />
-        </Pressable>
+        <View style={styles.topRight}>
+          <Pressable hitSlop={hitSlop} accessibilityRole="button" accessibilityLabel="Alerts" style={styles.iconBtn} onPress={() => router.push('/alerts')}>
+            <Bell size={18} color={color.text.secondary} strokeWidth={1.75} />
+          </Pressable>
+          <Pressable hitSlop={hitSlop} accessibilityRole="button" accessibilityLabel="Share PnL card" style={styles.iconBtn} onPress={sharePnl}>
+            <Share2 size={18} color={color.text.secondary} strokeWidth={1.75} />
+          </Pressable>
+        </View>
       </View>
 
       <Balance wallet={wallet} at={at} setAt={setAt} range={range} setRange={setRange} />
@@ -245,6 +250,7 @@ function Watchlist() {
 
 const styles = StyleSheet.create({
   top: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', height: 40 },
+  topRight: { flexDirection: 'row', gap: space[2] },
   iconBtn: { width: 36, height: 36, backgroundColor: color.bg.surface, alignItems: 'center', justifyContent: 'center' },
   balance: { fontFamily: 'Switzer-Light', fontSize: 48, lineHeight: 54, letterSpacing: -1.2, color: color.text.primary, fontVariant: ['tabular-nums'] },
   changeRow: { flexDirection: 'row', alignItems: 'center', gap: space[2], marginTop: -space[1] },

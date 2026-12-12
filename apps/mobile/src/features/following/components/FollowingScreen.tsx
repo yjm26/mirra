@@ -24,7 +24,7 @@ export function FollowingScreen() {
           onChange={setTab}
           options={[
             { value: 'for_you', label: 'For you' },
-            { value: 'following', label: 'Following' },
+            { value: 'following', label: 'Tracked' },
           ]}
         />
         <View style={styles.live} accessibilityLabel="Live">
@@ -38,7 +38,7 @@ export function FollowingScreen() {
           <EmptyState
             icon="users"
             title="No wallets yet"
-            body="Follow wallets to see their trades."
+            body="Track wallets to see their trades."
             action={{ label: 'Find wallets', onPress: () => router.push('/discover') }}
           />
         }
