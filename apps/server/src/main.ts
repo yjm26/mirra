@@ -71,6 +71,7 @@ get('/top-trades', async () => topTrades());
 get('/markets/stocks', async () => stocks());
 // The coin list behind stock mints is big: load it once at start.
 void stocks().catch((e: Error) => console.warn('stocks warm', e.message));
+void topTrades().catch((e: Error) => console.warn('top trades warm', e.message));
 // Phone registers its Expo push token with the wallets it follows.
 post('/devices', async ({ body }) => registerDevice(db, body));
 startWatcher(db);
