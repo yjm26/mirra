@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { DevSettings, Platform, Pressable, StyleSheet, TextInput, View } from 'react-native';
 import { router } from 'expo-router';
 import { useQueryClient } from '@tanstack/react-query';
-import { useSession } from '@/features/session';
+import { useConnectWallet, useSession } from '@/features/session';
 import { DEV_STATES, useDevState } from '@/shared/lib/devState';
 import { shortAddress } from '@/shared/lib/format';
 import { APPEARANCE_KEY, appearance, color, fontFamily, space, type Appearance, radius } from '@/shared/theme';
@@ -11,7 +11,8 @@ import { Button, Choice, Divider, Field, Header, Screen, Text, toast } from '@/s
 import { useNotificationPermission } from '../useNotificationPermission';
 
 export function AccountSettings() {
-  const { username, setUsername, walletAddress, setWallet } = useSession();
+  const { username, setUsername, walletAddress } = useSession();
+  const { disconnect } = useConnectWallet();
   const [name, setName] = useState(username ?? '');
   const clean = name.trim().replace(/^@/, '');
   const valid = /^[a-z0-9_]{3,15}$/i.test(clean);
@@ -37,7 +38,7 @@ export function AccountSettings() {
       <Divider />
       <Field title="WALLET">
         <Text variant="bodyStrong">{walletAddress ? shortAddress(walletAddress) : 'Not connected'}</Text>
-        {walletAddress ? <Button label="Disconnect" variant="secondary" onPress={() => setWallet(null)} /> : <Button label="Connect wallet" onPress={() => router.push('/connect')} />}
+        {walletAddress ? <Button label="Disconnect" variant="secondary" onPress={disconnect} /> : <Button label="Connect wallet" onPress={() => router.push('/connect')} />}
       </Field>
     </Screen>
   );

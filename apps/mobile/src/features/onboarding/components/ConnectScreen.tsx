@@ -8,13 +8,15 @@ import { color, motion, space, screenTop } from '@/shared/theme';
 
 const statusCopy = {
   declined: 'Declined. Nothing was shared.',
-  no_wallet: 'No Solana wallet app found.',
+  no_wallet: 'No Solana wallet app found. Install Seed Vault, Phantom or Solflare.',
+  failed: 'Could not reach the wallet. Try again.',
 } as const;
 
 export function ConnectScreen() {
   const insets = useSafeAreaInsets();
   const { status, connect } = useConnectWallet();
   const finish = useSession((s) => s.finishOnboarding);
+  const onboarded = useSession((s) => s.onboarded);
 
   const done = () => {
     finish();
@@ -32,9 +34,9 @@ export function ConnectScreen() {
       <Animated.View entering={motion.enterUp(1)} style={{ gap: space[3], marginBottom: space[8] }}>
         <Text variant="title">Connect your wallet</Text>
         <Text tone="secondary">
-          Read-only. You sign every trade in your wallet.
+          One signature to sign in. No transaction, no fee. You sign every trade in your wallet.
         </Text>
-        {status === 'declined' || status === 'no_wallet' ? (
+        {status === 'declined' || status === 'no_wallet' || status === 'failed' ? (
           <Animated.View entering={motion.fadeIn}>
             <Text variant="caption" tone="down">
               {statusCopy[status]}
@@ -49,7 +51,9 @@ export function ConnectScreen() {
           loading={status === 'connecting'}
           full
           onPress={async () => {
-            if (await connect()) router.push('/username');
+            if (!(await connect())) return;
+            if (onboarded) router.canGoBack() ? router.back() : router.replace('/home');
+            else router.push('/username');
           }}
         />
         <Button label="Look around first" variant="ghost" onPress={done} />

@@ -1,21 +1,30 @@
 import { useState } from 'react';
-import { W } from '@/shared/lib/mock';
 import { useSession } from './store';
+import { disconnectWallet, signInWithWallet } from './wallet';
 
-export type ConnectStatus = 'idle' | 'connecting' | 'declined' | 'no_wallet';
+export type ConnectStatus = 'idle' | 'connecting' | 'declined' | 'no_wallet' | 'failed';
 
-// Stub until Mobile Wallet Adapter is wired: resolves to a sample address.
+// Opens the wallet app, asks for one Sign-In With Solana signature, keeps the address.
 export function useConnectWallet() {
   const [status, setStatus] = useState<ConnectStatus>('idle');
   const setWallet = useSession((s) => s.setWallet);
 
   async function connect() {
     setStatus('connecting');
-    await new Promise((r) => setTimeout(r, 900));
-    setWallet(W.quiet);
+    const r = await signInWithWallet();
+    if ('fail' in r) {
+      setStatus(r.fail);
+      return false;
+    }
+    setWallet(r.address);
     setStatus('idle');
     return true;
   }
 
-  return { status, connect, setStatus };
+  async function disconnect() {
+    await disconnectWallet();
+    setWallet(null);
+  }
+
+  return { status, connect, disconnect, setStatus };
 }
