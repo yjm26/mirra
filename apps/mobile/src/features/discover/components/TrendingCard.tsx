@@ -1,7 +1,7 @@
 import { StyleSheet, View } from 'react-native';
 import { Brain } from 'lucide-react-native';
 import { formatCount, formatPct, formatSignedPct, formatUsd } from '@/shared/lib/format';
-import { color, space } from '@/shared/theme';
+import { color, space, radius } from '@/shared/theme';
 import { Tappable, Text, TokenBadge } from '@/shared/ui';
 import type { RichToken } from '../api';
 
@@ -84,7 +84,7 @@ export function TrendingCard({ t, window, onPress }: { t: RichToken; window: str
 }
 
 const styles = StyleSheet.create({
-  card: { backgroundColor: color.bg.surface, padding: space[4], gap: space[3] },
+  card: { backgroundColor: color.bg.surface, padding: space[4], gap: space[3], borderRadius: radius.lg, overflow: 'hidden' },
   top: { flexDirection: 'row', alignItems: 'center', gap: space[3] },
   mind: { flexDirection: 'row', alignItems: 'center', gap: space[2] },
   track: { flex: 1, height: 4, backgroundColor: color.border.hairline },

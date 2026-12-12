@@ -1,5 +1,5 @@
 import { Pressable, StyleSheet, View } from 'react-native';
-import { color, space } from '../theme';
+import { color, space, radius } from '../theme';
 import { Text } from './Text';
 
 // One row of choices, the picked one filled.
@@ -38,7 +38,7 @@ export function Field({ title, hint, children }: { title: string; hint?: string;
 }
 
 const styles = StyleSheet.create({
-  seg: { flexDirection: 'row', backgroundColor: color.bg.raised, padding: 4 },
+  seg: { flexDirection: 'row', backgroundColor: color.bg.raised, padding: 4, borderRadius: radius.md, overflow: 'hidden' },
   segItem: { flex: 1, minHeight: 40, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 2 },
-  segOn: { backgroundColor: color.accent.fill },
+  segOn: { backgroundColor: color.accent.fill, borderRadius: radius.sm },
 });

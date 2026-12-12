@@ -6,7 +6,7 @@ import { router } from 'expo-router';
 import { ChevronLeft } from 'lucide-react-native';
 import { useSession } from '@/features/session';
 import { shortAddress } from '@/shared/lib/format';
-import { color, motion, screenTop, space } from '@/shared/theme';
+import { color, motion, screenTop, space, radius } from '@/shared/theme';
 import { CoinGeckoCredit, Button, EmptyState, ErrorState, Header, PnlText, Segmented, Skeleton, Tappable, Text, TokenBadge } from '@/shared/ui';
 import { useTaggedHolders, useTokenInfo } from '../api';
 import { HolderNote, TagChip } from './HolderTags';
@@ -181,7 +181,7 @@ const styles = StyleSheet.create({
   content: { paddingHorizontal: space[5], gap: space[5] },
   back: { width: 36, height: 36, alignItems: 'center', justifyContent: 'center', marginLeft: -space[2] },
   ident: { flexDirection: 'row', alignItems: 'center', gap: space[3] },
-  holder: { flexDirection: 'row', backgroundColor: color.bg.surface },
+  holder: { flexDirection: 'row', backgroundColor: color.bg.surface, borderRadius: radius.lg, overflow: 'hidden' },
   holderMain: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: space[3], padding: space[3] },
   tags: { flexDirection: 'row', alignItems: 'center', gap: space[2], flexWrap: 'wrap' },
   follow: { justifyContent: 'center', paddingHorizontal: space[4], borderLeftWidth: 2, borderLeftColor: color.bg.base },

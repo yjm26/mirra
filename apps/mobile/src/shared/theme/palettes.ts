@@ -16,7 +16,7 @@ export type Theme = {
 // Mono: black on white. The accent variants below only change the third colour.
 const mono: Theme = {
   dark: false,
-  bg: { base: '#FFFFFF', surface: '#F4F6F8', raised: '#ECEFF2', inverse: '#111418' },
+  bg: { base: '#F2F3F6', surface: '#FFFFFF', raised: '#E8EBEF', inverse: '#111418' },
   text: { primary: '#111418', secondary: '#4A525A', muted: '#737C85', disabled: '#A7AFB7', inverse: '#FFFFFF', brand: '#111418' },
   border: { hairline: '#E3E7EB', strong: '#CDD3D9' },
   brand: { mark: '#111418' },

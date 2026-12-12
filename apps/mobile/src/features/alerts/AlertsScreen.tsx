@@ -5,7 +5,7 @@ import { useSession } from '@/features/session';
 import { useNotificationPermission } from '@/features/settings/useNotificationPermission';
 import { FeedCard, useFeed } from '@/features/following';
 import { formatUsd } from '@/shared/lib/format';
-import { color, space } from '@/shared/theme';
+import { color, space, radius } from '@/shared/theme';
 import { CoinGeckoCredit, EmptyState, ErrorState, Header, ListSkeleton, Screen, Tappable, Text } from '@/shared/ui';
 
 // Trades by followed wallets over your alert minimum: the same ones that reach your lock screen.
@@ -67,5 +67,5 @@ export function AlertsScreen() {
 }
 
 const styles = StyleSheet.create({
-  banner: { flexDirection: 'row', alignItems: 'center', gap: space[3], padding: space[4], backgroundColor: color.bg.surface },
+  banner: { flexDirection: 'row', alignItems: 'center', gap: space[3], padding: space[4], backgroundColor: color.bg.surface, borderRadius: radius.lg, overflow: 'hidden' },
 });

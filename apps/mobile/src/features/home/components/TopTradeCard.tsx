@@ -2,7 +2,7 @@ import { StyleSheet, View } from 'react-native';
 import { router } from 'expo-router';
 import type { TopTrade } from '@/shared/lib/mock';
 import { formatUsd } from '@/shared/lib/format';
-import { color, space, surface } from '@/shared/theme';
+import { color, space, surface, radius } from '@/shared/theme';
 import { Avatar, PnlText, Tappable, Text } from '@/shared/ui';
 
 // Weekly top trade: PnL leads, trader under a divider.
@@ -42,11 +42,11 @@ export function TopTradeCard({ t }: { t: TopTrade }) {
 }
 
 const styles = StyleSheet.create({
-  base: { width: 228, overflow: 'hidden' },
+  base: { width: 228, overflow: 'hidden', borderRadius: radius.lg },
   pad: { padding: space[4], gap: space[2] },
   row: { flexDirection: 'row', alignItems: 'center', gap: space[2] },
   foot: { paddingHorizontal: space[4], paddingVertical: space[3], borderTopWidth: 2, borderTopColor: surface.divider },
-  status: { paddingHorizontal: 6, paddingVertical: 1 },
+  status: { paddingHorizontal: 6, paddingVertical: 1, borderRadius: radius.pill },
   statusOpen: { backgroundColor: color.bg.base },
-  statusClosed: { borderWidth: 1, borderColor: color.border.strong },
+  statusClosed: { borderWidth: 1, borderColor: color.border.strong, borderRadius: radius.pill },
 });

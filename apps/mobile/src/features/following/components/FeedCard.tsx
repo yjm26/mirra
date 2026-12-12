@@ -2,7 +2,7 @@ import { StyleSheet, View } from 'react-native';
 import Animated from 'react-native-reanimated';
 import { router } from 'expo-router';
 import { formatUsd, shortAddress, timeAgo } from '@/shared/lib/format';
-import { color, motion, space } from '@/shared/theme';
+import { color, motion, space, radius } from '@/shared/theme';
 import { Avatar, PnlText, Tappable, Text, TokenBadge } from '@/shared/ui';
 import { Pressable } from 'react-native';
 import * as Haptics from 'expo-haptics';
@@ -80,10 +80,10 @@ export function FeedCard({ item, index, name }: { item: FeedItem; index: number;
 }
 
 const styles = StyleSheet.create({
-  card: { backgroundColor: color.bg.surface },
+  card: { backgroundColor: color.bg.surface, borderRadius: radius.lg, overflow: 'hidden' },
   head: { flexDirection: 'row', alignItems: 'center', gap: space[2], paddingHorizontal: space[4], paddingTop: space[3], paddingBottom: space[1] },
   body: { flexDirection: 'row', alignItems: 'center', gap: space[3], paddingHorizontal: space[4], paddingVertical: space[3] },
   amount: { fontSize: 24, lineHeight: 30 },
   foot: { flexDirection: 'row', alignItems: 'center', gap: space[2], paddingLeft: space[4], paddingRight: space[3], paddingVertical: space[2], borderTopWidth: 2, borderTopColor: color.bg.base },
-  buy: { minHeight: 30, paddingHorizontal: space[4], justifyContent: 'center', borderWidth: 1, borderColor: color.border.strong, backgroundColor: color.bg.base },
+  buy: { minHeight: 30, paddingHorizontal: space[4], justifyContent: 'center', borderWidth: 1, borderColor: color.border.strong, backgroundColor: color.bg.base, borderRadius: radius.pill },
 });

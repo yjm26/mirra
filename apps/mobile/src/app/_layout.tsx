@@ -32,7 +32,7 @@ export default function RootLayout() {
             screenOptions={{
               headerShown: false,
               contentStyle: { backgroundColor: color.bg.base },
-              animation: 'fade_from_bottom',
+              animation: 'slide_from_right',
             }}
           >
             <Stack.Screen name="(tabs)" options={{ animation: 'fade' }} />

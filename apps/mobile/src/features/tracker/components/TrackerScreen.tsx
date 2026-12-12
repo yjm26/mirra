@@ -8,8 +8,8 @@ import { useSession } from '@/features/session';
 import { useFeed, type FeedItem } from '@/features/following/api';
 import { useTradeSheet } from '@/features/token';
 import { formatUsd, shortAddress, timeAgo } from '@/shared/lib/format';
-import { color, fontFamily, hitSlop, motion, space } from '@/shared/theme';
-import { Avatar, Button, CoinGeckoCredit, EmptyState, Header, Screen, Segmented, Sheet, Tappable, Text, TokenBadge, toast } from '@/shared/ui';
+import { color, fontFamily, hitSlop, motion, space, radius } from '@/shared/theme';
+import { Avatar, Button, CoinGeckoCredit, EmptyState, Screen, Segmented, Sheet, Tappable, Text, TokenBadge, toast } from '@/shared/ui';
 import { isSolAddress, judge, money, rulesSummary } from '../copy';
 import { DEFAULT_RULES, spentToday, useTracker, useWalletLabel } from '../store';
 
@@ -26,22 +26,19 @@ export function TrackerScreen() {
 
   return (
     <Screen refreshControl={<RefreshControl refreshing={feed.isRefetching} onRefresh={() => void feed.refetch()} tintColor={color.text.secondary} />}>
-      <Header
-        title="Tracker"
-        right={
-          <Pressable hitSlop={hitSlop} accessibilityRole="button" accessibilityLabel="Track a wallet" style={styles.iconBtn} onPress={() => setAdding(true)}>
-            <Plus size={20} color={color.text.primary} strokeWidth={1.75} />
-          </Pressable>
-        }
-      />
-      <Segmented
-        value={tab}
-        onChange={setTab}
-        options={[
-          { value: 'wallets', label: `Wallets ${followed.length}` },
-          { value: 'copy', label: `Copy trades ${copying.length}` },
-        ]}
-      />
+      <View style={styles.top}>
+        <Segmented
+          value={tab}
+          onChange={setTab}
+          options={[
+            { value: 'wallets', label: `Wallets ${followed.length}` },
+            { value: 'copy', label: `Copy trades ${copying.length}` },
+          ]}
+        />
+        <Pressable hitSlop={hitSlop} accessibilityRole="button" accessibilityLabel="Track a wallet" style={styles.iconBtn} onPress={() => setAdding(true)}>
+          <Plus size={20} color={color.text.primary} strokeWidth={1.75} />
+        </Pressable>
+      </View>
 
       {tab === 'wallets' ? (
         followed.length === 0 ? (
@@ -231,14 +228,15 @@ function AddWalletSheet({ open, onClose }: { open: boolean; onClose: () => void 
 }
 
 const styles = StyleSheet.create({
-  iconBtn: { width: 36, height: 36, backgroundColor: color.bg.surface, alignItems: 'center', justifyContent: 'center' },
+  top: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  iconBtn: { width: 36, height: 36, backgroundColor: color.bg.surface, alignItems: 'center', justifyContent: 'center', borderRadius: radius.pill },
   row: { flexDirection: 'row', alignItems: 'center', gap: space[3], paddingVertical: space[3], borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: color.border.hairline },
-  chipOn: { backgroundColor: color.accent.fill, paddingHorizontal: space[2], paddingVertical: 3 },
-  summary: { backgroundColor: color.bg.surface },
+  chipOn: { backgroundColor: color.accent.fill, paddingHorizontal: space[2], paddingVertical: 3, borderRadius: radius.pill },
+  summary: { backgroundColor: color.bg.surface, borderRadius: radius.lg, overflow: 'hidden' },
   copyLine: { flexDirection: 'row', alignItems: 'center', gap: space[3], padding: space[3] },
-  signal: { backgroundColor: color.bg.surface, padding: space[3], gap: space[3] },
+  signal: { backgroundColor: color.bg.surface, padding: space[3], gap: space[3], borderRadius: radius.lg, overflow: 'hidden' },
   signalTop: { flexDirection: 'row', alignItems: 'center', gap: space[3] },
   signalFoot: { flexDirection: 'row', alignItems: 'center', gap: space[3], borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: color.border.hairline, paddingTop: space[3] },
   inputRow: { flexDirection: 'row', gap: space[2], alignItems: 'center' },
-  input: { minHeight: 48, paddingHorizontal: space[3], backgroundColor: color.bg.surface, borderWidth: 1, borderColor: color.border.hairline, color: color.text.primary, fontFamily: fontFamily.regular, fontSize: 16 },
+  input: { minHeight: 48, paddingHorizontal: space[3], backgroundColor: color.bg.surface, borderWidth: 1, borderColor: color.border.hairline, color: color.text.primary, fontFamily: fontFamily.regular, fontSize: 16, borderRadius: radius.md },
 });

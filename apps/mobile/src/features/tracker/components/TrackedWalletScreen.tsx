@@ -3,7 +3,7 @@ import { StyleSheet, TextInput, View } from 'react-native';
 import { router } from 'expo-router';
 import { useSession } from '@/features/session';
 import { shortAddress } from '@/shared/lib/format';
-import { color, fontFamily, space } from '@/shared/theme';
+import { color, fontFamily, space, radius } from '@/shared/theme';
 import { Avatar, Button, Choice, Divider, Field, Header, Screen, Text, toast } from '@/shared/ui';
 import { copySize, money, rulesSummary } from '../copy';
 import { useCopyRules, useTracker, useWalletLabel, type CopyRules } from '../store';
@@ -132,5 +132,5 @@ export function TrackedWalletScreen({ address }: { address: string }) {
 const styles = StyleSheet.create({
   id: { flexDirection: 'row', alignItems: 'center', gap: space[3] },
   inputRow: { flexDirection: 'row', gap: space[2], alignItems: 'center' },
-  input: { minHeight: 48, paddingHorizontal: space[3], backgroundColor: color.bg.surface, borderWidth: 1, borderColor: color.border.hairline, color: color.text.primary, fontFamily: fontFamily.regular, fontSize: 16 },
+  input: { minHeight: 48, paddingHorizontal: space[3], backgroundColor: color.bg.surface, borderWidth: 1, borderColor: color.border.hairline, color: color.text.primary, fontFamily: fontFamily.regular, fontSize: 16, borderRadius: radius.md },
 });

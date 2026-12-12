@@ -39,7 +39,7 @@ export function LeaderboardScreen() {
       </View>
       <QueryView query={traders} loading={<ListSkeleton count={6} />} isEmpty={(d) => d.length === 0}>
         {(list) => (
-          <View>
+          <View style={styles.group}>
             {list.map((t, i) => {
               const on = followed.includes(t.address)
               return (
@@ -101,15 +101,16 @@ export function LeaderboardScreen() {
 const styles = StyleSheet.create({
   sub: { flexDirection: 'row', alignItems: 'center', gap: space[2] },
   head: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  row: { flexDirection: 'row', alignItems: 'center', gap: space[3], paddingVertical: space[3], borderBottomWidth: 1, borderBottomColor: color.border.hairline },
+  group: { backgroundColor: color.bg.surface, borderRadius: radius.lg, paddingHorizontal: space[4], overflow: 'hidden' },
+  row: { flexDirection: 'row', alignItems: 'center', gap: space[3], paddingVertical: space[3], borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: color.border.hairline },
   rank: { width: 24, height: 24, alignItems: 'center', justifyContent: 'center' },
-  rankTop: { backgroundColor: color.bg.inverse },
+  rankTop: { backgroundColor: color.bg.inverse, borderRadius: radius.sm },
   follow: {
     alignSelf: 'flex-start',
     paddingHorizontal: space[2],
     paddingVertical: 2,
-    borderRadius: radius.sm,
+    borderRadius: radius.pill,
     backgroundColor: color.bg.raised,
   },
-  followOn: { backgroundColor: 'transparent', borderWidth: 1, borderColor: color.border.hairline },
+  followOn: { backgroundColor: 'transparent', borderWidth: 1, borderColor: color.border.hairline, borderRadius: radius.pill },
 })

@@ -222,14 +222,15 @@ function Profile({ p, name }: { p: WalletProfile; name: string | null }) {
       <View style={styles.rule} />
 
       {/* Realized PnL */}
-      <View style={{ gap: space[2] }}>
+      <View style={styles.hero}>
         <View style={styles.pnlHead}>
-          <Text variant="caption" tone="muted">
+          <Text variant="caption" tone="onInverseMuted">
             Realized PnL
           </Text>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[2] }}>
-            <Segmented value={range} onChange={(r) => (setAt(null), setRange(r))} options={RANGES} />
+            <Segmented value={range} onChange={(r) => (setAt(null), setRange(r))} options={RANGES} inverse />
             <IconButton
+              inverse
               label="Share PnL card"
               onPress={() =>
                 share({
@@ -242,7 +243,7 @@ function Profile({ p, name }: { p: WalletProfile; name: string | null }) {
                 })
               }
             >
-              <ShareIcon size={18} color={color.text.primary} strokeWidth={1.75} />
+              <ShareIcon size={18} color={color.onInverse.primary} strokeWidth={1.75} />
             </IconButton>
           </View>
         </View>
@@ -250,23 +251,23 @@ function Profile({ p, name }: { p: WalletProfile; name: string | null }) {
           style={[
             styles.big,
             {
-              color: shown > 0 ? color.pnl.up : shown < 0 ? color.pnl.down : color.text.primary,
+              color: shown > 0 ? color.onInverse.up : shown < 0 ? color.onInverse.down : color.onInverse.primary,
             },
           ]}
           accessibilityLabel={`Realized PnL ${formatSignedUsd(shown)}`}
         >
           {sign}
           {whole}
-          {Math.abs(shown) < 100_000 && cents ? <Text style={[styles.big, { color: color.text.disabled }]}>.{cents}</Text> : null}
+          {Math.abs(shown) < 100_000 && cents ? <Text style={[styles.big, { color: color.onInverse.muted }]}>.{cents}</Text> : null}
         </Text>
         {pt ? (
-          <Text variant="caption" tone="muted">
+          <Text variant="caption" tone="onInverseMuted">
             {timeAgo(pt.ts)}
           </Text>
         ) : (
-          <Text variant="caption" tone="muted">
+          <Text variant="caption" tone="onInverseMuted">
             {s.roi !== null ? (
-              <Text variant="caption" tone={s.roi >= 0 ? 'up' : 'down'}>
+              <Text variant="caption" tone={s.roi >= 0 ? 'onInverseUp' : 'onInverseDown'}>
                 {formatSignedPct(s.roi)} ROI
               </Text>
             ) : null}
@@ -274,11 +275,11 @@ function Profile({ p, name }: { p: WalletProfile; name: string | null }) {
           </Text>
         )}
         {!p.coverage.complete && covered !== null ? (
-          <Text variant="caption" tone="muted">
+          <Text variant="caption" tone="onInverseMuted">
             Busy wallet: covers the last {formatDuration(covered)} so far, more loading
           </Text>
         ) : null}
-        {s.series.length > 1 ? <LineChart data={s.series.map((x) => x.usd)} height={150} onScrub={setAt} /> : null}
+        {s.series.length > 1 ? <LineChart data={s.series.map((x) => x.usd)} height={150} onScrub={setAt} inverse /> : null}
       </View>
 
       {/* Stats */}
@@ -594,9 +595,9 @@ function Meta({ icon, label }: { icon: React.ReactNode; label: string }) {
   );
 }
 
-function IconButton({ label, onPress, children }: { label: string; onPress: () => void; children: React.ReactNode }) {
+function IconButton({ label, onPress, children, inverse }: { label: string; onPress: () => void; children: React.ReactNode; inverse?: boolean }) {
   return (
-    <Pressable onPress={onPress} hitSlop={hitSlop} accessibilityRole="button" accessibilityLabel={label} style={styles.iconBtn}>
+    <Pressable onPress={onPress} hitSlop={hitSlop} accessibilityRole="button" accessibilityLabel={label} style={[styles.iconBtn, inverse && styles.iconBtnInverse]}>
       {children}
     </Pressable>
   );
@@ -665,12 +666,13 @@ const styles = StyleSheet.create({
   iconBtn: {
     width: 40,
     height: 40,
+    borderRadius: radius.pill,
     backgroundColor: color.bg.surface,
-    borderWidth: 1,
-    borderColor: color.border.hairline,
     alignItems: 'center',
     justifyContent: 'center',
   },
+  iconBtnInverse: { backgroundColor: color.onInverse.raised },
+  hero: { backgroundColor: color.bg.inverse, borderRadius: radius.xl, padding: space[5], gap: space[2], overflow: 'hidden' },
   idRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -686,7 +688,7 @@ const styles = StyleSheet.create({
   },
   tags: { flexDirection: 'row', flexWrap: 'wrap', gap: space[2] },
   tag: {
-    borderRadius: radius.sm,
+    borderRadius: radius.pill,
     borderWidth: 1,
     borderColor: color.border.hairline,
     paddingHorizontal: space[3],

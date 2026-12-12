@@ -87,7 +87,7 @@ export function DiscoverScreen() {
 
 const styles = StyleSheet.create({
   head: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: space[2] },
-  card: { backgroundColor: color.bg.surface, padding: space[4] },
+  card: { backgroundColor: color.bg.surface, padding: space[4], borderRadius: radius.lg, overflow: 'hidden' },
   search: {
     flexDirection: 'row',
     alignItems: 'center',

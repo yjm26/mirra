@@ -111,7 +111,7 @@ const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', gap: space[3], paddingVertical: space[3] },
   rank: { width: 18 },
   follow: { width: 44, height: 44, borderRadius: radius.md, alignItems: 'center', justifyContent: 'center' },
-  followOff: { backgroundColor: color.accent.fill },
-  followOn: { backgroundColor: color.bg.surface, borderWidth: 1, borderColor: color.border.hairline },
+  followOff: { backgroundColor: color.accent.fill, borderRadius: radius.pill },
+  followOn: { backgroundColor: color.bg.surface, borderWidth: 1, borderColor: color.border.hairline, borderRadius: radius.pill },
   more: { alignSelf: 'center', marginTop: space[3], paddingHorizontal: space[4], paddingVertical: space[2], borderRadius: radius.pill, backgroundColor: color.bg.surface },
 });

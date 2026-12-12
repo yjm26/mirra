@@ -15,8 +15,8 @@ export function Tappable({ style, hoverColor = color.bg.surface, bleed = 0, ...r
         bleed ? { marginHorizontal: -bleed, paddingHorizontal: bleed } : null,
         style,
         hover && { backgroundColor: hoverColor },
-        pressed && { opacity: 0.7 },
-        { cursor: 'pointer', transitionDuration: '120ms', transitionProperty: 'background-color, opacity' } as ViewStyle,
+        pressed && { opacity: 0.75, transform: [{ scale: 0.985 }] },
+        { cursor: 'pointer', transitionDuration: '120ms', transitionProperty: 'background-color, opacity, transform' } as ViewStyle,
       ]}
     />
   );

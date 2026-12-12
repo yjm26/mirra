@@ -1,7 +1,7 @@
 import { ActivityIndicator, Pressable, StyleSheet, View, type PressableProps } from 'react-native';
-import Animated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
+import Animated, { useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated';
 import * as Haptics from 'expo-haptics';
-import { color, fontFamily, hitSlop, motion, radius, space } from '../theme';
+import { color, fontFamily, hitSlop, radius, space } from '../theme';
 import { Text } from './Text';
 
 type Variant = 'primary' | 'secondary' | 'ghost' | 'danger';
@@ -16,6 +16,8 @@ type Props = Omit<PressableProps, 'children'> & {
 };
 
 const APressable = Animated.createAnimatedComponent(Pressable);
+// Critically damped, quick: shrinks on touch-down, settles back on release.
+const PRESS = { damping: 30, stiffness: 600, mass: 1 };
 
 export function Button({ label, variant = 'primary', loading, icon, full, size = 'md', disabled, onPress, style, ...rest }: Props) {
   const scale = useSharedValue(1);
@@ -30,8 +32,8 @@ export function Button({ label, variant = 'primary', loading, icon, full, size =
       accessibilityState={{ disabled: !!isDisabled, busy: !!loading }}
       hitSlop={hitSlop}
       disabled={isDisabled}
-      onPressIn={() => (scale.value = withTiming(0.98, { duration: motion.duration.fast }))}
-      onPressOut={() => (scale.value = withTiming(1, { duration: motion.duration.fast }))}
+      onPressIn={() => (scale.value = withSpring(0.96, PRESS))}
+      onPressOut={() => (scale.value = withSpring(1, PRESS))}
       onPress={(e) => {
         Haptics.selectionAsync().catch(() => {});
         onPress?.(e);

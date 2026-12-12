@@ -4,7 +4,7 @@ import { Zap } from 'lucide-react-native';
 import type { TokenRef } from '@mirra/core';
 import { useSession } from '@/features/session';
 import { formatUsd } from '@/shared/lib/format';
-import { color, space } from '@/shared/theme';
+import { color, space, radius } from '@/shared/theme';
 import { Button, Tappable } from '@/shared/ui';
 import { useTradeSheet } from '../store';
 
@@ -31,8 +31,8 @@ export function TradeBar({ token, priceUsd }: { token: TokenRef; priceUsd: numbe
 export const TRADE_BAR_SPACE = 96;
 
 const styles = StyleSheet.create({
-  btn: { flex: 1, borderRadius: 0, minHeight: 54 },
-  quick: { width: 54, height: 54, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: color.border.strong },
+  btn: { flex: 1, minHeight: 54 },
+  quick: { width: 54, height: 54, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: color.border.strong, borderRadius: radius.pill },
   row: { flexDirection: 'row', gap: space[2] },
   bar: { position: 'absolute', left: 0, right: 0, bottom: 0, paddingHorizontal: space[5], paddingTop: space[3], backgroundColor: color.bg.base, borderTopWidth: 1, borderTopColor: color.border.hairline },
 });

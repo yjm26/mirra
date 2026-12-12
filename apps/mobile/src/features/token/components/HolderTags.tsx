@@ -1,5 +1,5 @@
 import { StyleSheet, View } from 'react-native';
-import { color, space } from '@/shared/theme';
+import { color, space, radius } from '@/shared/theme';
 import { Text } from '@/shared/ui';
 import type { HolderTag, TaggedHolders } from '../api';
 
@@ -35,5 +35,5 @@ const styles = StyleSheet.create({
   chip: { paddingHorizontal: 6, paddingVertical: 1, backgroundColor: color.bg.base },
   chipText: { fontSize: 11, lineHeight: 16 },
   grid: { flexDirection: 'row', gap: 2, backgroundColor: color.bg.base },
-  cell: { flex: 1, gap: 2, padding: space[3], backgroundColor: color.bg.surface },
+  cell: { flex: 1, gap: 2, padding: space[3], backgroundColor: color.bg.surface, borderRadius: radius.md },
 });

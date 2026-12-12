@@ -6,9 +6,9 @@ import { Bell, Share2 } from 'lucide-react-native';
 import { useShareCard } from '@/features/token';
 import { useSession } from '@/features/session';
 import Svg, { Path } from 'react-native-svg';
-import { Button, CoinGeckoCredit, Card, EmptyState, LineChart, ListSkeleton, MirraMark, PnlText, QueryView, Screen, Segmented, Skeleton, Tappable, Text, TokenBadge } from '@/shared/ui';
+import { CoinGeckoCredit, Card, EmptyState, LineChart, ListSkeleton, MirraMark, QueryView, Screen, Segmented, Skeleton, Tappable, Text, TokenBadge } from '@/shared/ui';
 import { formatPct, formatUsd } from '@/shared/lib/format';
-import { color, hitSlop, motion, space } from '@/shared/theme';
+import { color, hitSlop, motion, space, radius } from '@/shared/theme';
 import { useTrendingTokens } from '@/features/discover/api';
 import { TrendingInfo } from '@/features/discover/components/TrendingInfo';
 import { useMarket, useTopTrades, type MarketRow } from '../api';
@@ -74,41 +74,60 @@ function Balance({ wallet, at, setAt, range, setRange }: { wallet: string | null
   const q = useWalletProfile(wallet ?? '');
   if (!wallet) {
     return (
-      <View style={{ gap: space[2] }}>
-        <Text style={styles.balance}>
-          $0<Text style={[styles.balance, { color: color.text.disabled }]}>.00</Text>
+      <View style={styles.hero}>
+        <Text style={[styles.balance, styles.onHero]}>
+          $0<Text style={[styles.balance, styles.heroCents]}>.00</Text>
         </Text>
-        <Text variant="caption" tone="muted">
+        <Text variant="caption" tone="onInverseMuted">
           Connect a wallet to see your balance
         </Text>
-        <Wave />
-        <Button label="Connect wallet" onPress={() => router.push('/connect')} />
+        <Wave inverse />
+        <Pressable accessibilityRole="button" style={styles.heroBtn} onPress={() => router.push('/connect')}>
+          <Text variant="bodyStrong" style={{ color: color.bg.inverse }}>
+            Connect wallet
+          </Text>
+        </Pressable>
       </View>
     );
   }
-  if (q.isPending) return <BalanceSkeleton />;
+  if (q.isPending)
+    return (
+      <View style={styles.hero}>
+        <BalanceSkeleton />
+      </View>
+    );
   const p = q.data;
   const st = p?.stats[range];
   const series = st?.series.map((x) => x.usd) ?? [];
   const point = at !== null && at < series.length ? at : null;
   const [whole, cents] = formatUsd(p?.portfolioUsd ?? 0).split('.');
   return (
-    <Animated.View entering={motion.fadeIn} style={{ gap: space[2] }}>
-      <Text style={styles.balance} accessibilityLabel={`Balance ${formatUsd(p?.portfolioUsd ?? 0)}`}>
+    <Animated.View entering={motion.fadeIn} style={styles.hero}>
+      <Text style={[styles.balance, styles.onHero]} accessibilityLabel={`Balance ${formatUsd(p?.portfolioUsd ?? 0)}`}>
         {whole}
-        <Text style={[styles.balance, { color: color.text.disabled }]}>.{cents}</Text>
+        <Text style={[styles.balance, styles.heroCents]}>.{cents}</Text>
       </Text>
       <View style={styles.changeRow}>
-        <PnlText variant="numberSm" value={point !== null ? series[point]! : (st?.realizedUsd ?? 0)} />
-        <Text variant="caption" tone="muted">
+        <HeroPnl value={point !== null ? series[point]! : (st?.realizedUsd ?? 0)} />
+        <Text variant="caption" tone="onInverseMuted">
           realized {range}
         </Text>
       </View>
-      {series.length > 1 ? <LineChart data={series} height={150} onScrub={setAt} /> : <Wave />}
+      {series.length > 1 ? <LineChart data={series} height={150} onScrub={setAt} inverse /> : <Wave inverse />}
       <View style={{ alignItems: 'flex-end' }}>
-        <Segmented value={range} options={RANGES} onChange={(r) => (setAt(null), setRange(r))} />
+        <Segmented value={range} options={RANGES} onChange={(r) => (setAt(null), setRange(r))} inverse />
       </View>
     </Animated.View>
+  );
+}
+
+function HeroPnl({ value }: { value: number }) {
+  const sign = value > 0 ? '+' : value < 0 ? '−' : '';
+  return (
+    <Text variant="numberSm" tone={value > 0 ? 'onInverseUp' : value < 0 ? 'onInverseDown' : 'onInverseMuted'}>
+      {sign}
+      {formatUsd(Math.abs(value))}
+    </Text>
   );
 }
 
@@ -251,7 +270,11 @@ function Watchlist() {
 const styles = StyleSheet.create({
   top: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', height: 40 },
   topRight: { flexDirection: 'row', gap: space[2] },
-  iconBtn: { width: 36, height: 36, backgroundColor: color.bg.surface, alignItems: 'center', justifyContent: 'center' },
+  hero: { backgroundColor: color.bg.inverse, borderRadius: radius.xl, padding: space[5], gap: space[2], overflow: 'hidden' },
+  onHero: { color: color.onInverse.primary },
+  heroCents: { color: color.onInverse.muted },
+  heroBtn: { marginTop: space[2], minHeight: 48, borderRadius: radius.pill, backgroundColor: color.onInverse.primary, alignItems: 'center', justifyContent: 'center' },
+  iconBtn: { width: 36, height: 36, backgroundColor: color.bg.surface, alignItems: 'center', justifyContent: 'center', borderRadius: radius.pill },
   balance: { fontFamily: 'Switzer-Light', fontSize: 48, lineHeight: 54, letterSpacing: -1.2, color: color.text.primary, fontVariant: ['tabular-nums'] },
   changeRow: { flexDirection: 'row', alignItems: 'center', gap: space[2], marginTop: -space[1] },
   listTabs: { marginTop: space[2], borderBottomWidth: 1, borderBottomColor: color.border.hairline, paddingBottom: space[3] },

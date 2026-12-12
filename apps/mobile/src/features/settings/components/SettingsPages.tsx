@@ -5,7 +5,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useSession } from '@/features/session';
 import { DEV_STATES, useDevState } from '@/shared/lib/devState';
 import { shortAddress } from '@/shared/lib/format';
-import { APPEARANCE_KEY, appearance, color, fontFamily, space, type Appearance } from '@/shared/theme';
+import { APPEARANCE_KEY, appearance, color, fontFamily, space, type Appearance, radius } from '@/shared/theme';
 import { storage } from '@/shared/lib/storage';
 import { Button, Choice, Divider, Field, Header, Screen, Text, toast } from '@/shared/ui';
 import { useNotificationPermission } from '../useNotificationPermission';
@@ -175,7 +175,7 @@ export function DeveloperSettings() {
 const styles = StyleSheet.create({
   line: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   wrap: { flexDirection: 'row', flexWrap: 'wrap', gap: space[2] },
-  segOn: { backgroundColor: color.accent.fill },
-  chip: { paddingHorizontal: space[3], paddingVertical: space[2], backgroundColor: color.bg.raised },
-  input: { minHeight: 48, paddingHorizontal: space[3], backgroundColor: color.bg.surface, borderWidth: 1, borderColor: color.border.hairline, color: color.text.primary, fontFamily: fontFamily.regular, fontSize: 16 },
+  segOn: { backgroundColor: color.accent.fill, borderRadius: radius.sm },
+  chip: { paddingHorizontal: space[3], paddingVertical: space[2], backgroundColor: color.bg.raised, borderRadius: radius.pill },
+  input: { minHeight: 48, paddingHorizontal: space[3], backgroundColor: color.bg.surface, borderWidth: 1, borderColor: color.border.hairline, color: color.text.primary, fontFamily: fontFamily.regular, fontSize: 16, borderRadius: radius.md },
 });

@@ -6,8 +6,8 @@ import { ArrowLeftRight, CalendarDays, Clock, History, Pencil, Settings, Share a
 import { useSession } from '@/features/session';
 import { FeedList, HoldingRow, useWalletProfile } from '@/features/wallet-profile';
 import { formatCount, formatDuration, formatSignedPct, formatUsd } from '@/shared/lib/format';
-import { color, hitSlop, space } from '@/shared/theme';
-import { Avatar, Button, CoinGeckoCredit, EmptyState, LineChart, PnlText, Screen, Segmented, Skeleton, Tabs, Text } from '@/shared/ui';
+import { color, hitSlop, space, radius } from '@/shared/theme';
+import { Avatar, Button, CoinGeckoCredit, EmptyState, LineChart, Screen, Segmented, Skeleton, Tabs, Text } from '@/shared/ui';
 
 const RANGES = [
   { value: '24h', label: '24h' },
@@ -72,32 +72,32 @@ export function ProfileScreen() {
 
       <View style={styles.rule} />
 
-      <View style={{ gap: space[2] }}>
+      <View style={styles.hero}>
         <View style={styles.head}>
-          <Text style={styles.big}>
+          <Text style={[styles.big, { color: color.onInverse.primary }]}>
             {whole}
-            <Text style={[styles.big, { color: color.text.disabled }]}>.{cents}</Text>
+            <Text style={[styles.big, { color: color.onInverse.muted }]}>.{cents}</Text>
           </Text>
-          <Segmented value={range} options={RANGES} onChange={(r) => (setAt(null), setRange(r))} />
+          <Segmented value={range} options={RANGES} onChange={(r) => (setAt(null), setRange(r))} inverse />
         </View>
         {walletAddress && q.isPending ? (
-          <Skeleton height={150} />
+          <Skeleton height={150} inverse />
         ) : s && s.series.length > 1 ? (
           <>
             <View style={styles.inline}>
-              <PnlText variant="numberSm" value={pt ? pt.usd : s.realizedUsd} />
-              <Text variant="caption" tone="muted">
+              <HeroPnl value={pt ? pt.usd : s.realizedUsd} />
+              <Text variant="caption" tone="onInverseMuted">
                 realized {range}
                 {s.roi !== null && !pt ? ` · ${formatSignedPct(s.roi)}` : ''}
               </Text>
             </View>
-            <LineChart data={s.series.map((x) => x.usd)} height={150} onScrub={setAt} />
+            <LineChart data={s.series.map((x) => x.usd)} height={150} onScrub={setAt} inverse />
           </>
         ) : (
           <View style={styles.empty}>
-            <Text tone="muted">--</Text>
-            <Wave />
-            <Text tone="muted" align="center">
+            <Text tone="onInverseMuted">--</Text>
+            <Wave inverse />
+            <Text tone="onInverseMuted" align="center">
               No positions yet
             </Text>
           </View>
@@ -130,11 +130,20 @@ export function ProfileScreen() {
 }
 
 // Flat line placeholder for an empty chart.
-export function Wave() {
+function HeroPnl({ value }: { value: number }) {
+  return (
+    <Text variant="numberSm" tone={value > 0 ? 'onInverseUp' : value < 0 ? 'onInverseDown' : 'onInverseMuted'}>
+      {value > 0 ? '+' : value < 0 ? '−' : ''}
+      {formatUsd(Math.abs(value))}
+    </Text>
+  );
+}
+
+export function Wave({ inverse }: { inverse?: boolean } = {}) {
   const d = Array.from({ length: 41 }, (_, i) => `${i ? 'L' : 'M'}${i * 7.5} ${50 - Math.sin((i / 40) * Math.PI * 4) * 24}`).join(' ');
   return (
     <Svg width="100%" height={100} viewBox="0 0 300 100" preserveAspectRatio="none">
-      <Path d={d} stroke={color.border.strong} strokeWidth={2} fill="none" />
+      <Path d={d} stroke={inverse ? color.onInverse.hairline : color.border.strong} strokeWidth={2} fill="none" />
     </Svg>
   );
 }
@@ -160,8 +169,9 @@ function Meta({ icon: Icon, label }: { icon: typeof Clock; label: string }) {
 
 const styles = StyleSheet.create({
   topBar: { flexDirection: 'row', justifyContent: 'flex-end', gap: space[2] },
-  round: { width: 40, height: 40, alignItems: 'center', justifyContent: 'center', backgroundColor: color.bg.surface, borderWidth: 1, borderColor: color.border.hairline },
-  edit: { position: 'absolute', right: -2, bottom: -2, width: 24, height: 24, alignItems: 'center', justifyContent: 'center', backgroundColor: color.accent.fill, borderWidth: 2, borderColor: color.bg.base },
+  hero: { backgroundColor: color.bg.inverse, borderRadius: radius.xl, padding: space[5], gap: space[2], overflow: 'hidden' },
+  round: { width: 40, height: 40, alignItems: 'center', justifyContent: 'center', backgroundColor: color.bg.surface, borderRadius: radius.pill },
+  edit: { position: 'absolute', right: -2, bottom: -2, width: 24, height: 24, alignItems: 'center', justifyContent: 'center', backgroundColor: color.accent.fill, borderWidth: 2, borderColor: color.bg.base, borderRadius: radius.pill },
   inline: { flexDirection: 'row', alignItems: 'center', gap: space[1] },
   meta: { flexDirection: 'row', flexWrap: 'wrap', gap: space[4] },
   rule: { height: 1, backgroundColor: color.border.hairline },

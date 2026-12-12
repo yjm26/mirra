@@ -91,7 +91,7 @@ export function ShareCardSheet() {
             </View>
           </View>
 
-          <Button label={Platform.OS === 'web' ? 'Save image' : 'Share'} loading={busy} full onPress={share} style={{ borderRadius: 0 }} />
+          <Button label={Platform.OS === 'web' ? 'Save image' : 'Share'} loading={busy} full onPress={share} />
           {note ? (
             <Text variant="caption" tone="down" style={{ textAlign: 'center' }}>
               {note}

@@ -243,10 +243,10 @@ const styles = StyleSheet.create({
   presets: { flexDirection: 'row', gap: 2 },
   preset: { flex: 1, alignItems: 'center', paddingVertical: space[3], backgroundColor: color.bg.base },
   presetOn: { backgroundColor: color.text.primary },
-  btn: { borderRadius: 0, minHeight: 52 },
+  btn: { minHeight: 52 },
   summary: { backgroundColor: color.bg.base, paddingHorizontal: space[4], paddingVertical: space[2] },
   ack: { flexDirection: 'row', alignItems: 'center', gap: space[3], padding: space[3], backgroundColor: color.bg.base },
-  box: { width: 18, height: 18, borderWidth: 1.5, borderColor: color.text.primary },
+  box: { width: 18, height: 18, borderWidth: 1.5, borderColor: color.text.primary, borderRadius: 5 },
   boxOn: { backgroundColor: color.text.primary },
   line: { flexDirection: 'row', justifyContent: 'space-between', paddingVertical: space[2] },
 });

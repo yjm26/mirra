@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { CandlestickChart, ChartSpline } from 'lucide-react-native';
 import { formatSignedPct, formatUsd, timeAgo } from '@/shared/lib/format';
-import { color, space } from '@/shared/theme';
+import { color, space, radius } from '@/shared/theme';
 import { LineChart, Segmented, Skeleton, Tappable, Text } from '@/shared/ui';
 import { useTokenChart, type Tf } from '../api';
 
@@ -80,5 +80,5 @@ const styles = StyleSheet.create({
   controls: { flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end', gap: space[2] },
   sep: { width: 1, height: 20, backgroundColor: color.border.hairline },
   mode: { width: 40, height: 36, alignItems: 'center', justifyContent: 'center' },
-  empty: { alignItems: 'center', justifyContent: 'center', backgroundColor: color.bg.surface },
+  empty: { alignItems: 'center', justifyContent: 'center', backgroundColor: color.bg.surface, borderRadius: radius.lg },
 });

@@ -4,7 +4,7 @@ import { router } from 'expo-router';
 import { ChevronDown, ChevronUp } from 'lucide-react-native';
 import { useSession } from '@/features/session';
 import { formatCount, formatSignedPct, formatUsd, shortAddress, timeAgo } from '@/shared/lib/format';
-import { color, space, surface } from '@/shared/theme';
+import { color, space, surface, radius } from '@/shared/theme';
 import { CoinGeckoCredit, Avatar, ErrorState, PnlText, Sheet, Skeleton, Tappable, Text, TokenBadge } from '@/shared/ui';
 import { useWalletToken } from '../api';
 import { useShareCard, useTradeDetail } from '../store';
@@ -157,11 +157,11 @@ const styles = StyleSheet.create({
   fold: { flexDirection: 'row', alignItems: 'center', gap: space[1], alignSelf: 'flex-start', paddingVertical: space[1] },
   content: { paddingHorizontal: space[5], gap: space[5] },
   row: { flexDirection: 'row', alignItems: 'center', gap: space[3] },
-  follow: { paddingHorizontal: space[4], paddingVertical: space[2], backgroundColor: color.bg.surface },
+  follow: { paddingHorizontal: space[4], paddingVertical: space[2], backgroundColor: color.bg.surface, borderRadius: radius.pill },
   followOn: { backgroundColor: color.text.primary },
   big: { fontSize: 26, lineHeight: 32 },
   posTop: { flexDirection: 'row', padding: space[4], gap: space[3] },
   posFoot: { flexDirection: 'row', justifyContent: 'space-between', paddingHorizontal: space[4], paddingVertical: space[3], borderTopWidth: 2, borderTopColor: color.bg.base },
   share: { alignItems: 'center', paddingVertical: space[3], borderTopWidth: 2, borderTopColor: color.bg.base },
-  trade: { flexDirection: 'row', alignItems: 'center', gap: space[3], paddingHorizontal: space[4], paddingVertical: space[3], backgroundColor: color.bg.surface },
+  trade: { flexDirection: 'row', alignItems: 'center', gap: space[3], paddingHorizontal: space[4], paddingVertical: space[3], backgroundColor: color.bg.surface, borderRadius: radius.lg, overflow: 'hidden' },
 });
