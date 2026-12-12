@@ -36,7 +36,7 @@ const withAccent = (fill: string, soft: string, text: string, on = '#FFFFFF'): T
   focus: text,
 });
 
-const cobalt = withAccent('#2D4BFF', '#E6EAFF', '#2440E0');
+const cobalt = withAccent('#2D4BFF', '#ECEFF2', '#2D4BFF');
 const ember = withAccent('#FF6A1F', '#FFEDE3', '#D9520C');
 const violet = withAccent('#6E4BFF', '#EEE9FF', '#5A36F0');
 const lime = withAccent('#C6F432', '#F1FBD3', '#4E6A00', '#111418');
@@ -45,14 +45,14 @@ const lime = withAccent('#C6F432', '#F1FBD3', '#4E6A00', '#111418');
 const cobaltDark: Theme = {
   dark: true,
   bg: { base: '#0E1116', surface: '#161A21', raised: '#1E232C', inverse: '#EEF1F5' },
-  text: { primary: '#EEF1F5', secondary: '#A9B1BC', muted: '#7C8591', disabled: '#4D5560', inverse: '#0E1116', brand: '#8FA2FF' },
+  text: { primary: '#EEF1F5', secondary: '#A9B1BC', muted: '#7C8591', disabled: '#4D5560', inverse: '#0E1116', brand: '#EEF1F5' },
   border: { hairline: '#232933', strong: '#323A46' },
   brand: { mark: '#EEF1F5' },
-  accent: { fill: '#4462FF', on: '#FFFFFF', soft: '#1B2350', text: '#8FA2FF' },
+  accent: { fill: '#4462FF', on: '#FFFFFF', soft: '#1E232C', text: '#EEF1F5' },
   alert: { bg: '#4462FF', text: '#FFFFFF' },
   pnl: { up: '#3DD68C', down: '#FF6B6B', flat: '#7C8591' },
   safety: { safe: '#3DD68C', caution: '#F5C04A', danger: '#FF6B6B' },
-  focus: '#8FA2FF',
+  focus: '#4462FF',
   onInverse: { primary: '#0E1116', muted: '#4D5560', hairline: '#A9B1BC', raised: '#D5DAE1', up: '#0E9F62', down: '#E0464C' },
 };
 
