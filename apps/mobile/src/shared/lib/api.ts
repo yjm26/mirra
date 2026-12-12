@@ -21,3 +21,16 @@ export async function apiGet<T extends z.ZodType>(path: string, schema: T, signa
   if (!parsed.success) throw new ApiError('invalid_data', parsed.error.message);
   return parsed.data;
 }
+
+export async function apiPost<T extends z.ZodType>(path: string, body: unknown, schema: T): Promise<z.infer<T>> {
+  let res: Response;
+  try {
+    res = await fetch(`${BASE_URL}${path}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
+  } catch {
+    throw new ApiError('offline');
+  }
+  if (!res.ok) throw new ApiError(res.status === 400 ? 'not_found' : 'server', `HTTP ${res.status}`);
+  const parsed = schema.safeParse(await res.json());
+  if (!parsed.success) throw new ApiError('invalid_data', parsed.error.message);
+  return parsed.data;
+}

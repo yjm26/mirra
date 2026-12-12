@@ -11,13 +11,14 @@ export class HttpError extends Error {
 }
 
 type Params = Record<string, string>;
-type Handler = (ctx: { params: Params; query: URLSearchParams; req: IncomingMessage }) => Promise<unknown>;
+type Handler = (ctx: { params: Params; query: URLSearchParams; req: IncomingMessage; body: unknown }) => Promise<unknown>;
 type Route = { method: string; parts: string[]; handler: Handler };
 
 // Tiny router: GET /wallets/:address style paths, JSON in and out.
 export function createRouter(origins: string[]) {
   const routes: Route[] = [];
   const get = (path: string, handler: Handler) => routes.push({ method: 'GET', parts: path.split('/').filter(Boolean), handler });
+  const post = (path: string, handler: Handler) => routes.push({ method: 'POST', parts: path.split('/').filter(Boolean), handler });
 
   const match = (method: string, path: string) => {
     const segs = path.split('/').filter(Boolean);
@@ -40,13 +41,14 @@ export function createRouter(origins: string[]) {
       res.setHeader('access-control-allow-origin', origin);
       res.setHeader('vary', 'origin');
     }
-    if (req.method === 'OPTIONS') return void res.writeHead(204, { 'access-control-allow-methods': 'GET', 'access-control-allow-headers': 'content-type' }).end();
+    if (req.method === 'OPTIONS') return void res.writeHead(204, { 'access-control-allow-methods': 'GET, POST', 'access-control-allow-headers': 'content-type' }).end();
     const url = new URL(req.url ?? '/', 'http://x');
     const m = match(req.method ?? 'GET', url.pathname);
     if (!m) return send(res, 404, { error: 'not_found' });
     const started = Date.now();
     try {
-      send(res, 200, await m.r.handler({ params: m.params, query: url.searchParams, req }));
+      const body = req.method === 'POST' ? await readJson(req) : undefined;
+      send(res, 200, await m.r.handler({ params: m.params, query: url.searchParams, req, body }));
     } catch (e) {
       if (e instanceof HttpError) return send(res, e.status, { error: e.code, message: e.message });
       console.error(`${req.method} ${url.pathname}`, e);
@@ -56,5 +58,22 @@ export function createRouter(origins: string[]) {
     }
   });
 
-  return { get, server };
+  return { get, post, server };
+}
+
+const MAX_BODY = 32 * 1024;
+
+async function readJson(req: IncomingMessage): Promise<unknown> {
+  let size = 0;
+  const chunks: Buffer[] = [];
+  for await (const c of req) {
+    size += (c as Buffer).length;
+    if (size > MAX_BODY) throw new HttpError(413, 'too_large', 'Body too large');
+    chunks.push(c as Buffer);
+  }
+  try {
+    return JSON.parse(Buffer.concat(chunks).toString('utf8') || 'null');
+  } catch {
+    throw new HttpError(400, 'bad_json', 'Body is not JSON');
+  }
 }

@@ -9,6 +9,7 @@ import { AppProviders } from '@/providers/AppProviders';
 import { useSessionHydrated } from '@/features/session';
 import { CopyTradeSheet } from '@/features/copy-trade';
 import { ShareCardSheet, TradeDetailSheet, TradeSheet } from '@/features/token';
+import { PushRegistrar } from '@/features/alerts';
 import { LoadingScreen, OfflineBanner, StateView, Toaster } from '@/shared/ui';
 import { color, fontAssets, scheme } from '@/shared/theme';
 
@@ -44,6 +45,7 @@ export default function RootLayout() {
           <TradeDetailSheet />
           <ShareCardSheet />
           <Toaster />
+          <PushRegistrar />
           <OfflineBanner />
         </View>
       ) : (

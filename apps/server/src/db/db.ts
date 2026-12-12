@@ -29,6 +29,10 @@ export function openDb(path: string) {
       mint TEXT PRIMARY KEY, symbol TEXT, name TEXT, image TEXT, decimals INTEGER, supply REAL,
       price_usd REAL, pool_created_at INTEGER, updated_at INTEGER NOT NULL, liquidity_usd REAL
     );
+    CREATE TABLE IF NOT EXISTS devices (token TEXT PRIMARY KEY, min_usd REAL NOT NULL, updated_at INTEGER NOT NULL);
+    CREATE TABLE IF NOT EXISTS device_follows (token TEXT NOT NULL, wallet TEXT NOT NULL, PRIMARY KEY (token, wallet));
+    CREATE INDEX IF NOT EXISTS device_follows_wallet ON device_follows (wallet);
+    CREATE TABLE IF NOT EXISTS watch (wallet TEXT PRIMARY KEY, last_ts INTEGER NOT NULL);
   `);
   // older files: add columns that came later
   const cols = (db.prepare('PRAGMA table_info(wallet_sync)').all() as { name: string }[]).map((c) => c.name);

@@ -8,12 +8,13 @@ import { activeTraders, search, token, topTraders, trending } from './market/mar
 import { chart, type Tf } from './market/chart.ts';
 import { taggedHolders } from './market/holders.ts';
 import { safety } from './market/safety.ts';
+import { registerDevice, startWatcher } from './alerts/push.ts';
 import { multiFeed, walletFeed, walletProfile, walletToken } from './wallets/profile.ts';
 import { relatedWallets } from './wallets/related.ts';
 import { syncFresh, syncOrigin } from './wallets/sync.ts';
 
 const db = openDb(config.dbPath);
-const { get, server } = createRouter(config.origins);
+const { get, post, server } = createRouter(config.origins);
 
 const ADDRESS = /^[1-9A-HJ-NP-Za-km-z]{32,44}$/;
 const address = (a: string | undefined) => {
@@ -54,5 +55,8 @@ get('/feed', async ({ query }) => {
   return multiFeed(db, [...new Set([...given, ...top])].slice(0, 30));
 });
 get('/top-trades', async () => topTrades());
+// Phone registers its Expo push token with the wallets it follows.
+post('/devices', async ({ body }) => registerDevice(db, body));
+startWatcher(db);
 
 server.listen(config.port, config.host, () => console.log(`mirra api on http://${config.host}:${config.port}`));
