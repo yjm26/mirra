@@ -13,19 +13,19 @@ export type Theme = {
   onInverse: { primary: string; muted: string; hairline: string; raised: string; up: string; down: string };
 };
 
-// Mono: black on white. The accent variants below only change the third colour.
+// Light, iOS style: grey grouped page, white cards, one dark hero card (iOS dark grey), system green/red.
 const mono: Theme = {
   dark: false,
-  bg: { base: '#F2F3F6', surface: '#FFFFFF', raised: '#E8EBEF', inverse: '#111418' },
-  text: { primary: '#111418', secondary: '#4A525A', muted: '#737C85', disabled: '#A7AFB7', inverse: '#FFFFFF', brand: '#111418' },
-  border: { hairline: '#E3E7EB', strong: '#CDD3D9' },
-  brand: { mark: '#111418' },
-  accent: { fill: '#111418', on: '#FFFFFF', soft: '#ECEFF2', text: '#111418' },
-  alert: { bg: '#111418', text: '#FFFFFF' },
-  pnl: { up: '#0E9F62', down: '#E0464C', flat: '#737C85' },
-  safety: { safe: '#0E9F62', caution: '#C98A00', danger: '#E0464C' },
-  focus: '#111418',
-  onInverse: { primary: '#FFFFFF', muted: '#8A929A', hairline: '#262B32', raised: '#22272E', up: '#3DDC97', down: '#FF6B6B' },
+  bg: { base: '#F2F2F7', surface: '#FFFFFF', raised: '#E5E5EA', inverse: '#1C1C1E' },
+  text: { primary: '#000000', secondary: '#3C3C43', muted: '#8E8E93', disabled: '#C7C7CC', inverse: '#FFFFFF', brand: '#000000' },
+  border: { hairline: '#E5E5EA', strong: '#C7C7CC' },
+  brand: { mark: '#000000' },
+  accent: { fill: '#000000', on: '#FFFFFF', soft: '#E5E5EA', text: '#000000' },
+  alert: { bg: '#1C1C1E', text: '#FFFFFF' },
+  pnl: { up: '#34C759', down: '#FF3B30', flat: '#8E8E93' },
+  safety: { safe: '#34C759', caution: '#FF9500', danger: '#FF3B30' },
+  focus: '#000000',
+  onInverse: { primary: '#FFFFFF', muted: '#8E8E93', hairline: '#38383A', raised: '#2C2C2E', up: '#30D158', down: '#FF453A' },
 };
 
 // Mono plus one accent: primary buttons, selected tabs, links. The logo stays black or white.
@@ -41,7 +41,7 @@ const ember = withAccent('#FF6A1F', '#FFEDE3', '#D9520C');
 const violet = withAccent('#6E4BFF', '#EEE9FF', '#5A36F0');
 const lime = withAccent('#C6F432', '#F1FBD3', '#4E6A00', '#111418');
 
-// Dark, iOS style: black page, grey grouped cards, the hero card one step lighter.
+// Dark, iOS style: black page, every grouped card the same grey.
 const monoDark: Theme = {
   dark: true,
   bg: { base: '#000000', surface: '#1C1C1E', raised: '#2C2C2E', inverse: '#1C1C1E' },
