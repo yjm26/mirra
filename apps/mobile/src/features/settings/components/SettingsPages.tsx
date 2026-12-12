@@ -119,7 +119,7 @@ export function AppearanceSettings() {
       <Field title="THEME">
         <Choice
           value={picked}
-          options={['system', 'light', 'dark'] as const}
+          options={['light', 'dark', 'system'] as const}
           label={(v) => LABEL[v]}
           onChange={(v) => {
             storage.setItem(APPEARANCE_KEY, v);

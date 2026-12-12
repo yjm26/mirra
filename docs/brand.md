@@ -35,4 +35,4 @@ Two colours do all the work: cobalt and white (black and white in the light them
 | Cobalt | `#2D4BFF` | `#4462FF` |
 | Up / down | `#0E9F62` / `#E0464C` | `#3DD68C` / `#FF6B6B` |
 
-The theme follows the phone, or Settings > Appearance (System, Light, Dark). It is picked when the app opens. Colours live in `apps/mobile/src/shared/theme/palettes.ts`. In the web dev build, `?palette=cobalt` or `?palette=cobaltDark` previews a theme.
+Light is the default. Settings > Appearance can switch to Dark or follow the phone (System). It is picked when the app opens. Colours live in `apps/mobile/src/shared/theme/palettes.ts`. In the web dev build, `?palette=cobalt` or `?palette=cobaltDark` previews a theme.
