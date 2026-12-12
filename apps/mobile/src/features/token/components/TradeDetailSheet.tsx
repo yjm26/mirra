@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { router } from 'expo-router';
+import { ChevronDown, ChevronUp } from 'lucide-react-native';
 import { useSession } from '@/features/session';
 import { formatCount, formatSignedPct, formatUsd, shortAddress, timeAgo } from '@/shared/lib/format';
 import { color, space, surface } from '@/shared/theme';
@@ -11,6 +12,9 @@ import { PriceChart } from './PriceChart';
 import { TRADE_BAR_SPACE, TradeBar } from './TradeBar';
 
 // One wallet's trade on one token: who, the chart with their entry, the position, every trade.
+// Trades shown before the list is opened.
+const FOLDED = 3;
+
 export function TradeDetailSheet() {
   const { wallet: target, token: targetToken, close } = useTradeDetail();
   const [shown, setShown] = useState({ wallet: target, token: targetToken });
@@ -20,13 +24,14 @@ export function TradeDetailSheet() {
 
   return (
     <Sheet open={!!target} onClose={close} label="Trade details" tall>
-      {shown.wallet && shown.token ? <Body wallet={shown.wallet} mint={shown.token.address} onLeave={close} /> : null}
+      {shown.wallet && shown.token ? <Body key={shown.wallet + shown.token.address} wallet={shown.wallet} mint={shown.token.address} onLeave={close} /> : null}
     </Sheet>
   );
 }
 
 function Body({ wallet, mint, onLeave }: { wallet: string; mint: string; onLeave: () => void }) {
   const q = useWalletToken(wallet, mint);
+  const [showAll, setShowAll] = useState(false);
   const { followed, toggleFollow } = useSession();
   const share = useShareCard((s) => s.open);
   const isFollowed = followed.includes(wallet);
@@ -117,11 +122,14 @@ function Body({ wallet, mint, onLeave }: { wallet: string; mint: string; onLeave
 
         {d && d.trades.length > 0 ? (
           <View style={{ gap: space[2] }}>
-            <Text variant="label" tone="muted">
-              {d.trades.length} {d.trades.length === 1 ? 'TRADE' : 'TRADES'}
-            </Text>
+            <Tappable style={styles.fold} accessibilityRole="button" accessibilityState={{ expanded: showAll }} onPress={() => setShowAll((v) => !v)}>
+              <Text variant="label" tone="muted">
+                {d.trades.length} {d.trades.length === 1 ? 'TRADE' : 'TRADES'}
+              </Text>
+              {d.trades.length > FOLDED ? (showAll ? <ChevronUp size={16} color={color.text.muted} /> : <ChevronDown size={16} color={color.text.muted} />) : null}
+            </Tappable>
             <View style={{ gap: 2 }}>
-              {d.trades.map((t) => (
+              {(showAll ? d.trades : d.trades.slice(0, FOLDED)).map((t) => (
                 <View key={t.id + t.side} style={styles.trade}>
                   <Text variant="caption" tone={t.side === 'buy' ? 'up' : 'down'} style={{ width: 44 }}>
                     {t.side === 'buy' ? 'Buy' : 'Sell'}
@@ -146,6 +154,7 @@ function Body({ wallet, mint, onLeave }: { wallet: string; mint: string; onLeave
 }
 
 const styles = StyleSheet.create({
+  fold: { flexDirection: 'row', alignItems: 'center', gap: space[1], alignSelf: 'flex-start', paddingVertical: space[1] },
   content: { paddingHorizontal: space[5], gap: space[5] },
   row: { flexDirection: 'row', alignItems: 'center', gap: space[3] },
   follow: { paddingHorizontal: space[4], paddingVertical: space[2], backgroundColor: color.bg.surface },

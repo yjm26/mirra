@@ -10,6 +10,7 @@ type SessionState = {
   followed: string[];
   muted: string[];
   minAlertUsd: number;
+  quickBuyUsd: number;
   finishOnboarding: () => void;
   setWallet: (address: string | null) => void;
   setUsername: (name: string) => void;
@@ -17,10 +18,11 @@ type SessionState = {
   toggleFollow: (address: string) => void;
   toggleMute: (address: string) => void;
   setMinAlertUsd: (v: number) => void;
+  setQuickBuyUsd: (v: number) => void;
   reset: () => void;
 };
 
-const initial = { onboarded: false, walletAddress: null, username: null as string | null, followed: [] as string[], muted: [] as string[], minAlertUsd: 1000 };
+const initial = { onboarded: false, walletAddress: null, username: null as string | null, followed: [] as string[], muted: [] as string[], minAlertUsd: 1000, quickBuyUsd: 50 };
 
 const toggle = (list: string[], v: string) => (list.includes(v) ? list.filter((x) => x !== v) : [...list, v]);
 
@@ -35,6 +37,7 @@ export const useSession = create<SessionState>()(
       toggleFollow: (a) => set((s) => ({ followed: toggle(s.followed, a) })),
       toggleMute: (a) => set((s) => ({ muted: toggle(s.muted, a) })),
       setMinAlertUsd: (minAlertUsd) => set({ minAlertUsd }),
+      setQuickBuyUsd: (quickBuyUsd) => set({ quickBuyUsd }),
       reset: () => set({ ...initial }),
     }),
     {

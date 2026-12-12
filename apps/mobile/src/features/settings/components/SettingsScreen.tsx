@@ -9,6 +9,7 @@ import { color, radius, space } from '@/shared/theme';
 import { useNotificationPermission } from '../useNotificationPermission';
 
 const THRESHOLDS = [100, 1000, 10000] as const;
+const QUICK = [25, 50, 100, 250] as const;
 const permissionCopy = {
   granted: 'On',
   denied: 'Blocked in system settings',
@@ -18,7 +19,7 @@ const permissionCopy = {
 } as const;
 
 export function SettingsScreen() {
-  const { walletAddress, minAlertUsd, setMinAlertUsd, setWallet, reset } = useSession();
+  const { walletAddress, minAlertUsd, setMinAlertUsd, quickBuyUsd, setQuickBuyUsd, setWallet, reset } = useSession();
   const notif = useNotificationPermission();
   const dev = useDevState();
   const qc = useQueryClient();
@@ -63,6 +64,25 @@ export function SettingsScreen() {
               >
                 <Text variant="numberSm" tone={on ? 'inverse' : 'secondary'}>
                   ${v.toLocaleString('en-US')}
+                </Text>
+              </Pressable>
+            );
+          })}
+        </View>
+      </Card>
+
+      <Card>
+        <Text variant="label" tone="muted">
+          QUICK BUY
+        </Text>
+        <Text tone="secondary">Amount for the ⚡ button</Text>
+        <View style={styles.seg} accessibilityRole="radiogroup">
+          {QUICK.map((v) => {
+            const on = v === quickBuyUsd;
+            return (
+              <Pressable key={v} accessibilityRole="radio" accessibilityState={{ checked: on }} onPress={() => setQuickBuyUsd(v)} style={[styles.segItem, on && styles.segOn]}>
+                <Text variant="numberSm" tone={on ? 'inverse' : 'secondary'}>
+                  ${v}
                 </Text>
               </Pressable>
             );

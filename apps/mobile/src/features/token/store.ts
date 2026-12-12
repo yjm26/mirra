@@ -2,11 +2,13 @@ import { create } from 'zustand';
 import type { TokenRef } from '@mirra/core';
 
 // Which token the buy/sell sheet is open for.
-export const useTradeSheet = create<{ token: TokenRef | null; side: 'buy' | 'sell'; priceUsd: number | null; open: (token: TokenRef, side: 'buy' | 'sell', priceUsd: number | null) => void; close: () => void }>((set) => ({
+// `quick` is a dollar amount: the sheet opens on the review step with it filled in.
+export const useTradeSheet = create<{ token: TokenRef | null; side: 'buy' | 'sell'; priceUsd: number | null; quick: number | null; open: (token: TokenRef, side: 'buy' | 'sell', priceUsd: number | null, quick?: number) => void; close: () => void }>((set) => ({
   token: null,
   side: 'buy',
   priceUsd: null,
-  open: (token, side, priceUsd) => set({ token, side, priceUsd }),
+  quick: null,
+  open: (token, side, priceUsd, quick) => set({ token, side, priceUsd, quick: quick ?? null }),
   close: () => set({ token: null }),
 }));
 

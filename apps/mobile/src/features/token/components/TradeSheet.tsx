@@ -20,7 +20,7 @@ const clean = (s: string) => s.replace(/[^0-9.]/g, '').replace(/(\..*)\./g, '$1'
 
 // Amount → review → sign. Nothing is sent until the second confirm.
 export function TradeSheet() {
-  const { token: target, side, priceUsd, close } = useTradeSheet();
+  const { token: target, side, priceUsd, quick, close } = useTradeSheet();
   const wallet = useSession((s) => s.walletAddress);
   const [token, setToken] = useState(target);
   const [step, setStep] = useState<Step>('amount');
@@ -30,11 +30,12 @@ export function TradeSheet() {
   useEffect(() => {
     if (target) {
       setToken(target);
-      setStep('amount');
-      setInput('');
+      const q = quick !== null && !!wallet;
+      setStep(q ? 'review' : 'amount');
+      setInput(quick !== null ? String(quick) : '');
       setAck(false);
     }
-  }, [target]);
+  }, [target, quick, wallet]);
 
   const bal = useBalance(wallet, token?.address ?? null);
   const buy = side === 'buy';
