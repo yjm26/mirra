@@ -99,7 +99,7 @@ export function TabBar({ state, navigateToTab }: BottomTabBarProps) {
 
 const SIZE = 60;
 const GLASS = color.dark
-  ? { smoke: 'rgba(38,42,48,0.72)', edge: 'rgba(255,255,255,0.10)', shine: 'rgba(255,255,255,0.16)', on: 'rgba(255,255,255,0.10)' }
+  ? { smoke: 'rgba(28,28,30,0.72)', edge: 'rgba(255,255,255,0.08)', shine: 'rgba(255,255,255,0.12)', on: 'rgba(255,255,255,0.12)' }
   : { smoke: 'rgba(228,232,236,0.62)', edge: 'rgba(17,20,24,0.08)', shine: 'rgba(255,255,255,0.9)', on: 'rgba(17,20,24,0.07)' };
 const styles = StyleSheet.create({
   wrap: { position: 'absolute', left: space[4], right: space[4], flexDirection: 'row', gap: space[2], alignItems: 'center' },

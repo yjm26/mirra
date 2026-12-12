@@ -35,6 +35,6 @@ const styles = StyleSheet.create({
   row: { flexDirection: 'row', gap: 2, padding: 3, borderRadius: radius.pill, backgroundColor: color.bg.raised, alignSelf: 'flex-start' },
   rowInverse: { backgroundColor: color.onInverse.hairline },
   item: { paddingHorizontal: space[3], paddingVertical: 6, borderRadius: radius.pill },
-  on: { backgroundColor: color.bg.surface, borderRadius: radius.pill, shadowColor: '#000', shadowOpacity: 0.08, shadowRadius: 4, shadowOffset: { width: 0, height: 1 } },
+  on: { backgroundColor: color.dark ? '#636366' : color.bg.surface, borderRadius: radius.pill, shadowColor: '#000', shadowOpacity: 0.08, shadowRadius: 4, shadowOffset: { width: 0, height: 1 } },
   onInverse: { backgroundColor: color.onInverse.raised, borderRadius: radius.pill },
 });

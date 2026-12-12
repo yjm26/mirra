@@ -3,7 +3,7 @@ import { router, type Href } from 'expo-router';
 import { Bell, ChevronRight, CircleHelp, Code, Contrast, Scale, User, Zap } from 'lucide-react-native';
 import { useSession } from '@/features/session';
 import { formatPct, shortAddress } from '@/shared/lib/format';
-import { appearance, color, space } from '@/shared/theme';
+import { appearance, color, space , radius } from '@/shared/theme';
 import { Header, Screen, Tappable, Text } from '@/shared/ui';
 
 type Row = { label: string; icon: typeof User; value?: string; to?: Href; url?: string };
@@ -23,9 +23,9 @@ export function SettingsMenu() {
   return (
     <Screen>
       <Header title="Settings" back />
-      <View>
-        {rows.map((r) => (
-          <Tappable key={r.label} style={styles.row} bleed={space[3]} accessibilityRole="link" onPress={() => (r.to ? router.push(r.to) : r.url ? void Linking.openURL(r.url) : null)}>
+      <View style={styles.group}>
+        {rows.map((r, i) => (
+          <Tappable key={r.label} style={[styles.row, i === rows.length - 1 && styles.last]} accessibilityRole="link" onPress={() => (r.to ? router.push(r.to) : r.url ? void Linking.openURL(r.url) : null)}>
             <r.icon size={20} color={color.text.primary} strokeWidth={1.75} />
             <Text variant="bodyStrong" style={{ flex: 1 }}>
               {r.label}
@@ -47,5 +47,7 @@ export function SettingsMenu() {
 }
 
 const styles = StyleSheet.create({
-  row: { flexDirection: 'row', alignItems: 'center', gap: space[4], paddingVertical: space[5], borderBottomWidth: 1, borderBottomColor: color.border.hairline },
+  group: { backgroundColor: color.bg.surface, borderRadius: radius.lg, overflow: 'hidden' },
+  row: { flexDirection: 'row', alignItems: 'center', gap: space[4], paddingVertical: space[4], paddingHorizontal: space[4], borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: color.border.hairline },
+  last: { borderBottomWidth: 0 },
 });

@@ -41,19 +41,19 @@ const ember = withAccent('#FF6A1F', '#FFEDE3', '#D9520C');
 const violet = withAccent('#6E4BFF', '#EEE9FF', '#5A36F0');
 const lime = withAccent('#C6F432', '#F1FBD3', '#4E6A00', '#111418');
 
-// Original dark: graphite with white as the action colour.
+// Dark, iOS style: black page, grey grouped cards, the hero card one step lighter.
 const monoDark: Theme = {
   dark: true,
-  bg: { base: '#111418', surface: '#1A1E24', raised: '#22272E', inverse: '#F4F6F8' },
-  text: { primary: '#F4F6F8', secondary: '#AEB6BE', muted: '#8A929A', disabled: '#5E666E', inverse: '#111418', brand: '#F4F6F8' },
-  border: { hairline: '#262B32', strong: '#343A42' },
-  brand: { mark: '#F4F6F8' },
-  accent: { fill: '#F4F6F8', on: '#111418', soft: '#22272E', text: '#F4F6F8' },
-  alert: { bg: '#F4F6F8', text: '#111418' },
-  pnl: { up: '#3DDC97', down: '#FF6B6B', flat: '#AEB6BE' },
-  safety: { safe: '#3DDC97', caution: '#FFC857', danger: '#FF6B6B' },
-  focus: '#F4F6F8',
-  onInverse: { primary: '#111418', muted: '#5E666E', hairline: '#AEB6BE', raised: '#DCE3EA', up: '#0E9F62', down: '#E0464C' },
+  bg: { base: '#000000', surface: '#1C1C1E', raised: '#2C2C2E', inverse: '#2C2C2E' },
+  text: { primary: '#FFFFFF', secondary: '#C7C7CC', muted: '#8E8E93', disabled: '#48484A', inverse: '#FFFFFF', brand: '#FFFFFF' },
+  border: { hairline: '#38383A', strong: '#48484A' },
+  brand: { mark: '#FFFFFF' },
+  accent: { fill: '#FFFFFF', on: '#000000', soft: '#2C2C2E', text: '#FFFFFF' },
+  alert: { bg: '#FFFFFF', text: '#000000' },
+  pnl: { up: '#30D158', down: '#FF453A', flat: '#8E8E93' },
+  safety: { safe: '#30D158', caution: '#FFD60A', danger: '#FF453A' },
+  focus: '#FFFFFF',
+  onInverse: { primary: '#FFFFFF', muted: '#8E8E93', hairline: '#3A3A3C', raised: '#48484A', up: '#30D158', down: '#FF453A' },
 };
 
 export const PALETTES = { mono, monoDark, cobalt, ember, violet, lime } as const;

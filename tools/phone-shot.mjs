@@ -20,6 +20,7 @@ const send = (method, params = {}) => new Promise((r) => { const i = ++id; pend.
 await send('Page.enable')
 await send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 2, mobile: false })
 if (fresh) { await send('Page.navigate', { url: base + '/phone.html' }); await sleep(800); await send('Runtime.evaluate', { expression: 'localStorage.clear()' }) }
+if (process.env.DARK) { await send('Page.navigate', { url: base + '/phone.html' }); await sleep(800); await send('Runtime.evaluate', { expression: "localStorage.setItem('mirra-appearance','dark')" }) }
 await send('Page.navigate', { url: `${base}/phone.html?paths=${paths}` })
 await sleep(4000 + n * 1200)
 if (scrolls) {
