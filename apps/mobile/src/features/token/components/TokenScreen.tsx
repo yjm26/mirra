@@ -1,14 +1,15 @@
+import { useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import Animated from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
 import { ChevronLeft } from 'lucide-react-native';
 import { useSession } from '@/features/session';
-import { formatUsd, shortAddress } from '@/shared/lib/format';
-import { color, motion, screenTop, space, surface } from '@/shared/theme';
-import { CoinGeckoCredit, Button, EmptyState, ErrorState, Header, PnlText, Skeleton, Tappable, Text, TokenBadge } from '@/shared/ui';
+import { shortAddress } from '@/shared/lib/format';
+import { color, motion, screenTop, space } from '@/shared/theme';
+import { CoinGeckoCredit, Button, EmptyState, ErrorState, Header, PnlText, Segmented, Skeleton, Tappable, Text, TokenBadge } from '@/shared/ui';
 import { useTaggedHolders, useTokenInfo } from '../api';
-import { HolderSummary, TagChip } from './HolderTags';
+import { HolderNote, TagChip } from './HolderTags';
 import { PriceChart } from './PriceChart';
 import { SafetyCard } from './SafetyCard';
 import { TRADE_BAR_SPACE, TradeBar } from './TradeBar';
@@ -21,10 +22,18 @@ function BackButton() {
   );
 }
 
-const age = (ms: number) => {
-  const h = (Date.now() - ms) / 3_600_000;
-  return h < 1 ? `${Math.max(1, Math.round(h * 60))}m` : h < 48 ? `${Math.round(h)}h` : `${Math.round(h / 24)}d`;
-};
+
+type Group = 'top10' | 'snipers' | 'insiders' | 'early';
+const TAG = { snipers: 'sniper', insiders: 'insider', early: 'early' } as const;
+const GROUP_NAMES: Record<Group, string> = { top10: 'holders', snipers: 'snipers', insiders: 'insiders', early: 'early buyers' };
+// Each tab carries its share of supply, so the numbers stay visible without a summary row.
+const groupOptions = (s: { top10Pct: number; sniperPct: number; insiderPct: number; earlyPct: number }) =>
+  [
+    { value: 'top10', label: `Top 10 ${s.top10Pct.toFixed(0)}%` },
+    { value: 'snipers', label: `Snipers ${s.sniperPct.toFixed(0)}%` },
+    { value: 'insiders', label: `Insiders ${s.insiderPct.toFixed(0)}%` },
+    { value: 'early', label: `Early ${s.earlyPct.toFixed(0)}%` },
+  ] as const satisfies readonly { value: Group; label: string }[];
 
 export function TokenScreen({ address }: { address: string }) {
   const insets = useSafeAreaInsets();
@@ -32,6 +41,9 @@ export function TokenScreen({ address }: { address: string }) {
   const holders = useTaggedHolders(address);
   const { followed, toggleFollow } = useSession();
   const t = info.data;
+  const [group, setGroup] = useState<Group>('top10');
+  const list = holders.data?.holders ?? [];
+  const shown = group === 'top10' ? list.slice(0, 10) : list.filter((h) => h.tags.some((x) => x.id === TAG[group]));
 
   if (info.isError) {
     return (
@@ -72,37 +84,16 @@ export function TokenScreen({ address }: { address: string }) {
 
         <PriceChart address={address} priceUsd={t?.priceUsd ?? null} />
 
-        <View style={[surface.card, styles.stats]}>
-          {[
-            { label: 'Market cap', value: t?.fdvUsd },
-            { label: 'Liquidity', value: t?.liquidityUsd },
-            { label: 'Volume 24h', value: t?.volume24hUsd },
-          ].map((s) => (
-            <View key={s.label} style={styles.stat}>
-              <Text variant="caption" tone="muted">
-                {s.label}
-              </Text>
-              {t ? <Text variant="numberSm">{s.value != null ? formatUsd(s.value, true) : '—'}</Text> : <Skeleton width={56} height={16} />}
-            </View>
-          ))}
-          <View style={styles.stat}>
-            <Text variant="caption" tone="muted">
-              Age
-            </Text>
-            {t ? <Text variant="numberSm">{t.poolCreatedAt ? age(t.poolCreatedAt) : '—'}</Text> : <Skeleton width={40} height={16} />}
-          </View>
-        </View>
-
         <View style={{ gap: space[3] }}>
           <Text variant="label" tone="muted">
-            IS IT SAFE?
+            ANALYTICS
           </Text>
-          <SafetyCard address={address} />
+          <SafetyCard address={address} market={t} />
         </View>
 
         <View style={{ gap: space[3] }}>
           <Text variant="label" tone="muted">
-            WHO HOLDS IT
+            HOLDERS
           </Text>
           {holders.isPending ? (
             <View style={{ gap: 2 }}>
@@ -117,9 +108,15 @@ export function TokenScreen({ address }: { address: string }) {
             <EmptyState title="No holder data" body="CoinGecko has no holder list for this token yet." />
           ) : (
             <>
-              <HolderSummary data={holders.data} />
+              <Segmented value={group} options={groupOptions(holders.data.summary)} onChange={setGroup} />
+              <HolderNote data={holders.data} />
               <View style={{ gap: 2 }}>
-                {holders.data.holders.map((h, i) => {
+                {shown.length === 0 ? (
+                  <Text tone="muted" style={{ paddingVertical: space[3] }}>
+                    No {GROUP_NAMES[group]} among the top 20 holders.
+                  </Text>
+                ) : null}
+                {shown.map((h, i) => {
                   const pnl = h.realizedPnlUsd === null ? null : h.realizedPnlUsd + (h.unrealizedPnlUsd ?? 0);
                   const isPool = h.tags.some((x) => x.id === 'pool');
                   const isFollowed = followed.includes(h.address);
@@ -184,8 +181,6 @@ const styles = StyleSheet.create({
   content: { paddingHorizontal: space[5], gap: space[5] },
   back: { width: 36, height: 36, alignItems: 'center', justifyContent: 'center', marginLeft: -space[2] },
   ident: { flexDirection: 'row', alignItems: 'center', gap: space[3] },
-  stats: { flexDirection: 'row', flexWrap: 'wrap', gap: 2, backgroundColor: color.bg.base },
-  stat: { flexBasis: '48%', flexGrow: 1, gap: 2, padding: space[3], backgroundColor: color.bg.surface },
   holder: { flexDirection: 'row', backgroundColor: color.bg.surface },
   holderMain: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: space[3], padding: space[3] },
   tags: { flexDirection: 'row', alignItems: 'center', gap: space[2], flexWrap: 'wrap' },

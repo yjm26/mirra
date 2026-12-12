@@ -23,54 +23,48 @@ export function safetyOf(f: SafetyFacts) {
 
 const age = (h: number) => (h < 1 ? `${Math.max(1, Math.round(h * 60))}m` : h < 48 ? `${Math.round(h)}h` : `${Math.round(h / 24)}d`);
 
-// Safety in plain words: a verdict, why, then the facts behind it.
-export function SafetyCard({ address }: { address: string }) {
+type Market = { fdvUsd: number | null; volume24hUsd: number | null; capIsFdv?: boolean } | undefined;
+
+// Analytics: a safety verdict with its reasons, then the numbers behind it in one table.
+export function SafetyCard({ address, market }: { address: string; market: Market }) {
   const q = useTokenSafety(address);
-  if (q.isPending) return <Skeleton height={220} />;
+  if (q.isPending) return <Skeleton height={120} />;
   if (q.isError) return <ErrorState error={q.error} onRetry={() => q.refetch()} />;
   const f = q.data;
   const s = safetyOf(f);
   const facts: { label: string; value: string; bad?: boolean }[] = [
-    { label: 'Mint authority', value: f.mintAuthority ? 'Live' : 'Revoked', bad: f.mintAuthority },
-    { label: 'Freeze authority', value: f.freezeAuthority ? 'Live' : 'Revoked', bad: f.freezeAuthority },
+    { label: market?.capIsFdv ? 'FDV' : 'Market cap', value: market?.fdvUsd != null ? formatUsd(market.fdvUsd, true) : '—' },
+    { label: 'Liquidity', value: formatUsd(f.liquidityUsd, true), bad: f.liquidityUsd < 100_000 },
+    { label: 'Volume 24h', value: market?.volume24hUsd != null ? formatUsd(market.volume24hUsd, true) : '—' },
+    { label: 'Age', value: age(f.poolAgeHours), bad: f.poolAgeHours < 24 },
+    { label: 'Holders', value: f.holdersCount !== null ? formatCount(f.holdersCount) : '—' },
     { label: 'Top 10 hold', value: `${f.top10HolderPct.toFixed(1)}%`, bad: f.top10HolderPct > 35 },
     { label: 'Creator holds', value: f.devHoldingPct !== null ? `${f.devHoldingPct.toFixed(1)}%` : '—', bad: (f.devHoldingPct ?? 0) > 5 },
-    { label: 'Holders', value: f.holdersCount !== null ? formatCount(f.holdersCount) : '—' },
-    { label: 'Liquidity', value: formatUsd(f.liquidityUsd, true), bad: f.liquidityUsd < 100_000 },
-    { label: 'Pool age', value: age(f.poolAgeHours), bad: f.poolAgeHours < 24 },
-    { label: 'Buyers / sellers 1h', value: f.buyersH1 !== null && f.sellersH1 !== null ? `${formatCount(f.buyersH1)} / ${formatCount(f.sellersH1)}` : '—', bad: (f.sellerRatioH1 ?? 0) > 1.5 },
+    { label: 'Buys / sells 1h', value: f.buyersH1 !== null && f.sellersH1 !== null ? `${formatCount(f.buyersH1)} / ${formatCount(f.sellersH1)}` : '—', bad: (f.sellerRatioH1 ?? 0) > 1.5 },
+    { label: 'Authority', value: f.mintAuthority && f.freezeAuthority ? 'Mint + freeze live' : f.mintAuthority ? 'Mint live' : f.freezeAuthority ? 'Freeze live' : 'Revoked', bad: f.mintAuthority || f.freezeAuthority },
+    { label: 'GT score', value: f.gtScore !== null ? `${Math.round(f.gtScore)}${f.verified ? ' · verified' : ''}` : '—' },
   ];
 
   return (
-    <View style={styles.card} accessibilityLabel={`Safety: ${HEADLINE[s.level]}`}>
-      <View style={styles.head}>
-        <View style={[styles.dot, { backgroundColor: color.safety[s.level] }]} />
-        <Text variant="bodyStrong" style={{ flex: 1 }}>
-          {HEADLINE[s.level]}
-        </Text>
-        {f.gtScore !== null ? (
+    <View style={{ gap: space[3] }} accessibilityLabel={`Safety: ${HEADLINE[s.level]}`}>
+      <View style={{ gap: 4 }}>
+        <View style={styles.head}>
+          <View style={[styles.dot, { backgroundColor: color.safety[s.level] }]} />
+          <Text variant="bodyStrong">{HEADLINE[s.level]}</Text>
+        </View>
+        {s.reasons.length ? (
           <Text variant="caption" tone="muted">
-            GT score {Math.round(f.gtScore)}
-            {f.verified ? ' · verified' : ''}
+            {s.reasons.join(' · ')}
           </Text>
         ) : null}
       </View>
-      {s.reasons.length > 0 ? (
-        <View style={styles.reasons}>
-          {s.reasons.map((r) => (
-            <Text key={r} variant="caption" tone="secondary">
-              · {r}
-            </Text>
-          ))}
-        </View>
-      ) : null}
       <View style={styles.grid}>
-        {facts.map((x) => (
-          <View key={x.label} style={styles.fact}>
+        {facts.map((x, i) => (
+          <View key={x.label} style={[styles.fact, i % 2 ? styles.right : null]}>
             <Text variant="caption" tone="muted">
               {x.label}
             </Text>
-            <Text variant="numberSm" tone={x.bad ? 'down' : 'primary'}>
+            <Text variant="numberSm" tone={x.bad ? 'down' : 'primary'} numberOfLines={1}>
               {x.value}
             </Text>
           </View>
@@ -81,10 +75,9 @@ export function SafetyCard({ address }: { address: string }) {
 }
 
 const styles = StyleSheet.create({
-  card: { backgroundColor: color.bg.surface },
-  head: { flexDirection: 'row', alignItems: 'center', gap: space[2], padding: space[4] },
-  dot: { width: 10, height: 10, borderRadius: 5 },
-  reasons: { gap: 4, paddingHorizontal: space[4], paddingBottom: space[3] },
-  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 2, backgroundColor: color.bg.base, paddingTop: 2 },
-  fact: { flexBasis: '48%', flexGrow: 1, gap: 2, padding: space[3], backgroundColor: color.bg.surface },
+  head: { flexDirection: 'row', alignItems: 'center', gap: space[2] },
+  dot: { width: 8, height: 8, borderRadius: 4 },
+  grid: { flexDirection: 'row', flexWrap: 'wrap', borderTopWidth: 1, borderTopColor: color.border.hairline },
+  right: { paddingRight: 0, paddingLeft: space[3] },
+  fact: { width: '50%', flexDirection: 'row', justifyContent: 'space-between', gap: space[2], paddingVertical: space[2], paddingRight: space[3], borderBottomWidth: 1, borderBottomColor: color.border.hairline },
 });

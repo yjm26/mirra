@@ -39,7 +39,7 @@ type Pool = {
   attributes: { address: string; pool_created_at: string | null; fdv_usd: string | null; market_cap_usd: string | null; reserve_in_usd: string | null; base_token_price_usd: string | null; price_change_percentage: Partial<Record<WinKey, string>>; volume_usd: Partial<Record<WinKey, string>>; transactions?: Partial<Record<WinKey, Tx24>> };
   relationships: { base_token: { data: { id: string } } };
 };
-type Tok = { id: string; attributes: { address: string; symbol: string; name: string; image_url: string | null; price_usd?: string | null; fdv_usd?: string | null; total_reserve_in_usd?: string | null; volume_usd?: { h24?: string } } };
+type Tok = { id: string; attributes: { address: string; symbol: string; name: string; image_url: string | null; price_usd?: string | null; fdv_usd?: string | null; market_cap_usd?: string | null; total_reserve_in_usd?: string | null; volume_usd?: { h24?: string } } };
 
 const img = (u: string | null | undefined) => (u && !u.includes('missing') ? u : null);
 const ref = (t: Tok['attributes']): TokenRef => ({ address: t.address, symbol: t.symbol, name: t.name, imageUrl: img(t.image_url) });
@@ -76,7 +76,7 @@ export function trending(duration: Duration = '24h'): Promise<TrendingToken[]> {
   });
 }
 
-export function token(address: string): Promise<MarketToken & { supply: number | null; pools: string[] }> {
+export function token(address: string): Promise<MarketToken & { supply: number | null; pools: string[]; capIsFdv: boolean }> {
   return cached(`token:${address}`, 2 * 60_000, async () => {
     const r = await cg<{ data: Tok; included?: Pool[] }>(`/tokens/${address}?include=top_pools`).catch((e: Error) => {
       if (e.message.startsWith('404')) throw new HttpError(404, 'not_found', 'Token not found');
@@ -94,7 +94,8 @@ export function token(address: string): Promise<MarketToken & { supply: number |
       priceUsd: price,
       change24hPct: pool && num(pool.price_change_percentage.h24) !== null ? num(pool.price_change_percentage.h24)! / 100 : null,
       volume24hUsd: num(a.volume_usd?.h24),
-      fdvUsd: num(a.fdv_usd),
+      fdvUsd: num(a.market_cap_usd) ?? num(a.fdv_usd),
+      capIsFdv: num(a.market_cap_usd) === null,
       liquidityUsd: num(a.total_reserve_in_usd),
       poolCreatedAt: pool?.pool_created_at ? Date.parse(pool.pool_created_at) : null,
     };

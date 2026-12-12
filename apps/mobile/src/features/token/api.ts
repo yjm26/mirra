@@ -12,7 +12,7 @@ const check = (a: string) => {
 };
 const retry = (n: number, e: Error) => !(e instanceof ApiError && e.kind === 'not_found') && n < 2;
 
-export const TokenInfo = MarketToken.extend({ supply: z.number().nullable().optional() });
+export const TokenInfo = MarketToken.extend({ supply: z.number().nullable().optional(), capIsFdv: z.boolean().optional() });
 export const Chart = z.object({ points: z.array(z.object({ t: z.number(), p: z.number(), o: z.number().optional(), h: z.number().optional(), l: z.number().optional() })) });
 
 const Tag = z.object({ id: z.enum(['dev', 'insider', 'sniper', 'early', 'whale', 'exchange', 'pool']), label: z.string(), reason: z.string() });
