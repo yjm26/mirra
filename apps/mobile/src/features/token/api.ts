@@ -1,0 +1,97 @@
+import { useQuery } from '@tanstack/react-query';
+import { z } from 'zod';
+import { SolAddress } from '@mirra/core';
+import { apiGet } from '@/shared/lib/api';
+import { ApiError } from '@/shared/lib/errors';
+import { MarketToken, TokenRefS } from '@/shared/market/schema';
+
+export type Tf = '1h' | '4h' | 'all';
+
+const check = (a: string) => {
+  if (!SolAddress.safeParse(a).success) throw new ApiError('not_found');
+};
+const retry = (n: number, e: Error) => !(e instanceof ApiError && e.kind === 'not_found') && n < 2;
+
+export const TokenInfo = MarketToken.extend({ supply: z.number().nullable().optional() });
+export const Chart = z.object({ points: z.array(z.object({ t: z.number(), p: z.number() })) });
+
+const Tag = z.object({ id: z.enum(['dev', 'insider', 'sniper', 'early', 'whale', 'exchange', 'pool']), label: z.string(), reason: z.string() });
+export type HolderTag = z.infer<typeof Tag>;
+export const TaggedHolders = z.object({
+  holders: z.array(
+    z.object({
+      rank: z.number(),
+      address: z.string(),
+      label: z.string().nullable(),
+      percentage: z.number(),
+      valueUsd: z.number(),
+      realizedPnlUsd: z.number().nullable(),
+      unrealizedPnlUsd: z.number().nullable(),
+      entryMcUsd: z.number().nullable(),
+      tags: z.array(Tag),
+    }),
+  ),
+  summary: z.object({ top10Pct: z.number(), sniperPct: z.number(), insiderPct: z.number(), earlyPct: z.number() }),
+  launch: z.object({ at: z.number(), scannedUntil: z.number(), trades: z.number() }).nullable(),
+  pending: z.boolean(),
+  launchSkipped: z.boolean().optional(),
+});
+export type TaggedHolders = z.infer<typeof TaggedHolders>;
+
+export const WalletToken = z.object({
+  token: TokenRefS,
+  priceUsd: z.number().nullable(),
+  position: z
+    .object({
+      qty: z.number(),
+      valueUsd: z.number(),
+      investedUsd: z.number(),
+      avgEntryUsd: z.number().nullable(),
+      realizedUsd: z.number(),
+      unrealizedUsd: z.number(),
+      pnlUsd: z.number(),
+      roi: z.number().nullable(),
+      open: z.boolean(),
+    })
+    .nullable(),
+  trades: z.array(z.object({ id: z.string(), side: z.enum(['buy', 'sell']), usd: z.number(), amount: z.number(), at: z.number(), mcUsd: z.number().nullable() })),
+});
+export type WalletToken = z.infer<typeof WalletToken>;
+
+export function useTokenInfo(address: string) {
+  return useQuery({ queryKey: ['token', address], queryFn: ({ signal }) => (check(address), apiGet(`/tokens/${address}`, TokenInfo, signal)), retry, staleTime: 60_000 });
+}
+
+export function useTokenChart(address: string, tf: Tf) {
+  return useQuery({
+    queryKey: ['token', address, 'chart', tf],
+    queryFn: ({ signal }) => apiGet(`/tokens/${address}/chart?tf=${tf}`, Chart, signal),
+    retry,
+    placeholderData: (prev) => prev,
+    refetchInterval: tf === '1h' ? 30_000 : 120_000,
+  });
+}
+
+// Launch tags arrive a little later on a first look, so poll until the server says they are ready.
+export function useTaggedHolders(address: string) {
+  return useQuery({
+    queryKey: ['token', address, 'holders'],
+    queryFn: ({ signal }) => apiGet(`/tokens/${address}/holders`, TaggedHolders, signal),
+    retry,
+    refetchInterval: (q) => (q.state.data?.pending ? 5_000 : false),
+  });
+}
+
+export function useWalletToken(wallet: string, mint: string) {
+  return useQuery({ queryKey: ['wallet', wallet, 'token', mint], queryFn: ({ signal }) => (check(wallet), check(mint), apiGet(`/wallets/${wallet}/tokens/${mint}`, WalletToken, signal)), retry });
+}
+
+const Balance = z.object({ sol: z.number(), qty: z.number(), solUsd: z.number().nullable() });
+export function useBalance(wallet: string | null, mint: string | null) {
+  return useQuery({
+    queryKey: ['wallet', wallet, 'balance', mint],
+    enabled: !!wallet && !!mint && SolAddress.safeParse(wallet).success,
+    queryFn: ({ signal }) => apiGet(`/wallets/${wallet}/balance?mint=${mint}`, Balance, signal),
+    staleTime: 15_000,
+  });
+}

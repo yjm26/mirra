@@ -1,3 +1,1 @@
-import { install } from 'react-native-quick-crypto'
-
-install()
+// Web needs no crypto polyfill; native uses polyfill.native.js.

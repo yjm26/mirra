@@ -1,0 +1,28 @@
+// Raw brand colours. Never import these in components: use `tokens.color`.
+export const palette = {
+  graphite: '#111418',
+  graphite800: '#1A1E24',
+  graphite700: '#22272E',
+  graphite600: '#262B32',
+  graphite500: '#343A42',
+  silver: '#DCE3EA',
+  iceWhite: '#F4F6F8',
+  grey400: '#AEB6BE',
+  grey500: '#8A929A',
+  grey600: '#5E666E',
+  green: '#3DDC97',
+  red: '#FF6B6B',
+  amber: '#FFC857',
+  // Light scheme
+  white: '#FFFFFF',
+  paper: '#F4F6F8',
+  mist: '#ECEFF2',
+  line: '#E3E7EB',
+  lineStrong: '#CDD3D9',
+  ink600: '#4A525A',
+  ink500: '#737C85',
+  ink400: '#A7AFB7',
+  greenDeep: '#0E9F62',
+  redDeep: '#E0464C',
+  amberDeep: '#C98A00',
+} as const;

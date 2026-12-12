@@ -14,13 +14,13 @@ export default defineConfig({
   resolve: {
     // Mirrors the `@/*` path alias from tsconfig.json.
     alias: {
-      '@': fileURLToPath(new URL('.', import.meta.url)),
+      '@': fileURLToPath(new URL('./src', import.meta.url)),
     },
   },
   test: {
     coverage: {
       exclude: ['**/*.config.*', '**/*.test.*', 'android/**', 'app.json', 'dist/**', 'index.js', 'test/**'],
-      include: ['app/**', 'components/**', 'constants/**', 'features/**', 'utils/**'],
+      include: ['src/**'],
       provider: 'v8',
       reporter: ['text', 'lcov'],
     },

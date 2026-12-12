@@ -1,0 +1,212 @@
+import { useEffect, useState } from 'react';
+import { StyleSheet, TextInput, View } from 'react-native';
+import Animated from 'react-native-reanimated';
+import { router } from 'expo-router';
+import { useSession } from '@/features/session';
+import { formatCount, formatUsd } from '@/shared/lib/format';
+import { color, motion, space } from '@/shared/theme';
+import { Button, Sheet, Skeleton, Tappable, Text, TokenBadge, toast } from '@/shared/ui';
+import { useBalance } from '../api';
+import { useTradeSheet } from '../store';
+
+const BUY_USD = [25, 50, 100, 250];
+const SELL_PCT = [25, 50, 100];
+const SLIPPAGE = 0.01;
+const FEE_SOL = 0.000005;
+type Step = 'amount' | 'review' | 'signing';
+
+const clean = (s: string) => s.replace(/[^0-9.]/g, '').replace(/(\..*)\./g, '$1');
+
+// Amount → review → sign. Nothing is sent until the second confirm.
+export function TradeSheet() {
+  const { token: target, side, priceUsd, close } = useTradeSheet();
+  const wallet = useSession((s) => s.walletAddress);
+  const [token, setToken] = useState(target);
+  const [step, setStep] = useState<Step>('amount');
+  const [input, setInput] = useState('');
+
+  useEffect(() => {
+    if (target) {
+      setToken(target);
+      setStep('amount');
+      setInput('');
+    }
+  }, [target]);
+
+  const bal = useBalance(wallet, token?.address ?? null);
+  const buy = side === 'buy';
+  const value = Number(input) || 0;
+
+  // Buy: dollars in. Sell: token amount in.
+  const solUsd = bal.data?.solUsd ?? null;
+  const haveUsd = buy ? (bal.data && solUsd ? (bal.data.sol - FEE_SOL) * solUsd : null) : null;
+  const haveQty = buy ? null : (bal.data?.qty ?? null);
+  const payUsd = buy ? value : priceUsd ? value * priceUsd : null;
+  const getQty = buy && priceUsd ? value / priceUsd : null;
+  const over = buy ? haveUsd !== null && value > haveUsd : haveQty !== null && value > haveQty;
+  const empty = !buy && haveQty === 0;
+  const error = !wallet ? null : empty ? `You hold no ${token?.symbol}` : over ? (buy ? 'More than your SOL balance' : `You only have ${formatCount(haveQty ?? 0)} ${token?.symbol}`) : null;
+  const canReview = !!wallet && value > 0 && !error;
+
+  async function sign() {
+    setStep('signing');
+    await new Promise((r) => setTimeout(r, 1200));
+    close();
+    if (buy) toast.ok(`Bought ${token?.symbol}`, `${formatUsd(value)} · about ${formatCount(getQty ?? 0)} ${token?.symbol}`);
+    else toast.ok(`Sold ${formatCount(value)} ${token?.symbol}`, payUsd !== null ? `About ${formatUsd(payUsd)}` : undefined);
+  }
+
+  return (
+    <Sheet open={!!target} onClose={close} label={`${buy ? 'Buy' : 'Sell'} ${token?.symbol ?? ''}`}>
+      {token ? (
+        <View style={{ gap: space[4] }}>
+          <View style={styles.row}>
+            <TokenBadge symbol={token.symbol} imageUrl={token.imageUrl} size={40} />
+            <View style={{ flex: 1 }}>
+              <Text variant="title">
+                {step === 'amount' ? (buy ? 'Buy' : 'Sell') : 'Review'} {token.symbol}
+              </Text>
+              <Text variant="caption" tone="muted">
+                {priceUsd !== null ? `Price ${formatUsd(priceUsd)}` : 'Price unknown'}
+              </Text>
+            </View>
+          </View>
+
+          {step === 'amount' ? (
+            <Animated.View entering={motion.fadeIn} style={{ gap: space[3] }}>
+              <View style={styles.inputBox}>
+                {buy ? <Text style={styles.input}>$</Text> : null}
+                <TextInput
+                  value={input}
+                  onChangeText={(t) => setInput(clean(t))}
+                  placeholder="0"
+                  placeholderTextColor={color.text.disabled}
+                  keyboardType="decimal-pad"
+                  style={[styles.input, { flex: 1, minWidth: 0 }]}
+                  accessibilityLabel={buy ? 'Amount in dollars' : `Amount of ${token.symbol}`}
+                />
+                {!buy ? (
+                  <Text variant="bodyStrong" tone="muted">
+                    {token.symbol}
+                  </Text>
+                ) : null}
+              </View>
+
+              <View style={styles.balance}>
+                {!wallet ? (
+                  <Text variant="caption" tone="muted">
+                    No wallet connected
+                  </Text>
+                ) : bal.isPending ? (
+                  <Skeleton width={140} height={14} />
+                ) : bal.isError ? (
+                  <Text variant="caption" tone="down">
+                    Could not read your balance
+                  </Text>
+                ) : (
+                  <Text variant="caption" tone="muted">
+                    {buy
+                      ? `You have ${formatCount(bal.data.sol)} SOL${haveUsd !== null ? ` (${formatUsd(Math.max(0, haveUsd))})` : ''}`
+                      : `You have ${formatCount(bal.data.qty)} ${token.symbol}${priceUsd ? ` (${formatUsd(bal.data.qty * priceUsd)})` : ''}`}
+                  </Text>
+                )}
+                <Text variant="caption" tone="muted">
+                  {buy ? (getQty !== null && value > 0 ? `≈ ${formatCount(getQty)} ${token.symbol}` : '') : payUsd !== null && value > 0 ? `≈ ${formatUsd(payUsd)}` : ''}
+                </Text>
+              </View>
+
+              <View style={styles.presets}>
+                {(buy ? BUY_USD : SELL_PCT).map((p) => {
+                  const fill = buy ? String(p) : haveQty ? String(+((haveQty * p) / 100).toFixed(6)) : '';
+                  const on = input !== '' && input === fill;
+                  return (
+                    <Tappable
+                      key={p}
+                      style={[styles.preset, on && styles.presetOn]}
+                      hoverColor={on ? color.text.primary : color.bg.raised}
+                      disabled={!buy && !haveQty}
+                      accessibilityRole="button"
+                      onPress={() => setInput(fill)}
+                    >
+                      <Text variant="numberSm" style={{ color: on ? color.bg.base : color.text.primary }}>
+                        {buy ? `$${p}` : p === 100 ? 'Max' : `${p}%`}
+                      </Text>
+                    </Tappable>
+                  );
+                })}
+              </View>
+
+              {error ? (
+                <Text variant="caption" tone="down">
+                  {error}
+                </Text>
+              ) : null}
+
+              {wallet ? (
+                <Button label="Review" full disabled={!canReview} style={styles.btn} onPress={() => setStep('review')} />
+              ) : (
+                <Button
+                  label="Connect wallet"
+                  full
+                  style={styles.btn}
+                  onPress={() => {
+                    close();
+                    router.push('/connect');
+                  }}
+                />
+              )}
+            </Animated.View>
+          ) : (
+            <Animated.View entering={motion.fadeIn} style={{ gap: space[4] }}>
+              <View style={styles.summary}>
+                <Line label="You pay" value={buy ? formatUsd(value) + (solUsd ? ` · ${formatCount(value / solUsd)} SOL` : '') : `${formatCount(value)} ${token.symbol}`} />
+                <Line label="You get about" value={buy ? `${formatCount(getQty ?? 0)} ${token.symbol}` : payUsd !== null ? formatUsd(payUsd) : '—'} />
+                <Line
+                  label="At least"
+                  value={buy ? `${formatCount((getQty ?? 0) * (1 - SLIPPAGE))} ${token.symbol}` : payUsd !== null ? formatUsd(payUsd * (1 - SLIPPAGE)) : '—'}
+                />
+                <Line label="Slippage" value={`${SLIPPAGE * 100}%`} />
+                <Line label="Network fee" value={`${FEE_SOL} SOL`} />
+                <Line label="Route" value="Jupiter" />
+              </View>
+              <View style={styles.presets}>
+                <Button label="Back" variant="secondary" style={[styles.btn, { flex: 1 }]} disabled={step === 'signing'} onPress={() => setStep('amount')} />
+                <Button
+                  label={step === 'signing' ? 'Confirm in wallet…' : buy ? 'Confirm buy' : 'Confirm sell'}
+                  loading={step === 'signing'}
+                  variant={buy ? 'primary' : 'danger'}
+                  style={[styles.btn, { flex: 2 }]}
+                  onPress={sign}
+                />
+              </View>
+            </Animated.View>
+          )}
+        </View>
+      ) : null}
+    </Sheet>
+  );
+}
+
+function Line({ label, value }: { label: string; value: string }) {
+  return (
+    <View style={styles.line}>
+      <Text variant="caption" tone="muted">
+        {label}
+      </Text>
+      <Text variant="caption">{value}</Text>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  row: { flexDirection: 'row', alignItems: 'center', gap: space[3] },
+  inputBox: { flexDirection: 'row', alignItems: 'center', gap: space[1], paddingHorizontal: space[4], paddingVertical: space[3], backgroundColor: color.bg.base },
+  input: { fontFamily: 'Switzer-Light', fontSize: 34, lineHeight: 42, color: color.text.primary, padding: 0, outlineStyle: 'none' } as object,
+  balance: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', minHeight: 16 },
+  presets: { flexDirection: 'row', gap: 2 },
+  preset: { flex: 1, alignItems: 'center', paddingVertical: space[3], backgroundColor: color.bg.base },
+  presetOn: { backgroundColor: color.text.primary },
+  btn: { borderRadius: 0, minHeight: 52 },
+  summary: { backgroundColor: color.bg.base, paddingHorizontal: space[4], paddingVertical: space[2] },
+  line: { flexDirection: 'row', justifyContent: 'space-between', paddingVertical: space[2] },
+});
