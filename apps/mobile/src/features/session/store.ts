@@ -11,6 +11,8 @@ type SessionState = {
   muted: string[];
   minAlertUsd: number;
   quickBuyUsd: number;
+  slippage: number;
+  joinedAt: number | null;
   finishOnboarding: () => void;
   setWallet: (address: string | null) => void;
   setUsername: (name: string) => void;
@@ -19,10 +21,11 @@ type SessionState = {
   toggleMute: (address: string) => void;
   setMinAlertUsd: (v: number) => void;
   setQuickBuyUsd: (v: number) => void;
+  setSlippage: (v: number) => void;
   reset: () => void;
 };
 
-const initial = { onboarded: false, walletAddress: null, username: null as string | null, followed: [] as string[], muted: [] as string[], minAlertUsd: 1000, quickBuyUsd: 50 };
+const initial = { onboarded: false, walletAddress: null, username: null as string | null, followed: [] as string[], muted: [] as string[], minAlertUsd: 1000, quickBuyUsd: 50, slippage: 0.01, joinedAt: null as number | null };
 
 const toggle = (list: string[], v: string) => (list.includes(v) ? list.filter((x) => x !== v) : [...list, v]);
 
@@ -30,7 +33,7 @@ export const useSession = create<SessionState>()(
   persist(
     (set) => ({
       ...initial,
-      finishOnboarding: () => set({ onboarded: true }),
+      finishOnboarding: () => set((s) => ({ onboarded: true, joinedAt: s.joinedAt ?? Date.now() })),
       setWallet: (walletAddress) => set({ walletAddress }),
       setUsername: (username) => set({ username }),
       followMany: (a) => set((s) => ({ followed: [...new Set([...s.followed, ...a])] })),
@@ -38,6 +41,7 @@ export const useSession = create<SessionState>()(
       toggleMute: (a) => set((s) => ({ muted: toggle(s.muted, a) })),
       setMinAlertUsd: (minAlertUsd) => set({ minAlertUsd }),
       setQuickBuyUsd: (quickBuyUsd) => set({ quickBuyUsd }),
+      setSlippage: (slippage) => set({ slippage }),
       reset: () => set({ ...initial }),
     }),
     {

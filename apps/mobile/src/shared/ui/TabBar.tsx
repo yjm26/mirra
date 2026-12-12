@@ -22,7 +22,7 @@ const TABS: Record<string, { label: string; icon: keyof typeof ICONS }> = {
   leaderboard: { label: 'Leaderboard', icon: 'trophy' },
   following: { label: 'Feed', icon: 'mark' },
   alerts: { label: 'Alerts', icon: 'bell' },
-  settings: { label: 'Profile', icon: 'profile' },
+  profile: { label: 'Profile', icon: 'profile' },
 };
 
 const ICON = 28;

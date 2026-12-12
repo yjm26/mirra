@@ -12,7 +12,6 @@ import { useTradeSheet } from '../store';
 
 const BUY_USD = [25, 50, 100, 250];
 const SELL_PCT = [25, 50, 100];
-const SLIPPAGE = 0.01;
 const FEE_SOL = 0.000005;
 type Step = 'amount' | 'review' | 'signing';
 
@@ -22,6 +21,7 @@ const clean = (s: string) => s.replace(/[^0-9.]/g, '').replace(/(\..*)\./g, '$1'
 export function TradeSheet() {
   const { token: target, side, priceUsd, quick, close } = useTradeSheet();
   const wallet = useSession((s) => s.walletAddress);
+  const SLIPPAGE = useSession((s) => s.slippage);
   const [token, setToken] = useState(target);
   const [step, setStep] = useState<Step>('amount');
   const [input, setInput] = useState('');

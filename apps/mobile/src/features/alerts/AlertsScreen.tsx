@@ -47,7 +47,7 @@ export function AlertsScreen() {
           icon={<Bell color={color.text.secondary} size={28} strokeWidth={1.5} />}
           title="Quiet for now"
           body={`No trades over ${formatUsd(minUsd, true)} from the ${followed.length} wallets you follow yet.`}
-          action={{ label: 'Change minimum', onPress: () => router.push('/settings') }}
+          action={{ label: 'Change minimum', onPress: () => router.push('/settings/notifications') }}
         />
       ) : (
         <View style={{ gap: space[2] }}>

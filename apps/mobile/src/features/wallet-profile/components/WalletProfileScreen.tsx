@@ -386,7 +386,7 @@ function TokenRow({ t, i }: { t: WalletProfile['topTokens'][number]; i: number }
   );
 }
 
-function HoldingRow({ h, i }: { h: WalletProfile['holdings'][number]; i: number }) {
+export function HoldingRow({ h, i }: { h: WalletProfile['holdings'][number]; i: number }) {
   return (
     <Animated.View entering={motion.enterUp(i)} style={styles.row}>
       <TokenBadge symbol={h.token.symbol} size={40} />
@@ -402,7 +402,7 @@ function HoldingRow({ h, i }: { h: WalletProfile['holdings'][number]; i: number 
   );
 }
 
-function FeedList({ address }: { address: string }) {
+export function FeedList({ address }: { address: string }) {
   const q = useWalletFeed(address);
   return (
     <QueryView
