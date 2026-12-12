@@ -4,7 +4,9 @@ import { router } from 'expo-router';
 import { formatUsd, shortAddress, timeAgo } from '@/shared/lib/format';
 import { color, motion, space } from '@/shared/theme';
 import { Avatar, PnlText, Tappable, Text, TokenBadge } from '@/shared/ui';
-import { useTradeDetail } from '@/features/token';
+import { Pressable } from 'react-native';
+import * as Haptics from 'expo-haptics';
+import { useTradeDetail, useTradeSheet } from '@/features/token';
 import type { FeedItem } from '../api';
 
 // One trade: who and when, the trade size as the headline, then where their position stands now.
@@ -15,6 +17,11 @@ export function FeedCard({ item, index, name }: { item: FeedItem; index: number;
   const openWallet = () => router.push({ pathname: '/wallet/[address]', params: { address: item.wallet } });
   const detail = useTradeDetail((s) => s.open);
   const openToken = () => detail(item.wallet, item.token);
+  const trade = useTradeSheet((s) => s.open);
+  const buyNow = () => {
+    Haptics.selectionAsync().catch(() => {});
+    trade(item.token, 'buy', null);
+  };
 
   return (
     <Animated.View entering={motion.enterUp(Math.min(index, 8))} style={styles.card}>
@@ -52,14 +59,20 @@ export function FeedCard({ item, index, name }: { item: FeedItem; index: number;
         </View>
       </Tappable>
 
-      {p ? (
-        <View style={styles.foot}>
-          <Text variant="caption" tone="muted" style={{ flex: 1 }}>
-            {p.open ? `Holding ${formatUsd(p.valueUsd, true)}` : 'Position closed'}
-          </Text>
-          <PnlText variant="caption" value={p.pnlUsd} />
-        </View>
-      ) : null}
+      <View style={styles.foot}>
+        {p ? (
+          <>
+            <Text variant="caption" tone="muted">
+              {p.open ? `Holding ${formatUsd(p.valueUsd, true)}` : 'Closed'}
+            </Text>
+            <PnlText variant="caption" value={p.pnlUsd} />
+          </>
+        ) : null}
+        <View style={{ flex: 1 }} />
+        <Pressable onPress={buyNow} style={styles.buy} hitSlop={6} accessibilityRole="button" accessibilityLabel={`Buy ${item.token.symbol}`}>
+          <Text variant="label">Buy</Text>
+        </Pressable>
+      </View>
     </Animated.View>
   );
 }
@@ -69,5 +82,6 @@ const styles = StyleSheet.create({
   head: { flexDirection: 'row', alignItems: 'center', gap: space[2], paddingHorizontal: space[4], paddingTop: space[3], paddingBottom: space[1] },
   body: { flexDirection: 'row', alignItems: 'center', gap: space[3], paddingHorizontal: space[4], paddingVertical: space[3] },
   amount: { fontSize: 24, lineHeight: 30 },
-  foot: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: space[4], paddingVertical: space[3], borderTopWidth: 2, borderTopColor: color.bg.base },
+  foot: { flexDirection: 'row', alignItems: 'center', gap: space[2], paddingLeft: space[4], paddingRight: space[3], paddingVertical: space[2], borderTopWidth: 2, borderTopColor: color.bg.base },
+  buy: { minHeight: 30, paddingHorizontal: space[4], justifyContent: 'center', borderWidth: 1, borderColor: color.border.strong, backgroundColor: color.bg.base },
 });

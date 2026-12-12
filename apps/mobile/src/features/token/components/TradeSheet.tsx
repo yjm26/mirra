@@ -6,7 +6,7 @@ import { useSession } from '@/features/session';
 import { formatCount, formatUsd } from '@/shared/lib/format';
 import { color, motion, space } from '@/shared/theme';
 import { Button, Sheet, Skeleton, Tappable, Text, TokenBadge, toast } from '@/shared/ui';
-import { useBalance, useTokenSafety } from '../api';
+import { useBalance, useTokenInfo, useTokenSafety } from '../api';
 import { safetyOf } from './SafetyCard';
 import { useTradeSheet } from '../store';
 
@@ -19,7 +19,10 @@ const clean = (s: string) => s.replace(/[^0-9.]/g, '').replace(/(\..*)\./g, '$1'
 
 // Amount → review → sign. Nothing is sent until the second confirm.
 export function TradeSheet() {
-  const { token: target, side, priceUsd, quick, close } = useTradeSheet();
+  const { token: target, side, priceUsd: given, quick, close } = useTradeSheet();
+  // Opened from a feed card: no price passed, so read it here.
+  const info = useTokenInfo(given === null && target ? target.address : '');
+  const priceUsd = given ?? info.data?.priceUsd ?? null;
   const wallet = useSession((s) => s.walletAddress);
   const SLIPPAGE = useSession((s) => s.slippage);
   const [token, setToken] = useState(target);

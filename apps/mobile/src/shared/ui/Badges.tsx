@@ -42,12 +42,13 @@ export function PnlText({ value, compact, ...rest }: AppTextProps & { value: num
 export function TokenBadge({ symbol, size = 36, imageUrl }: { symbol: string; size?: number; imageUrl?: string | null }) {
   const [broken, setBroken] = useState(false);
   const round = { width: size, height: size, borderRadius: size / 2 };
-  if (imageUrl && !broken) return <Image source={{ uri: imageUrl }} style={[styles.token, round]} contentFit="cover" transition={150} onError={() => setBroken(true)} accessibilityIgnoresInvertColors />;
+  // Letters sit under the logo, so a slow or blank image never leaves an empty circle.
   return (
     <View style={[styles.token, round]}>
-      <Text variant="label" tone="brand">
-        {symbol.replace(/^\$/, '').slice(0, 3)}
+      <Text variant="label" tone="secondary" style={{ fontSize: Math.max(9, size * 0.28) }}>
+        {symbol.replace(/^\$/, '').slice(0, 3).toUpperCase()}
       </Text>
+      {imageUrl && !broken ? <Image source={{ uri: imageUrl }} style={[StyleSheet.absoluteFill, round]} contentFit="cover" transition={150} onError={() => setBroken(true)} accessibilityIgnoresInvertColors /> : null}
     </View>
   );
 }

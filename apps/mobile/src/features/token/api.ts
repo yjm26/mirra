@@ -59,7 +59,7 @@ export const WalletToken = z.object({
 export type WalletToken = z.infer<typeof WalletToken>;
 
 export function useTokenInfo(address: string) {
-  return useQuery({ queryKey: ['token', address], queryFn: ({ signal }) => (check(address), apiGet(`/tokens/${address}`, TokenInfo, signal)), retry, staleTime: 60_000 });
+  return useQuery({ queryKey: ['token', address], queryFn: ({ signal }) => (check(address), apiGet(`/tokens/${address}`, TokenInfo, signal)), enabled: !!address, retry, staleTime: 60_000 });
 }
 
 export function useTokenChart(address: string, tf: Tf) {

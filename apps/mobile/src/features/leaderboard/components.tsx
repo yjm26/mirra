@@ -50,9 +50,11 @@ export function LeaderboardScreen() {
                     onPress={() => router.push({ pathname: '/wallet/[address]', params: { address: t.address } })}
                     accessibilityRole="link"
                   >
-                    <Text variant="numberSm" tone={i < 3 ? 'primary' : 'muted'} style={{ width: 20 }}>
-                      {i + 1}
-                    </Text>
+                    <View style={[styles.rank, i < 3 && styles.rankTop]}>
+                      <Text variant="numberSm" tone={i < 3 ? 'inverse' : 'muted'} style={{ fontSize: 13 }}>
+                        {i + 1}
+                      </Text>
+                    </View>
                     <Avatar seed={t.address} size={44} />
                     <View style={{ flex: 1, gap: 4 }}>
                       <Text variant="bodyStrong" numberOfLines={1}>
@@ -99,7 +101,9 @@ export function LeaderboardScreen() {
 const styles = StyleSheet.create({
   sub: { flexDirection: 'row', alignItems: 'center', gap: space[2] },
   head: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  row: { flexDirection: 'row', alignItems: 'center', gap: space[3], paddingVertical: space[3] },
+  row: { flexDirection: 'row', alignItems: 'center', gap: space[3], paddingVertical: space[3], borderBottomWidth: 1, borderBottomColor: color.border.hairline },
+  rank: { width: 24, height: 24, alignItems: 'center', justifyContent: 'center' },
+  rankTop: { backgroundColor: color.bg.inverse },
   follow: {
     alignSelf: 'flex-start',
     paddingHorizontal: space[2],
