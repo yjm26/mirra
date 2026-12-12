@@ -1,0 +1,192 @@
+import { Pressable, ScrollView, StyleSheet, View } from 'react-native'
+import { router } from 'expo-router'
+import * as Clipboard from 'expo-clipboard'
+import { ArrowUpRight, Copy, X } from 'lucide-react-native'
+import { formatUsd, shortAddress, timeAgo } from '@/shared/lib/format'
+import { color, fontFamily, hitSlop, radius, space } from '@/shared/theme'
+import { Button, Sheet, Skeleton, Text, TokenBadge, toast } from '@/shared/ui'
+import { useTokenInfo } from '../api'
+import { useCoinSheet, useTradeSheet } from '../store'
+import { PriceChart } from './PriceChart'
+import { SafetyCard } from './SafetyCard'
+
+const QUICK = [25, 50, 100, 250] as const
+
+// Quick look at a coin from any list: chart, numbers, buy. Full page one tap away.
+export function CoinSheet() {
+  const { address, seed, close } = useCoinSheet()
+  return (
+    <Sheet open={!!address} onClose={close} label="Coin" tall>
+      {address ? <Body address={address} seed={seed} close={close} /> : null}
+    </Sheet>
+  )
+}
+
+function Body({
+  address,
+  seed,
+  close,
+}: {
+  address: string
+  seed: ReturnType<typeof useCoinSheet.getState>['seed']
+  close: () => void
+}) {
+  const info = useTokenInfo(address)
+  const t = info.data
+  const ref = t?.token ?? seed
+  const mc = t ? (t.supply && t.priceUsd ? t.supply * t.priceUsd : t.fdvUsd) : null
+
+  const trade = (side: 'buy' | 'sell', usd?: number) => {
+    if (!ref) return
+    close()
+    setTimeout(() => useTradeSheet.getState().open(ref, side, t?.priceUsd ?? null, usd), 260)
+  }
+  const full = () => {
+    close()
+    router.push({ pathname: '/token/[address]', params: { address } })
+  }
+
+  return (
+    <View style={{ flex: 1 }}>
+      <View style={styles.head}>
+        {ref ? (
+          <TokenBadge symbol={ref.symbol} imageUrl={ref.imageUrl} size={44} />
+        ) : (
+          <Skeleton width={44} height={44} round />
+        )}
+        <View style={{ flex: 1, gap: 2 }}>
+          <View style={styles.titleRow}>
+            <Text variant="heading" numberOfLines={1}>
+              {ref?.symbol ?? '…'}
+            </Text>
+            <Text variant="caption" tone="muted" numberOfLines={1} style={{ flexShrink: 1 }}>
+              {ref?.name ?? ''}
+            </Text>
+          </View>
+          <View style={styles.titleRow}>
+            {t?.poolCreatedAt ? (
+              <Text variant="caption" tone="secondary">
+                {timeAgo(t.poolCreatedAt).replace(' ago', '')} old
+              </Text>
+            ) : null}
+            <Pressable
+              hitSlop={hitSlop}
+              style={styles.ca}
+              accessibilityRole="button"
+              accessibilityLabel="Copy contract address"
+              onPress={async () => {
+                await Clipboard.setStringAsync(address).catch(() => {})
+                toast.ok('Address copied')
+              }}
+            >
+              <Text variant="caption" tone="muted">
+                {shortAddress(address)}
+              </Text>
+              <Copy size={11} color={color.text.muted} strokeWidth={2} />
+            </Pressable>
+          </View>
+        </View>
+        <View style={{ alignItems: 'flex-end' }}>
+          <Text variant="bodyStrong" style={styles.num}>
+            {mc ? formatUsd(mc, true) : '—'}
+          </Text>
+          <Text variant="caption" tone="muted">
+            Market cap
+          </Text>
+        </View>
+        <Pressable
+          hitSlop={hitSlop}
+          onPress={close}
+          style={styles.close}
+          accessibilityRole="button"
+          accessibilityLabel="Close"
+        >
+          <X size={16} color={color.text.secondary} strokeWidth={2} />
+        </Pressable>
+      </View>
+
+      <ScrollView contentContainerStyle={styles.body} showsVerticalScrollIndicator={false}>
+        <PriceChart address={address} priceUsd={t?.priceUsd ?? null} compact />
+
+        <View style={{ gap: space[3] }}>
+          <Text variant="label" tone="muted">
+            SAFETY
+          </Text>
+          <SafetyCard address={address} market={t} />
+        </View>
+      </ScrollView>
+
+      <View style={styles.foot}>
+        <View style={styles.quick}>
+          {QUICK.map((q) => (
+            <Pressable
+              key={q}
+              style={({ pressed }) => [styles.chip, pressed && { opacity: 0.7, transform: [{ scale: 0.96 }] }]}
+              onPress={() => trade('buy', q)}
+              accessibilityRole="button"
+              accessibilityLabel={`Buy $${q}`}
+            >
+              <Text variant="caption" style={styles.chipText}>
+                ${q}
+              </Text>
+            </Pressable>
+          ))}
+        </View>
+        <View style={styles.actions}>
+          <Button label="Sell" variant="secondary" onPress={() => trade('sell')} style={{ flex: 1 }} />
+          <Button label={`Buy ${ref?.symbol ?? ''}`} onPress={() => trade('buy')} style={{ flex: 2 }} />
+        </View>
+        <Pressable onPress={full} style={styles.fullLink} accessibilityRole="link">
+          <Text variant="caption" tone="secondary" style={{ fontFamily: fontFamily.medium }}>
+            Full page
+          </Text>
+          <ArrowUpRight size={13} color={color.text.secondary} strokeWidth={2} />
+        </Pressable>
+      </View>
+    </View>
+  )
+}
+
+const styles = StyleSheet.create({
+  head: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space[3],
+    paddingHorizontal: space[5],
+    paddingBottom: space[4],
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: color.border.hairline,
+  },
+  titleRow: { flexDirection: 'row', alignItems: 'baseline', gap: space[2] },
+  ca: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  num: { fontVariant: ['tabular-nums'] },
+  close: {
+    width: 30,
+    height: 30,
+    borderRadius: 15,
+    backgroundColor: color.bg.raised,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  body: { padding: space[5], gap: space[4] },
+  foot: {
+    paddingHorizontal: space[5],
+    paddingTop: space[3],
+    paddingBottom: space[6],
+    gap: space[3],
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: color.border.hairline,
+  },
+  quick: { flexDirection: 'row', gap: space[2] },
+  chip: {
+    flex: 1,
+    minHeight: 36,
+    borderRadius: radius.pill,
+    backgroundColor: color.bg.surface,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  chipText: { fontFamily: fontFamily.medium, color: color.text.primary },
+  actions: { flexDirection: 'row', gap: space[2] },
+  fullLink: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 4 },
+})

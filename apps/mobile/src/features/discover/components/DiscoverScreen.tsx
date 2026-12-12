@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { StyleSheet, TextInput, View } from 'react-native';
 import Animated from 'react-native-reanimated';
-import { router } from 'expo-router';
+import { useCoinSheet } from '@/features/token';
 import { Search } from 'lucide-react-native';
 import { CoinGeckoCredit, QueryView, Screen, Segmented, Text } from '@/shared/ui';
 import { color, fontFamily, motion, radius, space } from '@/shared/theme';
@@ -32,7 +32,7 @@ export function DiscoverScreen() {
     setMiss(true);
   }
 
-  const open = (address: string) => router.push({ pathname: '/token/[address]', params: { address } });
+  const open = (address: string) => useCoinSheet.getState().open(address);
 
   return (
     <Screen keyboardShouldPersistTaps="handled">

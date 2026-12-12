@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Modal, Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
-import Animated, { useAnimatedStyle, useSharedValue, withTiming, interpolate } from 'react-native-reanimated';
+import Animated, { useAnimatedStyle, useSharedValue, withSpring, withTiming, interpolate } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
 import { GestureDetector, GestureHandlerRootView, usePanGesture } from 'react-native-gesture-handler';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -30,7 +30,7 @@ export function Sheet({ open, onClose, children, label = 'Sheet', tall }: Props)
     if (open) {
       setMounted(true);
       y.value = height;
-      y.value = withTiming(0, { duration: motion.duration.slow, easing: motion.easeOut });
+      y.value = withSpring(0, motion.sheetSpring);
     } else if (mounted) {
       animateOut();
     }
@@ -48,7 +48,7 @@ export function Sheet({ open, onClose, children, label = 'Sheet', tall }: Props)
           if (done) scheduleOnRN(finishClose);
         });
       } else {
-        y.value = withTiming(0, { duration: motion.duration.base, easing: motion.easeOut });
+        y.value = withSpring(0, { ...motion.sheetSpring, velocity: e.velocityY });
       }
     },
   });
@@ -83,7 +83,7 @@ export function Sheet({ open, onClose, children, label = 'Sheet', tall }: Props)
 
 const styles = StyleSheet.create({
   fill: { flex: 1 },
-  backdrop: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: color.text.primary },
+  backdrop: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: '#000000' },
   panel: {
     position: 'absolute',
     left: 0,
@@ -95,7 +95,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: space[6],
   },
   // Tall sheets fill the screen below a small gap and scroll their own content.
-  tall: { backgroundColor: color.bg.base, paddingHorizontal: 0 },
+  tall: { backgroundColor: color.bg.base, paddingHorizontal: 0, overflow: 'hidden' },
   grab: { alignItems: 'center', paddingTop: space[3], paddingBottom: space[4] },
   handle: { width: 36, height: 4, borderRadius: 2, backgroundColor: color.border.strong },
 });

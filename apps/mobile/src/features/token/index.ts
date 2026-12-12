@@ -5,4 +5,5 @@ export { TradeBar, TRADE_BAR_SPACE } from './components/TradeBar';
 export { useWalletToken, type WalletToken } from './api';
 export { TradeDetailSheet } from './components/TradeDetailSheet';
 export { ShareCardSheet } from './components/ShareCardSheet';
-export { useTradeDetail, useTradeSheet, useShareCard } from './store';
+export { useTradeDetail, useTradeSheet, useShareCard, useCoinSheet } from './store';
+export { CoinSheet } from './components/CoinSheet';

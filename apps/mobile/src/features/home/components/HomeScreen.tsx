@@ -3,7 +3,7 @@ import { Pressable, RefreshControl, ScrollView, StyleSheet, View } from 'react-n
 import Animated from 'react-native-reanimated';
 import { router } from 'expo-router';
 import { Bell, Share2 } from 'lucide-react-native';
-import { useShareCard } from '@/features/token';
+import { useCoinSheet, useShareCard } from '@/features/token';
 import { useSession } from '@/features/session';
 import Svg, { Path } from 'react-native-svg';
 import { CoinGeckoCredit, Card, EmptyState, LineChart, ListSkeleton, MirraMark, QueryView, Screen, Segmented, Skeleton, Tappable, Text, TokenBadge } from '@/shared/ui';
@@ -198,7 +198,7 @@ function TokenRow({ symbol, sub, value, pct, image, spark, onPress }: { symbol: 
   );
 }
 
-const openToken = (address: string) => router.push({ pathname: '/token/[address]', params: { address } });
+const openToken = (address: string) => useCoinSheet.getState().open(address);
 
 // Trending Solana memecoins (CoinGecko on-chain), with Mirra's mindshare.
 function Memes() {

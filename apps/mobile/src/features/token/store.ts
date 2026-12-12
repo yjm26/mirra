@@ -17,6 +17,14 @@ export const useTradeSheet = create<{ token: TokenRef | null; side: 'buy' | 'sel
 }));
 
 // Which wallet-on-token the detail sheet shows.
+// Coin quick-view sheet; seed shows the name and logo before the fetch lands.
+export const useCoinSheet = create<{ address: string | null; seed: TokenRef | null; open: (address: string, seed?: TokenRef | null) => void; close: () => void }>((set) => ({
+  address: null,
+  seed: null,
+  open: (address, seed) => set({ address, seed: seed ?? null }),
+  close: () => set({ address: null }),
+}));
+
 export const useTradeDetail = create<{ wallet: string | null; token: TokenRef | null; open: (wallet: string, token: TokenRef) => void; close: () => void }>((set) => ({
   wallet: null,
   token: null,

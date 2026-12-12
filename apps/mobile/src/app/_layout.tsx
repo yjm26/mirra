@@ -6,7 +6,7 @@ import * as SplashScreen from 'expo-splash-screen';
 import { useFonts } from 'expo-font';
 import { AppProviders } from '@/providers/AppProviders';
 import { useSessionHydrated } from '@/features/session';
-import { ShareCardSheet, TradeDetailSheet, TradeSheet } from '@/features/token';
+import { CoinSheet, ShareCardSheet, TradeDetailSheet, TradeSheet } from '@/features/token';
 import { PushRegistrar } from '@/features/alerts';
 import { LoadingScreen, OfflineBanner, StateView, Toaster } from '@/shared/ui';
 import { color, fontAssets, scheme } from '@/shared/theme';
@@ -38,6 +38,7 @@ export default function RootLayout() {
             <Stack.Screen name="(tabs)" options={{ animation: 'fade' }} />
             <Stack.Screen name="(onboarding)" options={{ animation: 'fade' }} />
           </Stack>
+          <CoinSheet />
           <TradeSheet />
           <TradeDetailSheet />
           <ShareCardSheet />
