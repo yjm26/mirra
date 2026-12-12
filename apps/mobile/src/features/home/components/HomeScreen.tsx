@@ -8,7 +8,7 @@ import { useSession } from '@/features/session';
 import Svg, { Path } from 'react-native-svg';
 import { CoinGeckoCredit, Card, EmptyState, LineChart, ListSkeleton, MirraMark, QueryView, Screen, Segmented, Skeleton, Tappable, Text, TokenBadge } from '@/shared/ui';
 import { formatPct, formatUsd } from '@/shared/lib/format';
-import { color, hitSlop, motion, space, radius } from '@/shared/theme';
+import { color, hitSlop, motion, space, radius , fontFamily } from '@/shared/theme';
 import { useTrendingTokens } from '@/features/discover/api';
 import { TrendingInfo } from '@/features/discover/components/TrendingInfo';
 import { useMarket, useTopTrades, type MarketRow } from '../api';
@@ -175,7 +175,7 @@ const changeText = (pct: number) => `${pct >= 0 ? '▲' : '▼'} ${formatPct(Mat
 
 function TokenRow({ symbol, sub, value, pct, image, spark, onPress }: { symbol: string; sub: string; value: string; pct: number | null; image?: string | null; spark?: number[]; onPress: () => void }) {
   return (
-    <Tappable style={styles.row} bleed={space[3]} onPress={onPress} accessibilityRole="link" accessibilityLabel={`Open ${symbol}`}>
+    <Tappable style={styles.row} hoverColor={color.bg.raised} onPress={onPress} accessibilityRole="link" accessibilityLabel={`Open ${symbol}`}>
       <TokenBadge symbol={symbol} size={40} imageUrl={image} />
       <View style={{ flex: 1, gap: 2, minWidth: 0 }}>
         <Text variant="bodyStrong" numberOfLines={1}>
@@ -189,9 +189,11 @@ function TokenRow({ symbol, sub, value, pct, image, spark, onPress }: { symbol: 
       <View style={{ alignItems: 'flex-end', gap: 2, minWidth: 84 }}>
         <Text variant="numberSm">{value}</Text>
         {pct !== null ? (
-          <Text variant="caption" tone={pct >= 0 ? 'up' : 'down'} style={{ fontVariant: ['tabular-nums'] }}>
-            {changeText(pct)}
-          </Text>
+          <View style={[styles.pct, { backgroundColor: pct >= 0 ? color.pnl.up : color.pnl.down }]}>
+            <Text variant="caption" style={styles.pctText}>
+              {changeText(pct)}
+            </Text>
+          </View>
         ) : null}
       </View>
     </Tappable>
@@ -206,8 +208,9 @@ function Memes() {
   return (
     <QueryView query={q} loading={<ListSkeleton count={5} />}>
       {(rows) => (
-        <View>
+        <View style={{ gap: space[3] }}>
           <TrendingInfo window="24h" />
+          <View style={styles.group}>
           {rows.slice(0, 12).map((r) => (
             <TokenRow
               key={r.token.address}
@@ -219,6 +222,7 @@ function Memes() {
               onPress={() => openToken(r.token.address)}
             />
           ))}
+          </View>
           <Tappable style={styles.more} accessibilityRole="link" onPress={() => router.push('/discover')}>
             <Text variant="bodyStrong">All trending ›</Text>
           </Tappable>
@@ -235,7 +239,7 @@ function Stocks() {
   return (
     <QueryView query={q} loading={<ListSkeleton count={5} />} isEmpty={(d) => d.length === 0}>
       {(rows) => (
-        <View>
+        <View style={styles.group}>
           {rows.map((r) => (
             <TokenRow
               key={r.id}
@@ -277,7 +281,10 @@ const styles = StyleSheet.create({
   iconBtn: { width: 36, height: 36, backgroundColor: color.bg.surface, alignItems: 'center', justifyContent: 'center', borderRadius: radius.pill },
   balance: { fontFamily: 'Switzer-Light', fontSize: 48, lineHeight: 54, letterSpacing: -1.2, color: color.text.primary, fontVariant: ['tabular-nums'] },
   changeRow: { flexDirection: 'row', alignItems: 'center', gap: space[2], marginTop: -space[1] },
-  listTabs: { marginTop: space[2], borderBottomWidth: 1, borderBottomColor: color.border.hairline, paddingBottom: space[3] },
+  listTabs: { marginTop: space[2] },
   more: { paddingVertical: space[3], alignItems: 'center' },
-  row: { flexDirection: 'row', alignItems: 'center', gap: space[3], paddingVertical: space[3] },
+  group: { backgroundColor: color.bg.surface, borderRadius: radius.lg, overflow: 'hidden' },
+  row: { flexDirection: 'row', alignItems: 'center', gap: space[3], paddingVertical: space[3], paddingHorizontal: space[4], borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: color.border.hairline },
+  pct: { borderRadius: 7, paddingHorizontal: 7, paddingVertical: 2, minWidth: 62, alignItems: 'flex-end' },
+  pctText: { color: '#FFFFFF', fontFamily: fontFamily.medium, fontVariant: ['tabular-nums'] },
 });

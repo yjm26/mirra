@@ -5,7 +5,7 @@ import { ArrowUpRight, Copy, X } from 'lucide-react-native'
 import { formatUsd, shortAddress, timeAgo } from '@/shared/lib/format'
 import { color, fontFamily, hitSlop, radius, space } from '@/shared/theme'
 import { Button, Sheet, Skeleton, Text, TokenBadge, toast } from '@/shared/ui'
-import { useTokenInfo } from '../api'
+import { useTaggedHolders, useTokenInfo } from '../api'
 import { useCoinSheet, useTradeSheet } from '../store'
 import { PriceChart } from './PriceChart'
 import { SafetyCard } from './SafetyCard'
@@ -108,6 +108,8 @@ function Body({
       <ScrollView contentContainerStyle={styles.body} showsVerticalScrollIndicator={false}>
         <PriceChart address={address} priceUsd={t?.priceUsd ?? null} compact />
 
+        <Holders address={address} />
+
         <View style={{ gap: space[3] }}>
           <Text variant="label" tone="muted">
             SAFETY
@@ -147,6 +149,36 @@ function Body({
   )
 }
 
+// Who holds it: the bundle check in one line. Red when a group holds a lot.
+function Holders({ address }: { address: string }) {
+  const q = useTaggedHolders(address)
+  const s = q.data?.summary
+  const cells = [
+    { label: 'Top 10', pct: s?.top10Pct, bad: 30 },
+    { label: 'Snipers', pct: s?.sniperPct, bad: 10 },
+    { label: 'Insiders', pct: s?.insiderPct, bad: 10 },
+  ]
+  if (q.isError) return null
+  return (
+    <View style={styles.holders}>
+      {cells.map((c, i) => (
+        <View key={c.label} style={[styles.hCell, i > 0 && styles.hDivide]}>
+          <Text variant="caption" tone="muted">
+            {c.label}
+          </Text>
+          {c.pct === undefined ? (
+            <Skeleton width={44} height={16} />
+          ) : (
+            <Text variant="bodyStrong" tone={c.pct >= c.bad ? 'down' : 'primary'} style={styles.num}>
+              {c.pct.toFixed(1)}%
+            </Text>
+          )}
+        </View>
+      ))}
+    </View>
+  )
+}
+
 const styles = StyleSheet.create({
   head: {
     flexDirection: 'row',
@@ -168,6 +200,14 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
+  holders: {
+    flexDirection: 'row',
+    backgroundColor: color.bg.surface,
+    borderRadius: radius.lg,
+    paddingVertical: space[3],
+  },
+  hCell: { flex: 1, alignItems: 'center', gap: 2 },
+  hDivide: { borderLeftWidth: StyleSheet.hairlineWidth, borderLeftColor: color.border.hairline },
   body: { padding: space[5], gap: space[4] },
   foot: {
     paddingHorizontal: space[5],

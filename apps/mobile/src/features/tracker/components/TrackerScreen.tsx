@@ -8,6 +8,7 @@ import { ChevronRight, Plus } from 'lucide-react-native'
 import { useSession } from '@/features/session'
 import { useFeed, type FeedItem } from '@/features/following/api'
 import { useCoinSheet, useTradeSheet } from '@/features/token'
+import { useTokenInfo } from '@/features/token/api'
 import { useWalletProfile, walletProfileQuery } from '@/features/wallet-profile'
 import { formatPct, formatSignedUsd, formatUsd, shortAddress, timeAgo } from '@/shared/lib/format'
 import { color, fontFamily, hitSlop, motion, space, radius } from '@/shared/theme'
@@ -210,6 +211,17 @@ function WalletRow({
             <Text variant="bodyStrong" numberOfLines={1} style={{ flexShrink: 1 }}>
               {label ?? shortAddress(address)}
             </Text>
+            {p.data?.copyScore != null ? (
+              <View style={[styles.tag, p.data.copyScore >= 66 && { backgroundColor: tint(color.pnl.up) }]}>
+                <Text
+                  variant="caption"
+                  tone={p.data.copyScore >= 66 ? 'up' : 'secondary'}
+                  style={{ fontSize: 11, fontFamily: fontFamily.medium }}
+                >
+                  Score {p.data.copyScore}
+                </Text>
+              </View>
+            ) : null}
             {tag ? (
               <View style={styles.tag}>
                 <Text variant="caption" tone="secondary" style={{ fontSize: 11 }}>
@@ -295,6 +307,9 @@ function CopyList({ copying, items, loading }: { copying: string[]; items: FeedI
           <CopyingLine key={a} address={a} />
         ))}
       </View>
+      <Text variant="caption" tone="muted" align="center">
+        No Mirra fee. You sign each copy in your wallet.
+      </Text>
       <Text variant="label" tone="muted">
         THEIR LATEST TRADES
       </Text>
@@ -345,10 +360,16 @@ function Signal({ item, rulesOn, index }: { item: FeedItem; rulesOn: typeof DEFA
   const open = useTradeSheet((s) => s.open)
   const v = judge(item, rulesOn, spent)
   const buy = item.side === 'buy'
+  // Where the price is now against their entry; only the newest buys, to keep requests low.
+  const info = useTokenInfo(buy && v.ok && index < 8 ? item.token.address : '')
+  const t = info.data
+  const nowMc = t?.supply && t.priceUsd ? t.supply * t.priceUsd : null
+  const late = nowMc && item.mcUsd ? nowMc / item.mcUsd - 1 : null
+  const tooLate = late !== null && rulesOn.maxLate !== null && late > rulesOn.maxLate
   const go = () => {
     if (!v.ok) return
     if (buy)
-      open(item.token, 'buy', null, v.usd, {
+      open(item.token, 'buy', t?.priceUsd ?? null, v.usd, {
         who,
         mcUsd: item.mcUsd ?? 0,
         maxLate: rulesOn.maxLate,
@@ -357,34 +378,72 @@ function Signal({ item, rulesOn, index }: { item: FeedItem; rulesOn: typeof DEFA
     else open(item.token, 'sell', null)
   }
   return (
-    <Animated.View entering={motion.enterUp(Math.min(index, 8))} style={styles.signal}>
-      <View style={styles.signalTop}>
-        <TokenBadge symbol={item.token.symbol} imageUrl={item.token.imageUrl} size={36} />
-        <View style={{ flex: 1 }}>
-          <Text variant="bodyStrong" numberOfLines={1}>
-            {who} {buy ? 'bought' : 'sold'} {item.token.symbol}
-          </Text>
+    <Animated.View entering={motion.enterUp(Math.min(index, 8))} style={[styles.signal, !v.ok && { opacity: 0.6 }]}>
+      <Pressable
+        style={styles.signalTop}
+        onPress={() => useCoinSheet.getState().open(item.token.address, item.token)}
+        accessibilityRole="button"
+        accessibilityLabel={`Open ${item.token.symbol}`}
+      >
+        <TokenBadge symbol={item.token.symbol} imageUrl={item.token.imageUrl} size={40} />
+        <View style={{ flex: 1, gap: 3 }}>
+          <View style={styles.nameRow}>
+            <View style={[styles.side, { backgroundColor: tint(buy ? color.pnl.up : color.pnl.down) }]}>
+              <Text variant="caption" tone={buy ? 'up' : 'down'} style={styles.sideText}>
+                {buy ? 'Buy' : 'Sell'}
+              </Text>
+            </View>
+            <Text variant="bodyStrong" numberOfLines={1} style={{ flexShrink: 1 }}>
+              {item.token.symbol}
+            </Text>
+            <Text variant="caption" tone="muted">
+              {timeAgo(item.at)}
+            </Text>
+          </View>
           <Text variant="caption" tone="muted" numberOfLines={1}>
-            {formatUsd(item.totalUsd)}
-            {item.mcUsd ? ` at ${money(item.mcUsd)} MC` : ''} · {timeAgo(item.at)}
+            {who} · {formatUsd(item.totalUsd, true)}
+            {item.mcUsd ? ` at ${money(item.mcUsd)} MC` : ''}
           </Text>
         </View>
-      </View>
+        {late !== null ? (
+          <View style={{ alignItems: 'flex-end', gap: 2 }}>
+            <Text variant="bodyStrong" tone={tooLate ? 'down' : late <= -0.05 ? 'up' : 'secondary'} style={styles.num}>
+              {late >= 0 ? '+' : '−'}
+              {Math.abs(Math.round(late * 100))}%
+            </Text>
+            <Text variant="caption" tone="muted">
+              vs their entry
+            </Text>
+          </View>
+        ) : null}
+      </Pressable>
       <View style={styles.signalFoot}>
-        <Text variant="caption" tone={v.ok ? 'secondary' : 'muted'} style={{ flex: 1 }} numberOfLines={1}>
-          {v.ok
-            ? buy
-              ? `Your copy: ${money(v.usd)}`
-              : rulesOn.sells === 'all'
-                ? 'Your copy: sell all'
-                : 'Your copy: sell the same share'
-            : `Skipped · ${v.why}`}
-        </Text>
+        <View style={{ flex: 1, gap: 2 }}>
+          <Text
+            variant="caption"
+            tone={v.ok ? 'primary' : 'muted'}
+            numberOfLines={1}
+            style={{ fontFamily: fontFamily.medium }}
+          >
+            {v.ok
+              ? buy
+                ? `You buy ${money(v.usd)}`
+                : rulesOn.sells === 'all'
+                  ? 'You sell all'
+                  : 'You sell the same share'
+              : `Skipped · ${v.why}`}
+          </Text>
+          {tooLate ? (
+            <Text variant="caption" tone="down" numberOfLines={1}>
+              Over your late limit
+            </Text>
+          ) : null}
+        </View>
         {v.ok ? (
           <Button
             label={buy ? `Copy ${money(v.usd)}` : 'Sell'}
             size="sm"
-            variant={buy ? 'primary' : 'secondary'}
+            variant={buy && !tooLate ? 'primary' : 'secondary'}
             onPress={go}
           />
         ) : null}
