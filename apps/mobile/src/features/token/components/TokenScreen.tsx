@@ -105,7 +105,7 @@ export function TokenScreen({ address }: { address: string }) {
           ) : holders.isError ? (
             <ErrorState error={holders.error} onRetry={() => holders.refetch()} />
           ) : holders.data.holders.length === 0 ? (
-            <EmptyState title="No holder data" body="CoinGecko has no holder list for this token yet." />
+            <EmptyState title="No holder data" body="No holder data yet." />
           ) : (
             <>
               <Segmented value={group} options={groupOptions(holders.data.summary)} onChange={setGroup} />

@@ -63,7 +63,7 @@ export function ErrorBoundary({ retry }: ErrorBoundaryProps) {
       <StateView
         icon={<TriangleAlert color={color.text.secondary} size={28} strokeWidth={1.5} />}
         title="Mirra hit a snag"
-        body="Something unexpected happened. Your wallet and funds are safe."
+        body="Your funds are safe."
         action={{ label: 'Reload', onPress: retry }}
       />
     </View>

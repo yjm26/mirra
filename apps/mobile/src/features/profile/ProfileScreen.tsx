@@ -112,7 +112,7 @@ export function ProfileScreen() {
           ]}
         />
         {!walletAddress ? (
-          <EmptyState title="No wallet yet" body="Connect a wallet to see your positions and trades here." action={{ label: 'Connect wallet', onPress: () => router.push('/connect') }} />
+          <EmptyState title="No wallet yet" body="Connect a wallet to see your positions." action={{ label: 'Connect wallet', onPress: () => router.push('/connect') }} />
         ) : list === 'activity' ? (
           <FeedList address={walletAddress} />
         ) : p && p.holdings.length ? (

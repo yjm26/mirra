@@ -27,7 +27,7 @@ export function ReportScreen() {
         <EmptyState
           icon={<Wallet color={color.text.secondary} size={28} strokeWidth={1.5} />}
           title="Connect a wallet"
-          body="We read your trades and price each one at the time it happened."
+          body="Every trade priced at the time it happened."
           action={{ label: 'Connect wallet', onPress: () => router.push('/connect') }}
         />
       </Screen>
@@ -48,7 +48,7 @@ export function ReportScreen() {
             <Skeleton width="80%" />
           </Card>
         }
-        empty={<EmptyState icon={<FileText color={color.text.secondary} size={28} strokeWidth={1.5} />} title="No trades this year" body="Swaps from this wallet will show up here." />}
+        empty={<EmptyState icon={<FileText color={color.text.secondary} size={28} strokeWidth={1.5} />} title="No trades this year" body="No swaps yet." />}
       >
         {(rows) => {
           const t = totalPnl(rows);

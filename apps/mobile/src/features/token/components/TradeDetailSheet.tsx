@@ -117,7 +117,7 @@ function Body({ wallet, mint, onLeave }: { wallet: string; mint: string; onLeave
             </Tappable>
           </View>
         ) : (
-          <Text tone="muted">No trades on this token in the last 30 days.</Text>
+          <Text tone="muted">No trades in 30 days.</Text>
         )}
 
         {d && d.trades.length > 0 ? (

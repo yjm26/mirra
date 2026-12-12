@@ -39,7 +39,7 @@ export function FollowingScreen() {
           <EmptyState
             icon={<Users color={color.text.secondary} size={28} strokeWidth={1.5} />}
             title="No wallets yet"
-            body="Follow a few wallets and their trades show up here."
+            body="Follow wallets to see their trades."
             action={{ label: 'Find wallets', onPress: () => router.push('/discover') }}
           />
         }

@@ -7,8 +7,8 @@ import { Button, MirraMark, Text } from '@/shared/ui';
 import { color, motion, space, screenTop } from '@/shared/theme';
 
 const statusCopy = {
-  declined: 'The wallet declined the request. Nothing was shared.',
-  no_wallet: 'No Solana wallet app found on this phone. Install one, then come back.',
+  declined: 'Declined. Nothing was shared.',
+  no_wallet: 'No Solana wallet app found.',
 } as const;
 
 export function ConnectScreen() {
@@ -32,7 +32,7 @@ export function ConnectScreen() {
       <Animated.View entering={motion.enterUp(1)} style={{ gap: space[3], marginBottom: space[8] }}>
         <Text variant="title">Connect your wallet</Text>
         <Text tone="secondary">
-          Mirra only reads your address to build your PnL report. You sign every trade yourself, in your wallet.
+          Read-only. You sign every trade in your wallet.
         </Text>
         {status === 'declined' || status === 'no_wallet' ? (
           <Animated.View entering={motion.fadeIn}>

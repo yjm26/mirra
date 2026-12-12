@@ -7,9 +7,9 @@ import { Button, Text, Wordmark } from '@/shared/ui';
 import { color, motion, space, screenTop } from '@/shared/theme';
 
 const SLIDES = [
-  { title: 'Follow wallets that win', body: 'Pick any Solana token and see who holds it, with their real PnL.' },
-  { title: 'Know the moment they move', body: 'A push the second a followed wallet buys, and again when it sells.' },
-  { title: 'See what it did for you', body: 'Your own PnL for the year, every trade priced by CoinGecko.' },
+  { title: 'Follow wallets that win', body: 'See who holds any Solana token, and their PnL.' },
+  { title: 'Know the moment they move', body: 'Get a push when a wallet you follow buys or sells.' },
+  { title: 'See what it did for you', body: 'Your PnL, every trade priced by CoinGecko.' },
 ] as const;
 
 export function IntroScreen() {

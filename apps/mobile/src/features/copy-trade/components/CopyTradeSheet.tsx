@@ -97,23 +97,23 @@ export function CopyTradeSheet() {
         )}
 
         {step === 'signing' && (
-          <Result icon={null} title="Confirm in your wallet" body="Approve the swap in your wallet app.">
+          <Result icon={null} title="Confirm in your wallet" body="Approve in your wallet.">
             <Button label="Waiting for signature" loading full />
             <Button label="Cancel" variant="ghost" onPress={() => setStep('rejected')} />
           </Result>
         )}
         {step === 'success' && (
-          <Result icon={<Check size={26} color={color.pnl.up} />} title="Trade sent" body="We’ll ping you when this wallet exits.">
+          <Result icon={<Check size={26} color={color.pnl.up} />} title="Trade sent" body="We’ll alert you when it sells.">
             <Button label="Done" full onPress={close} />
           </Result>
         )}
         {step === 'rejected' && (
-          <Result icon={<X size={26} color={color.text.secondary} />} title="Cancelled" body="Nothing was signed. Your funds didn’t move.">
+          <Result icon={<X size={26} color={color.text.secondary} />} title="Cancelled" body="Nothing was signed.">
             <Button label="Try again" full onPress={() => setStep('review')} />
           </Result>
         )}
         {step === 'failed' && (
-          <Result icon={<X size={26} color={color.pnl.down} />} title="Trade failed" body="The swap didn’t go through. Your funds didn’t move.">
+          <Result icon={<X size={26} color={color.pnl.down} />} title="Trade failed" body="Swap failed. Funds didn’t move.">
             <Button label="Try again" full onPress={() => setStep('review')} />
           </Result>
         )}

@@ -45,7 +45,7 @@ export function UsernameScreen() {
           Pick a username
         </Text>
         <Text tone="secondary" align="center">
-          This is how others see you on Mirra.
+          Shown on your profile.
         </Text>
       </Animated.View>
 

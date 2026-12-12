@@ -10,7 +10,7 @@ export default function NotFound() {
       <StateView
         icon={<SearchX color={color.text.secondary} size={28} strokeWidth={1.5} />}
         title="This page doesn’t exist"
-        body="The link may be old or mistyped."
+        body="This page doesn’t exist."
         action={{ label: 'Go home', onPress: () => router.replace('/home') }}
       />
     </View>

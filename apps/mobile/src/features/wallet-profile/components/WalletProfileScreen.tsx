@@ -306,13 +306,13 @@ function Profile({ p, name }: { p: WalletProfile; name: string | null }) {
           (p.topTokens.length ? (
             p.topTokens.map((t, i) => <TokenRow key={t.token.address} i={i} t={t} />)
           ) : (
-            <EmptyState title="No closed trades yet" body="Tokens show here once this wallet sells." />
+            <EmptyState title="No closed trades yet" body="No sells yet." />
           ))}
         {list === 'holdings' &&
           (p.holdings.length ? (
             p.holdings.map((h, i) => <HoldingRow key={h.token.address} i={i} h={h} />)
           ) : (
-            <EmptyState title="Nothing held" body="No tokens with a market price in this wallet." />
+            <EmptyState title="Nothing held" body="No priced tokens." />
           ))}
         {list === 'feed' && <FeedList address={p.address} />}
         {list === 'related' && <RelatedList address={p.address} />}
@@ -409,7 +409,7 @@ export function FeedList({ address }: { address: string }) {
       query={q}
       isEmpty={(d) => d.length === 0}
       loading={<ListSkeleton count={5} />}
-      empty={<EmptyState title="No trades in 30 days" body="Buys and sells show here as they happen." />}
+      empty={<EmptyState title="No trades in 30 days" body="No trades yet." />}
     >
       {(d) => (
         <View>
@@ -468,7 +468,7 @@ const RELATION: Record<RelatedWallets['counterparties'][number]['relation'], str
 
 function RelatedBody({ r }: { r: RelatedWallets }) {
   if (!r.funder && !r.sameFunder.length && !r.counterparties.length)
-    return <EmptyState title="No linked wallets" body="This wallet hasn’t moved SOL with other wallets lately." />;
+    return <EmptyState title="No linked wallets" body="No linked wallets found." />;
   return (
     <View style={{ gap: space[4], paddingTop: space[2] }}>
       {r.funder ? (
@@ -487,7 +487,7 @@ function RelatedBody({ r }: { r: RelatedWallets }) {
         </Section>
       ) : null}
       {r.sameFunder.length ? (
-        <Section title="Same funder" hint="Also funded by that wallet, often the same owner">
+        <Section title="Same funder" hint="Funded by the same wallet">
           {r.sameFunder.map((w) => (
             <WalletLine
               key={w.address}

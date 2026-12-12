@@ -72,7 +72,7 @@ function Balance({ wallet, at, setAt, range, setRange }: { wallet: string | null
           $0<Text style={[styles.balance, { color: color.text.disabled }]}>.00</Text>
         </Text>
         <Text variant="caption" tone="muted">
-          Connect a wallet to see your balance and PnL
+          Connect a wallet to see your balance
         </Text>
         <Wave />
         <Button label="Connect wallet" onPress={() => router.push('/connect')} />
@@ -234,7 +234,7 @@ function Watchlist() {
       <EmptyState
         icon={<Star color={color.text.secondary} size={24} strokeWidth={1.5} />}
         title="Nothing starred yet"
-        body="Star a token to keep its price here."
+        body="Star a token to add it."
         action={{ label: 'Browse tokens', onPress: () => router.push('/discover') }}
       />
     </Card>

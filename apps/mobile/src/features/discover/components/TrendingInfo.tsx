@@ -5,11 +5,11 @@ import { color, space } from '@/shared/theme';
 import { Tappable, Text } from '@/shared/ui';
 
 const RULES = [
-  ['Rank', 'GeckoTerminal trending: page views, volume and trades, and pool safety (liquidity, honeypot checks).'],
-  ['Mindshare', 'Unique wallets buying in this window. The busiest coin is 100%.'],
-  ['Smart', 'Wallets from our Top PnL board that bought in the last 24h.'],
-  ['Fresh', 'Share of the latest 40 buyers whose wallet is under 7 days old.'],
-  ['MC / FDV', 'FDV is shown when CoinGecko has no market cap for an unverified token.'],
+  ['Rank', 'GeckoTerminal trending: views, volume, trades, liquidity.'],
+  ['Mindshare', 'Unique buyers. Busiest coin = 100%.'],
+  ['Smart', 'Top PnL wallets that bought in 24h.'],
+  ['Fresh', 'New wallets (<7 days) among the last 40 buyers.'],
+  ['MC / FDV', 'FDV when there is no market cap.'],
 ] as const;
 
 // What the trending list is ranked by, and what each number means.

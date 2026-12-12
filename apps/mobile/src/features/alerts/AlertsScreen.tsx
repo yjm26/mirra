@@ -35,7 +35,7 @@ export function AlertsScreen() {
         <EmptyState
           icon={<Bell color={color.text.secondary} size={28} strokeWidth={1.5} />}
           title="No alerts yet"
-          body="Follow a wallet and its trades show up here and on your lock screen."
+          body="Follow a wallet to get its trades here."
           action={{ label: 'Find wallets', onPress: () => router.push('/leaderboard') }}
         />
       ) : feed.isPending ? (

@@ -43,7 +43,7 @@ export function AccountSettings() {
   const { username, setUsername, walletAddress, setWallet } = useSession();
   const [name, setName] = useState(username ?? '');
   const clean = name.trim().replace(/^@/, '');
-  const valid = /^[a-z0-9_]{3,20}$/i.test(clean);
+  const valid = /^[a-z0-9_]{3,15}$/i.test(clean);
   return (
     <Screen keyboardShouldPersistTaps="handled">
       <Header title="Profile and Account" back />
@@ -59,7 +59,7 @@ export function AccountSettings() {
         />
         {name && !valid ? (
           <Text variant="caption" tone="down">
-            3 to 20 letters, numbers or _
+            3 to 15 letters, numbers or _
           </Text>
         ) : null}
       </Field>
@@ -132,7 +132,7 @@ export function AppearanceSettings() {
       </Field>
       {pending ? (
         <Text variant="caption" tone="muted">
-          Close and reopen Mirra to switch.
+          Reopen Mirra to apply.
         </Text>
       ) : null}
     </Screen>
@@ -140,11 +140,11 @@ export function AppearanceSettings() {
 }
 
 const LEGAL = [
-  ['Not financial advice', 'Mirra shows public on-chain data. Nothing here is a recommendation to buy or sell.'],
-  ['Your keys stay yours', 'Trades are signed in your own wallet. Mirra never holds your funds or keys.'],
-  ['Market data', 'Prices, pools, holders and trades come from CoinGecko. Wallet history comes from Helius.'],
-  ['Tokenized stocks', 'xStocks are not offered to US persons or in other restricted places.'],
-  ['What we store', 'For alerts, the server keeps your push token and the wallets you follow. Nothing else about you.'],
+  ['Not financial advice', 'Public on-chain data only.'],
+  ['Your keys', 'You sign in your wallet. We never hold funds or keys.'],
+  ['Data', 'Market data: CoinGecko. Wallet history: Helius.'],
+  ['xStocks', 'Not for US persons.'],
+  ['What we store', 'Your push token and the wallets you follow.'],
 ] as const;
 
 export function LegalSettings() {
