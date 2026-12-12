@@ -32,7 +32,7 @@ Two colours do all the work: cobalt and white (black and white in the light them
 | Background | `#FFFFFF` | `#0E1116` |
 | Surface (cards) | `#F4F6F8` | `#161A21` |
 | Text | `#111418` | `#EEF1F5` |
-| Cobalt | `#2D4BFF` | `#4462FF` |
+| Cobalt | `#2D4BFF` | `#1F6BFF` |
 | Up / down | `#0E9F62` / `#E0464C` | `#3DD68C` / `#FF6B6B` |
 
 Light is the default. Settings > Appearance can switch to Dark or follow the phone (System). It is picked when the app opens. Colours live in `apps/mobile/src/shared/theme/palettes.ts`. In the web dev build, `?palette=cobalt` or `?palette=cobaltDark` previews a theme.

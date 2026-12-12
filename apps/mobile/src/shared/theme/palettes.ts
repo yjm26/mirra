@@ -48,11 +48,11 @@ const cobaltDark: Theme = {
   text: { primary: '#EEF1F5', secondary: '#A9B1BC', muted: '#7C8591', disabled: '#4D5560', inverse: '#0E1116', brand: '#EEF1F5' },
   border: { hairline: '#232933', strong: '#323A46' },
   brand: { mark: '#EEF1F5' },
-  accent: { fill: '#4462FF', on: '#FFFFFF', soft: '#1E232C', text: '#EEF1F5' },
-  alert: { bg: '#4462FF', text: '#FFFFFF' },
+  accent: { fill: '#1F6BFF', on: '#FFFFFF', soft: '#1E232C', text: '#EEF1F5' },
+  alert: { bg: '#1F6BFF', text: '#FFFFFF' },
   pnl: { up: '#3DD68C', down: '#FF6B6B', flat: '#7C8591' },
   safety: { safe: '#3DD68C', caution: '#F5C04A', danger: '#FF6B6B' },
-  focus: '#4462FF',
+  focus: '#1F6BFF',
   onInverse: { primary: '#0E1116', muted: '#4D5560', hairline: '#A9B1BC', raised: '#D5DAE1', up: '#0E9F62', down: '#E0464C' },
 };
 
