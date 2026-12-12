@@ -14,6 +14,7 @@ const Tx = z.object({ buys: z.number(), sells: z.number(), buyers: z.number(), s
 export type Duration = '5m' | '1h' | '6h' | '24h';
 
 export const RichToken = MarketToken.extend({
+  capIsFdv: z.boolean(),
   change1hPct: z.number().nullable(),
   tx24: Tx.nullable(),
   holders: z.number().nullable(),
@@ -25,7 +26,7 @@ export const RichToken = MarketToken.extend({
 });
 export type RichToken = z.infer<typeof RichToken>;
 
-const blank = { change1hPct: null, tx24: null, holders: null, top10Pct: null, mindsharePct: null, smartWallets: null, freshPct: null, win: { changePct: null, volumeUsd: null, tx: null }, priceUsd: null, change24hPct: null, volume24hUsd: null, fdvUsd: null, liquidityUsd: null, poolCreatedAt: null };
+const blank = { capIsFdv: false, change1hPct: null, tx24: null, holders: null, top10Pct: null, mindsharePct: null, smartWallets: null, freshPct: null, win: { changePct: null, volumeUsd: null, tx: null }, priceUsd: null, change24hPct: null, volume24hUsd: null, fdvUsd: null, liquidityUsd: null, poolCreatedAt: null };
 
 export function useTrendingTokens(duration: Duration = '24h') {
   return useQuery({

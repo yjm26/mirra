@@ -11,6 +11,7 @@ import { formatPct, formatUsd } from '@/shared/lib/format';
 import type { Range } from '@/shared/lib/mock';
 import { color, hitSlop, motion, space } from '@/shared/theme';
 import { useTrendingTokens } from '@/features/discover/api';
+import { TrendingInfo } from '@/features/discover/components/TrendingInfo';
 import { useMarket, usePortfolio, useTopTrades, type MarketRow } from '../api';
 import { TopTradeCard } from './TopTradeCard';
 
@@ -170,13 +171,14 @@ function Memes() {
     <QueryView query={q} loading={<ListSkeleton count={5} />}>
       {(rows) => (
         <View>
+          <TrendingInfo window="24h" />
           {rows.slice(0, 12).map((r) => (
             <TokenRow
               key={r.token.address}
               symbol={r.token.symbol}
               image={r.token.imageUrl}
               sub={r.mindsharePct !== null ? `${formatPct(r.mindsharePct)} mindshare · ${r.token.name}` : r.token.name}
-              value={r.fdvUsd !== null ? `${formatUsd(r.fdvUsd, true)} MC` : '—'}
+              value={r.fdvUsd !== null ? `${formatUsd(r.fdvUsd, true)} ${r.capIsFdv ? 'FDV' : 'MC'}` : '—'}
               pct={r.change24hPct}
               onPress={() => openToken(r.token.address)}
             />

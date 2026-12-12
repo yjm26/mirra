@@ -27,7 +27,8 @@ const QUOTES = new Set(['So11111111111111111111111111111111111111112', 'EPjFWdd5
 export type TokenRef = { address: string; symbol: string; name: string; imageUrl: string | null };
 export type MarketToken = { pool?: string; token: TokenRef; priceUsd: number | null; change24hPct: number | null; volume24hUsd: number | null; fdvUsd: number | null; liquidityUsd: number | null; poolCreatedAt: number | null };
 export type Tx24 = { buys: number; sells: number; buyers: number; sellers: number };
-export type TrendingToken = MarketToken & { change1hPct: number | null; tx24: Tx24 | null; win: { changePct: number | null; volumeUsd: number | null; tx: Tx24 | null } };
+// capIsFdv: CoinGecko had no market cap (unverified token), so the number is FDV.
+export type TrendingToken = MarketToken & { capIsFdv: boolean; change1hPct: number | null; tx24: Tx24 | null; win: { changePct: number | null; volumeUsd: number | null; tx: Tx24 | null } };
 export type Duration = '5m' | '1h' | '6h' | '24h';
 type WinKey = 'm5' | 'h1' | 'h6' | 'h24';
 const WIN: Record<Duration, WinKey> = { '5m': 'm5', '1h': 'h1', '6h': 'h6', '24h': 'h24' };
@@ -65,6 +66,7 @@ export function trending(duration: Duration = '24h'): Promise<TrendingToken[]> {
         fdvUsd: num(a.market_cap_usd) ?? num(a.fdv_usd),
         liquidityUsd: num(a.reserve_in_usd),
         poolCreatedAt: a.pool_created_at ? Date.parse(a.pool_created_at) : null,
+        capIsFdv: num(a.market_cap_usd) === null,
         change1hPct: num(a.price_change_percentage.h1) === null ? null : num(a.price_change_percentage.h1)! / 100,
         tx24: a.transactions?.h24 ?? null,
         win: { changePct: pct(a.price_change_percentage[k]), volumeUsd: num(a.volume_usd[k]), tx: a.transactions?.[k] ?? null },

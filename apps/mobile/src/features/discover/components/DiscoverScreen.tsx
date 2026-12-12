@@ -14,6 +14,7 @@ const WINDOWS = [
   { value: '24h', label: '24H' },
 ] as const;
 import { TrendingCard } from './TrendingCard';
+import { TrendingInfo } from './TrendingInfo';
 
 export function DiscoverScreen() {
   const [q, setQ] = useState('');
@@ -70,6 +71,7 @@ export function DiscoverScreen() {
       <QueryView query={trending}>
         {(tokens) => (
           <View style={{ gap: space[2] }}>
+            <TrendingInfo window={win} />
             {tokens.map((t, i) => (
               <Animated.View key={t.token.address} entering={motion.enterUp(i)}>
                 <TrendingCard t={t} window={win} onPress={() => open(t.token.address)} />

@@ -41,7 +41,7 @@ export function TrendingCard({ t, window, onPress }: { t: RichToken; window: str
           </Text>
         </View>
         <View style={{ alignItems: 'flex-end' }}>
-          <Text variant="numberSm">{t.fdvUsd !== null ? formatUsd(t.fdvUsd, true) : '–'}</Text>
+          <Text variant="numberSm">{t.fdvUsd !== null ? `${formatUsd(t.fdvUsd, true)} ${t.capIsFdv ? 'FDV' : 'MC'}` : '–'}</Text>
           {change !== null ? (
             <Text variant="caption" tone={change >= 0 ? 'up' : 'down'}>
               {formatSignedPct(change)}
