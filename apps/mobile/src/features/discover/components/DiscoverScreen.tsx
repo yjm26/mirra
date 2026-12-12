@@ -1,12 +1,12 @@
 import { useState } from 'react';
-import { Pressable, StyleSheet, TextInput, View } from 'react-native';
+import { StyleSheet, TextInput, View } from 'react-native';
 import Animated from 'react-native-reanimated';
 import { router } from 'expo-router';
 import { Search } from 'lucide-react-native';
-import { CoinGeckoCredit, Card, Header, QueryView, Screen, Text, TokenBadge, Tappable } from '@/shared/ui';
-import { formatSignedPct } from '@/shared/lib/format';
+import { CoinGeckoCredit, QueryView, Screen, Text } from '@/shared/ui';
 import { color, fontFamily, motion, radius, space } from '@/shared/theme';
 import { findToken, useTrendingTokens } from '../api';
+import { TrendingCard } from './TrendingCard';
 
 export function DiscoverScreen() {
   const [q, setQ] = useState('');
@@ -59,25 +59,9 @@ export function DiscoverScreen() {
       <QueryView query={trending}>
         {(tokens) => (
           <View style={{ gap: space[2] }}>
-            {tokens.map(({ token: t, change24hPct }, i) => (
-              <Animated.View key={t.address} entering={motion.enterUp(i)}>
-                <Tappable onPress={() => open(t.address)} accessibilityRole="button" accessibilityLabel={`Open ${t.name}`} style={[styles.row, styles.card]} hoverColor={color.bg.raised}>
-                      <TokenBadge symbol={t.symbol} imageUrl={t.imageUrl} />
-                      <View style={{ flex: 1 }}>
-                        <Text variant="bodyStrong">{t.symbol}</Text>
-                        <Text variant="caption" tone="muted" numberOfLines={1}>
-                          {t.name}
-                        </Text>
-                      </View>
-                      {change24hPct !== null ? (
-                        <Text variant="caption" tone={change24hPct >= 0 ? 'up' : 'down'}>
-                          {formatSignedPct(change24hPct)}
-                        </Text>
-                      ) : null}
-                      <Text variant="caption" tone="secondary">
-                        Holders ›
-                      </Text>
-                </Tappable>
+            {tokens.map((t, i) => (
+              <Animated.View key={t.token.address} entering={motion.enterUp(i)}>
+                <TrendingCard t={t} onPress={() => open(t.token.address)} />
               </Animated.View>
             ))}
           </View>

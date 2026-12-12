@@ -32,6 +32,7 @@ export function openDb(path: string) {
     CREATE TABLE IF NOT EXISTS devices (token TEXT PRIMARY KEY, min_usd REAL NOT NULL, updated_at INTEGER NOT NULL);
     CREATE TABLE IF NOT EXISTS device_follows (token TEXT NOT NULL, wallet TEXT NOT NULL, PRIMARY KEY (token, wallet));
     CREATE INDEX IF NOT EXISTS device_follows_wallet ON device_follows (wallet);
+    CREATE TABLE IF NOT EXISTS wallet_age (wallet TEXT PRIMARY KEY, first_ts INTEGER, old INTEGER NOT NULL, checked_at INTEGER NOT NULL);
     CREATE TABLE IF NOT EXISTS watch (wallet TEXT PRIMARY KEY, last_ts INTEGER NOT NULL);
   `);
   // older files: add columns that came later

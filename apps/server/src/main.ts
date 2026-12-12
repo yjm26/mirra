@@ -9,6 +9,7 @@ import { chart, type Tf } from './market/chart.ts';
 import { taggedHolders } from './market/holders.ts';
 import { safety } from './market/safety.ts';
 import { periodBoard } from './market/periodPnl.ts';
+import { richTrending } from './trend/trending.ts';
 import { registerDevice, startWatcher } from './alerts/push.ts';
 import { multiFeed, walletFeed, walletProfile, walletToken } from './wallets/profile.ts';
 import { relatedWallets } from './wallets/related.ts';
@@ -33,6 +34,7 @@ get('/wallets/:address/related', async ({ params }) => {
 });
 
 get('/tokens/trending', async () => trending());
+get('/tokens/trending/rich', async () => richTrending(db));
 get('/tokens/search', async ({ query }) => search(query.get('q') ?? ''));
 get('/tokens/:address', async ({ params }) => token(address(params.address)));
 get('/tokens/:address/holders', async ({ params }) => taggedHolders(address(params.address)));

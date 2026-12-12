@@ -26,10 +26,12 @@ const QUOTES = new Set(['So11111111111111111111111111111111111111112', 'EPjFWdd5
 
 export type TokenRef = { address: string; symbol: string; name: string; imageUrl: string | null };
 export type MarketToken = { pool?: string; token: TokenRef; priceUsd: number | null; change24hPct: number | null; volume24hUsd: number | null; fdvUsd: number | null; liquidityUsd: number | null; poolCreatedAt: number | null };
+export type Tx24 = { buys: number; sells: number; buyers: number; sellers: number };
+export type TrendingToken = MarketToken & { change1hPct: number | null; tx24: Tx24 | null };
 
 type Pool = {
   id: string;
-  attributes: { address: string; pool_created_at: string | null; fdv_usd: string | null; market_cap_usd: string | null; reserve_in_usd: string | null; base_token_price_usd: string | null; price_change_percentage: { h24?: string }; volume_usd: { h24?: string } };
+  attributes: { address: string; pool_created_at: string | null; fdv_usd: string | null; market_cap_usd: string | null; reserve_in_usd: string | null; base_token_price_usd: string | null; price_change_percentage: { h1?: string; h24?: string }; volume_usd: { h24?: string }; transactions?: { h24?: { buys: number; sells: number; buyers: number; sellers: number } } };
   relationships: { base_token: { data: { id: string } } };
 };
 type Tok = { id: string; attributes: { address: string; symbol: string; name: string; image_url: string | null; price_usd?: string | null; fdv_usd?: string | null; total_reserve_in_usd?: string | null; volume_usd?: { h24?: string } } };
@@ -37,12 +39,12 @@ type Tok = { id: string; attributes: { address: string; symbol: string; name: st
 const img = (u: string | null | undefined) => (u && !u.includes('missing') ? u : null);
 const ref = (t: Tok['attributes']): TokenRef => ({ address: t.address, symbol: t.symbol, name: t.name, imageUrl: img(t.image_url) });
 
-export function trending(): Promise<MarketToken[]> {
+export function trending(): Promise<TrendingToken[]> {
   return cached('trending', 5 * 60_000, async () => {
     const r = await cg<{ data: Pool[]; included?: Tok[] }>('/trending_pools?include=base_token&duration=24h&page=1');
     const toks = new Map((r.included ?? []).map((t) => [t.id, t.attributes]));
     const seen = new Set<string>();
-    const out: MarketToken[] = [];
+    const out: TrendingToken[] = [];
     for (const p of r.data) {
       const t = toks.get(p.relationships.base_token.data.id);
       if (!t || QUOTES.has(t.address) || seen.has(t.address)) continue;
@@ -57,6 +59,8 @@ export function trending(): Promise<MarketToken[]> {
         fdvUsd: num(a.market_cap_usd) ?? num(a.fdv_usd),
         liquidityUsd: num(a.reserve_in_usd),
         poolCreatedAt: a.pool_created_at ? Date.parse(a.pool_created_at) : null,
+        change1hPct: num(a.price_change_percentage.h1) === null ? null : num(a.price_change_percentage.h1)! / 100,
+        tx24: a.transactions?.h24 ?? null,
       });
     }
     return out;

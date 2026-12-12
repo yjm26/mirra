@@ -29,7 +29,9 @@ const costBasis = (wallet: string) =>
     return new Map(r.data.attributes.token_stats.map((s) => [s.address, s]));
   });
 
-async function trades(wallet: string, period: Period) {
+const trades = (wallet: string, period: Period) => cached(`wtrades:${wallet}:${period}`, 10 * 60_000, () => fetchTrades(wallet, period));
+
+async function fetchTrades(wallet: string, period: Period) {
   const to = Date.now();
   const out: Trade[] = [];
   let cursor: string | null = null;
@@ -57,10 +59,28 @@ async function pool<T, R>(items: T[], n: number, fn: (t: T) => Promise<R>) {
   return out;
 }
 
+// Wallets scored on the board: top traders on trending tokens plus wallets trading them now.
+async function candidates() {
+  const [board, active] = await Promise.all([leaderboard(), activeTraders().catch(() => [] as string[])]);
+  return [...new Set([...board.slice(0, PERIOD.wallets).map((b: BoardRow) => b.address), ...active.slice(0, PERIOD.active)])];
+}
+
+// Coin → how many board wallets bought it in the last 24h.
+export function smartBuys(): Promise<Map<string, number>> {
+  return cached('smartbuys', 10 * 60_000, async () => {
+    const lists = await pool(await candidates(), PERIOD.parallel, (a) => trades(a, '24h').catch(() => ({ list: [] as Trade[], partial: false })));
+    const count = new Map<string, number>();
+    for (const { list } of lists) {
+      const bought = new Set(list.filter((t) => t.attributes.kind === 'buy' && !t.attributes.is_anomalous).map((t) => t.attributes.to_token_address));
+      for (const m of bought) count.set(m, (count.get(m) ?? 0) + 1);
+    }
+    return count;
+  });
+}
+
 export function periodBoard(period: Period): Promise<PeriodRow[]> {
   return cached(`board:${period}`, 10 * 60_000, async () => {
-    const [board, active] = await Promise.all([leaderboard(), activeTraders().catch(() => [] as string[])]);
-    const base = [...new Set([...board.slice(0, PERIOD.wallets).map((b: BoardRow) => b.address), ...active.slice(0, PERIOD.active)])];
+    const base = await candidates();
     const rows = await pool(base, PERIOD.parallel, async (address) => {
       try {
         const [t, basis] = await Promise.all([trades(address, period), costBasis(address)]);
