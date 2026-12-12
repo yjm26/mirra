@@ -1,5 +1,5 @@
 import type { Db } from '../db/db.ts';
-import { trending } from '../market/market.ts';
+import { trending, type Duration } from '../market/market.ts';
 import { smartBuys } from '../market/periodPnl.ts';
 import { tokenInfo } from '../market/safety.ts';
 import { freshPct } from './fresh.ts';
@@ -28,10 +28,10 @@ async function warm(db: Db, pools: string[]) {
   }
 }
 
-export async function richTrending(db: Db) {
-  const list = (await trending()).slice(0, 20);
+export async function richTrending(db: Db, duration: Duration = '24h') {
+  const list = (await trending(duration)).slice(0, 20);
   const infos = await Promise.all(list.map((t) => tokenInfo(t.token.address).catch(() => null)));
-  const share = mindshare(list.map((t) => t.tx24?.buyers ?? null));
+  const share = mindshare(list.map((t) => t.win.tx?.buyers ?? null));
   void warm(db, list.flatMap((t) => (t.pool ? [t.pool] : [])));
   return list.map((t, i) => {
     const info = infos[i];

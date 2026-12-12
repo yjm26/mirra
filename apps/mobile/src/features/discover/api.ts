@@ -10,24 +10,29 @@ const tokens = Object.values(mockTokens);
 const notFound = (n: number, e: Error) => !(e instanceof ApiError && e.kind === 'not_found') && n < 2;
 
 // Trending coins with CoinGecko stats and Mirra's signals (mindshare, smart and fresh wallets).
+const Tx = z.object({ buys: z.number(), sells: z.number(), buyers: z.number(), sellers: z.number() });
+export type Duration = '5m' | '1h' | '6h' | '24h';
+
 export const RichToken = MarketToken.extend({
   change1hPct: z.number().nullable(),
-  tx24: z.object({ buys: z.number(), sells: z.number(), buyers: z.number(), sellers: z.number() }).nullable(),
+  tx24: Tx.nullable(),
   holders: z.number().nullable(),
   top10Pct: z.number().nullable(),
   mindsharePct: z.number().nullable(),
   smartWallets: z.number().nullable(),
   freshPct: z.number().nullable(),
+  win: z.object({ changePct: z.number().nullable(), volumeUsd: z.number().nullable(), tx: Tx.nullable() }),
 });
 export type RichToken = z.infer<typeof RichToken>;
 
-const blank = { change1hPct: null, tx24: null, holders: null, top10Pct: null, mindsharePct: null, smartWallets: null, freshPct: null, priceUsd: null, change24hPct: null, volume24hUsd: null, fdvUsd: null, liquidityUsd: null, poolCreatedAt: null };
+const blank = { change1hPct: null, tx24: null, holders: null, top10Pct: null, mindsharePct: null, smartWallets: null, freshPct: null, win: { changePct: null, volumeUsd: null, tx: null }, priceUsd: null, change24hPct: null, volume24hUsd: null, fdvUsd: null, liquidityUsd: null, poolCreatedAt: null };
 
-export function useTrendingTokens() {
+export function useTrendingTokens(duration: Duration = '24h') {
   return useQuery({
-    queryKey: ['trending', 'rich'],
-    queryFn: async ({ signal }): Promise<RichToken[]> => (LIVE_API ? apiGet('/tokens/trending/rich', z.array(RichToken), signal) : mockFetch(tokens.map((token) => ({ token, ...blank })), { emptyValue: [] })),
+    queryKey: ['trending', 'rich', duration],
+    queryFn: async ({ signal }): Promise<RichToken[]> => (LIVE_API ? apiGet(`/tokens/trending/rich?d=${duration}`, z.array(RichToken), signal) : mockFetch(tokens.map((token) => ({ token, ...blank })), { emptyValue: [] })),
     staleTime: 60_000,
+    placeholderData: (prev) => prev,
     // Fresh and smart wallets fill in on the server a little later.
     refetchInterval: (q) => (q.state.data?.some((t) => t.freshPct === null || t.smartWallets === null) ? 20_000 : 120_000),
   });

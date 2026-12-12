@@ -27,11 +27,15 @@ const QUOTES = new Set(['So11111111111111111111111111111111111111112', 'EPjFWdd5
 export type TokenRef = { address: string; symbol: string; name: string; imageUrl: string | null };
 export type MarketToken = { pool?: string; token: TokenRef; priceUsd: number | null; change24hPct: number | null; volume24hUsd: number | null; fdvUsd: number | null; liquidityUsd: number | null; poolCreatedAt: number | null };
 export type Tx24 = { buys: number; sells: number; buyers: number; sellers: number };
-export type TrendingToken = MarketToken & { change1hPct: number | null; tx24: Tx24 | null };
+export type TrendingToken = MarketToken & { change1hPct: number | null; tx24: Tx24 | null; win: { changePct: number | null; volumeUsd: number | null; tx: Tx24 | null } };
+export type Duration = '5m' | '1h' | '6h' | '24h';
+type WinKey = 'm5' | 'h1' | 'h6' | 'h24';
+const WIN: Record<Duration, WinKey> = { '5m': 'm5', '1h': 'h1', '6h': 'h6', '24h': 'h24' };
+const pct = (v: string | undefined) => (num(v) === null ? null : num(v)! / 100);
 
 type Pool = {
   id: string;
-  attributes: { address: string; pool_created_at: string | null; fdv_usd: string | null; market_cap_usd: string | null; reserve_in_usd: string | null; base_token_price_usd: string | null; price_change_percentage: { h1?: string; h24?: string }; volume_usd: { h24?: string }; transactions?: { h24?: { buys: number; sells: number; buyers: number; sellers: number } } };
+  attributes: { address: string; pool_created_at: string | null; fdv_usd: string | null; market_cap_usd: string | null; reserve_in_usd: string | null; base_token_price_usd: string | null; price_change_percentage: Partial<Record<WinKey, string>>; volume_usd: Partial<Record<WinKey, string>>; transactions?: Partial<Record<WinKey, Tx24>> };
   relationships: { base_token: { data: { id: string } } };
 };
 type Tok = { id: string; attributes: { address: string; symbol: string; name: string; image_url: string | null; price_usd?: string | null; fdv_usd?: string | null; total_reserve_in_usd?: string | null; volume_usd?: { h24?: string } } };
@@ -39,9 +43,11 @@ type Tok = { id: string; attributes: { address: string; symbol: string; name: st
 const img = (u: string | null | undefined) => (u && !u.includes('missing') ? u : null);
 const ref = (t: Tok['attributes']): TokenRef => ({ address: t.address, symbol: t.symbol, name: t.name, imageUrl: img(t.image_url) });
 
-export function trending(): Promise<TrendingToken[]> {
-  return cached('trending', 5 * 60_000, async () => {
-    const r = await cg<{ data: Pool[]; included?: Tok[] }>('/trending_pools?include=base_token&duration=24h&page=1');
+// CoinGecko trending for one window (5m, 1h, 6h or 24h); `win` holds that window's stats.
+export function trending(duration: Duration = '24h'): Promise<TrendingToken[]> {
+  return cached(`trending:${duration}`, duration === '5m' ? 60_000 : 3 * 60_000, async () => {
+    const r = await cg<{ data: Pool[]; included?: Tok[] }>(`/trending_pools?include=base_token&duration=${duration}&page=1`);
+    const k = WIN[duration];
     const toks = new Map((r.included ?? []).map((t) => [t.id, t.attributes]));
     const seen = new Set<string>();
     const out: TrendingToken[] = [];
@@ -61,6 +67,7 @@ export function trending(): Promise<TrendingToken[]> {
         poolCreatedAt: a.pool_created_at ? Date.parse(a.pool_created_at) : null,
         change1hPct: num(a.price_change_percentage.h1) === null ? null : num(a.price_change_percentage.h1)! / 100,
         tx24: a.transactions?.h24 ?? null,
+        win: { changePct: pct(a.price_change_percentage[k]), volumeUsd: num(a.volume_usd[k]), tx: a.transactions?.[k] ?? null },
       });
     }
     return out;

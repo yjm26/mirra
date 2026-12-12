@@ -24,8 +24,9 @@ function Stat({ label, value, tone }: { label: string; value: string; tone?: 'up
 }
 
 // One trending coin: who is buying (mindshare) on top, market numbers underneath.
-export function TrendingCard({ t, onPress }: { t: RichToken; onPress: () => void }) {
-  const change = t.change24hPct;
+export function TrendingCard({ t, window, onPress }: { t: RichToken; window: string; onPress: () => void }) {
+  const change = t.win.changePct;
+  const buyers = t.win.tx?.buyers ?? 0;
   return (
     <Tappable onPress={onPress} accessibilityRole="button" accessibilityLabel={`Open ${t.token.name}`} style={styles.card} hoverColor={color.bg.raised}>
       <View style={styles.top}>
@@ -50,7 +51,7 @@ export function TrendingCard({ t, onPress }: { t: RichToken; onPress: () => void
       </View>
 
       {t.mindsharePct !== null ? (
-        <View style={styles.mind} accessibilityLabel={`Mindshare ${formatPct(t.mindsharePct)}, ${t.tx24?.buyers ?? 0} wallets bought in 24 hours`}>
+        <View style={styles.mind} accessibilityLabel={`Mindshare ${formatPct(t.mindsharePct)}, ${buyers} wallets bought in ${window}`}>
           <Brain size={14} color={color.text.secondary} strokeWidth={1.75} />
           <Text variant="numberSm" style={{ width: 40 }}>
             {formatPct(t.mindsharePct)}
@@ -59,7 +60,7 @@ export function TrendingCard({ t, onPress }: { t: RichToken; onPress: () => void
             <View style={[styles.fill, { width: `${Math.max(2, t.mindsharePct * 100)}%` }]} />
           </View>
           <Text variant="caption" tone="muted">
-            {formatCount(t.tx24?.buyers ?? 0)} buyers
+            {formatCount(buyers)} buyers
           </Text>
         </View>
       ) : null}

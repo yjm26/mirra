@@ -3,15 +3,23 @@ import { StyleSheet, TextInput, View } from 'react-native';
 import Animated from 'react-native-reanimated';
 import { router } from 'expo-router';
 import { Search } from 'lucide-react-native';
-import { CoinGeckoCredit, QueryView, Screen, Text } from '@/shared/ui';
+import { CoinGeckoCredit, QueryView, Screen, Segmented, Text } from '@/shared/ui';
 import { color, fontFamily, motion, radius, space } from '@/shared/theme';
-import { findToken, useTrendingTokens } from '../api';
+import { findToken, useTrendingTokens, type Duration } from '../api';
+
+const WINDOWS = [
+  { value: '5m', label: '5M' },
+  { value: '1h', label: '1H' },
+  { value: '6h', label: '6H' },
+  { value: '24h', label: '24H' },
+] as const;
 import { TrendingCard } from './TrendingCard';
 
 export function DiscoverScreen() {
   const [q, setQ] = useState('');
   const [miss, setMiss] = useState(false);
-  const trending = useTrendingTokens();
+  const [win, setWin] = useState<Duration>('24h');
+  const trending = useTrendingTokens(win);
 
   async function submit() {
     const query = q.trim();
@@ -53,15 +61,18 @@ export function DiscoverScreen() {
         </Animated.View>
       ) : null}
 
-      <Text variant="label" tone="muted" style={{ marginTop: space[2] }}>
-        TRENDING ON SOLANA
-      </Text>
+      <View style={styles.head}>
+        <Text variant="label" tone="muted">
+          TRENDING
+        </Text>
+        <Segmented value={win} options={WINDOWS} onChange={setWin} />
+      </View>
       <QueryView query={trending}>
         {(tokens) => (
           <View style={{ gap: space[2] }}>
             {tokens.map((t, i) => (
               <Animated.View key={t.token.address} entering={motion.enterUp(i)}>
-                <TrendingCard t={t} onPress={() => open(t.token.address)} />
+                <TrendingCard t={t} window={win} onPress={() => open(t.token.address)} />
               </Animated.View>
             ))}
           </View>
@@ -73,6 +84,7 @@ export function DiscoverScreen() {
 }
 
 const styles = StyleSheet.create({
+  head: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: space[2] },
   card: { backgroundColor: color.bg.surface, padding: space[4] },
   search: {
     flexDirection: 'row',

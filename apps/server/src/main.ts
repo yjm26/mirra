@@ -34,7 +34,11 @@ get('/wallets/:address/related', async ({ params }) => {
 });
 
 get('/tokens/trending', async () => trending());
-get('/tokens/trending/rich', async () => richTrending(db));
+get('/tokens/trending/rich', async ({ query }) => {
+  const d = query.get('d') ?? '24h';
+  if (d !== '5m' && d !== '1h' && d !== '6h' && d !== '24h') throw new HttpError(400, 'bad_duration', 'd is 5m, 1h, 6h or 24h');
+  return richTrending(db, d);
+});
 get('/tokens/search', async ({ query }) => search(query.get('q') ?? ''));
 get('/tokens/:address', async ({ params }) => token(address(params.address)));
 get('/tokens/:address/holders', async ({ params }) => taggedHolders(address(params.address)));
