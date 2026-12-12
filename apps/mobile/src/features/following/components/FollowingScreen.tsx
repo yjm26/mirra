@@ -1,7 +1,6 @@
 import { useState } from 'react';
 import { RefreshControl, StyleSheet, View } from 'react-native';
 import { router } from 'expo-router';
-import { Users } from 'lucide-react-native';
 import { useSession } from '@/features/session';
 import { CoinGeckoCredit, EmptyState, QueryView, Screen, Segmented } from '@/shared/ui';
 import { color, space } from '@/shared/theme';
@@ -37,7 +36,7 @@ export function FollowingScreen() {
         isEmpty={(d) => d.length === 0}
         empty={
           <EmptyState
-            icon={<Users color={color.text.secondary} size={28} strokeWidth={1.5} />}
+            icon="users"
             title="No wallets yet"
             body="Follow wallets to see their trades."
             action={{ label: 'Find wallets', onPress: () => router.push('/discover') }}

@@ -4,7 +4,6 @@ import { Stack, type ErrorBoundaryProps } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import * as SplashScreen from 'expo-splash-screen';
 import { useFonts } from 'expo-font';
-import { TriangleAlert } from 'lucide-react-native';
 import { AppProviders } from '@/providers/AppProviders';
 import { useSessionHydrated } from '@/features/session';
 import { CopyTradeSheet } from '@/features/copy-trade';
@@ -61,7 +60,7 @@ export function ErrorBoundary({ retry }: ErrorBoundaryProps) {
     <View style={{ flex: 1, backgroundColor: color.bg.base, justifyContent: 'center' }}>
       <StatusBar style={scheme === 'light' ? 'dark' : 'light'} />
       <StateView
-        icon={<TriangleAlert color={color.text.secondary} size={28} strokeWidth={1.5} />}
+        icon="warning"
         title="Mirra hit a snag"
         body="Your funds are safe."
         action={{ label: 'Reload', onPress: retry }}

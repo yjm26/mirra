@@ -3,12 +3,11 @@ import { StyleSheet, View } from 'react-native';
 import Animated from 'react-native-reanimated';
 import { router } from 'expo-router';
 import * as Clipboard from 'expo-clipboard';
-import { FileText, Wallet } from 'lucide-react-native';
 import { totalPnl } from '@mirra/core';
 import { useSession } from '@/features/session';
 import { Button, Card, Divider, EmptyState, Header, PnlText, QueryView, Screen, Skeleton, Text, TokenBadge } from '@/shared/ui';
 import { formatUsd } from '@/shared/lib/format';
-import { color, motion, space } from '@/shared/theme';
+import { motion, space } from '@/shared/theme';
 import { usePnlReport } from '../api';
 import { exportPdf, toCsv } from '../export';
 
@@ -25,7 +24,8 @@ export function ReportScreen() {
       <Screen>
         <Header title="Your PnL" />
         <EmptyState
-          icon={<Wallet color={color.text.secondary} size={28} strokeWidth={1.5} />}
+          icon="wallet"
+          fill
           title="Connect a wallet"
           body="Every trade priced at the time it happened."
           action={{ label: 'Connect wallet', onPress: () => router.push('/connect') }}
@@ -37,7 +37,7 @@ export function ReportScreen() {
   return (
     <Screen>
       <Header title="Your PnL" />
-      <Text tone="secondary">Every trade in {YEAR}, priced by CoinGecko at the moment you made it.</Text>
+      <Text tone="secondary">Every {YEAR} trade, priced by CoinGecko.</Text>
       <QueryView
         query={report}
         isEmpty={(d) => d.length === 0}
@@ -48,7 +48,7 @@ export function ReportScreen() {
             <Skeleton width="80%" />
           </Card>
         }
-        empty={<EmptyState icon={<FileText color={color.text.secondary} size={28} strokeWidth={1.5} />} title="No trades this year" body="No swaps yet." />}
+        empty={<EmptyState icon="doc" title="No trades this year" body="No swaps yet." />}
       >
         {(rows) => {
           const t = totalPnl(rows);

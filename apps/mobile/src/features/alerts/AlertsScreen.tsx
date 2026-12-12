@@ -25,7 +25,7 @@ export function AlertsScreen() {
           <View style={{ flex: 1 }}>
             <Text variant="bodyStrong">Turn on notifications</Text>
             <Text variant="caption" tone="muted">
-              {perm.state === 'denied' ? 'Allow them in system settings' : 'Get a push the moment a wallet you follow trades'}
+              {perm.state === 'denied' ? 'Allow them in system settings' : 'Get a push when a wallet you follow trades'}
             </Text>
           </View>
         </Tappable>
@@ -33,7 +33,8 @@ export function AlertsScreen() {
 
       {followed.length === 0 ? (
         <EmptyState
-          icon={<Bell color={color.text.secondary} size={28} strokeWidth={1.5} />}
+          icon="bell"
+          fill
           title="No alerts yet"
           body="Follow a wallet to get its trades here."
           action={{ label: 'Find wallets', onPress: () => router.push('/leaderboard') }}
@@ -44,7 +45,8 @@ export function AlertsScreen() {
         <ErrorState error={feed.error} onRetry={() => feed.refetch()} />
       ) : list.length === 0 ? (
         <EmptyState
-          icon={<Bell color={color.text.secondary} size={28} strokeWidth={1.5} />}
+          icon="bell"
+          fill
           title="Quiet for now"
           body={`No trades over ${formatUsd(minUsd, true)} from the ${followed.length} wallets you follow yet.`}
           action={{ label: 'Change minimum', onPress: () => router.push('/settings/notifications') }}

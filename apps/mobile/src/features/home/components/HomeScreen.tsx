@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Pressable, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
 import Animated from 'react-native-reanimated';
 import { router } from 'expo-router';
-import { Share2, Star } from 'lucide-react-native';
+import { Share2 } from 'lucide-react-native';
 import { useShareCard } from '@/features/token';
 import { useSession } from '@/features/session';
 import Svg, { Path } from 'react-native-svg';
@@ -234,7 +234,7 @@ function Watchlist() {
   return (
     <Card>
       <EmptyState
-        icon={<Star color={color.text.secondary} size={24} strokeWidth={1.5} />}
+        icon="star"
         title="Nothing starred yet"
         body="Star a token to add it."
         action={{ label: 'Browse tokens', onPress: () => router.push('/discover') }}

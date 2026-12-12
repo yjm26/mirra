@@ -5,6 +5,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
 import type { BottomTabBarProps } from 'expo-router/tabs';
 import * as Haptics from 'expo-haptics';
+import { BlurView } from 'expo-blur';
 import { color, motion, space } from '../theme';
 
 // Clay icons rendered in Blender (brand/lab/nav_icons.py).
@@ -28,6 +29,17 @@ const TABS: Record<string, { label: string; icon: keyof typeof ICONS }> = {
 const ICON = 28;
 // Clay icons read on light; on dark they are tinted flat.
 const tint = (on: boolean) => (color.dark ? { tintColor: on ? color.text.primary : color.text.muted } : null);
+
+// Frosted glass a shade darker than the page: blur, soft tint, hairline, top shine.
+function Glass() {
+  return (
+    <>
+      <BlurView intensity={40} tint={color.dark ? 'dark' : 'light'} style={StyleSheet.absoluteFill} />
+      <View style={[StyleSheet.absoluteFill, styles.smoke]} />
+      <View style={styles.shine} />
+    </>
+  );
+}
 
 function NavIcon({ name, on }: { name: keyof typeof ICONS; on: boolean }) {
   const t = useSharedValue(on ? 1 : 0);
@@ -54,6 +66,7 @@ export function TabBar({ state, navigateToTab }: BottomTabBarProps) {
   return (
     <View style={[styles.wrap, { bottom: Math.max(insets.bottom, space[3]) }]} pointerEvents="box-none">
       <View style={styles.bar} accessibilityRole="tablist">
+        <Glass />
         {state.routes.map((route, i) => {
           const tab = TABS[route.name];
           if (!tab) return null;
@@ -77,6 +90,7 @@ export function TabBar({ state, navigateToTab }: BottomTabBarProps) {
         })}
       </View>
       <Pressable style={styles.search} onPress={() => router.push('/discover')} accessibilityRole="button" accessibilityLabel="Search tokens and wallets">
+        <Glass />
         <Image source={ICONS.search.idle} style={[styles.img, tint(false)]} />
       </Pressable>
     </View>
@@ -84,6 +98,9 @@ export function TabBar({ state, navigateToTab }: BottomTabBarProps) {
 }
 
 const SIZE = 60;
+const GLASS = color.dark
+  ? { smoke: 'rgba(38,42,48,0.72)', edge: 'rgba(255,255,255,0.10)', shine: 'rgba(255,255,255,0.16)', on: 'rgba(255,255,255,0.10)' }
+  : { smoke: 'rgba(228,232,236,0.62)', edge: 'rgba(17,20,24,0.08)', shine: 'rgba(255,255,255,0.9)', on: 'rgba(17,20,24,0.07)' };
 const styles = StyleSheet.create({
   wrap: { position: 'absolute', left: space[4], right: space[4], flexDirection: 'row', gap: space[2], alignItems: 'center' },
   bar: {
@@ -93,13 +110,15 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingHorizontal: 6,
-    backgroundColor: color.bg.surface,
+    overflow: 'hidden',
     borderWidth: 1,
-    borderColor: color.border.hairline,
+    borderColor: GLASS.edge,
   },
+  smoke: { backgroundColor: GLASS.smoke },
+  shine: { position: 'absolute', top: 0, left: 0, right: 0, height: 1, backgroundColor: GLASS.shine },
   item: { width: 48, height: 48, alignItems: 'center', justifyContent: 'center' },
-  itemOn: { backgroundColor: color.bg.raised },
+  itemOn: { backgroundColor: GLASS.on },
   icon: { width: ICON, height: ICON },
   img: { width: ICON, height: ICON },
-  search: { width: SIZE, height: SIZE, backgroundColor: color.bg.surface, borderWidth: 1, borderColor: color.border.hairline, alignItems: 'center', justifyContent: 'center' },
+  search: { width: SIZE, height: SIZE, overflow: 'hidden', borderWidth: 1, borderColor: GLASS.edge, alignItems: 'center', justifyContent: 'center' },
 });

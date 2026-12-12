@@ -52,7 +52,7 @@ export function Divider() {
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: color.bg.base },
-  content: { paddingHorizontal: space[5], paddingBottom: 120, gap: space[4] },
+  content: { flexGrow: 1, paddingHorizontal: space[5], paddingBottom: 120, gap: space[4] },
   header: { flexDirection: 'row', alignItems: 'center', gap: space[2], minHeight: 48, marginBottom: space[1] },
   back: { width: 36, height: 36, alignItems: 'center', justifyContent: 'center', backgroundColor: color.bg.surface },
   card: { backgroundColor: color.bg.surface, borderRadius: radius.xl, padding: space[4], gap: space[3] },
