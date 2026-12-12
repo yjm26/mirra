@@ -1,0 +1,108 @@
+import { Platform } from 'react-native';
+import * as BackgroundTask from 'expo-background-task';
+import * as Notifications from 'expo-notifications';
+import * as TaskManager from 'expo-task-manager';
+import { z } from 'zod';
+import { FeedItem } from '@/features/following/api';
+import { useSession } from '@/features/session';
+import { TokenInfo } from '@/features/token/api';
+import { DEFAULT_RULES, spentToday, useTracker } from '@/features/tracker/store';
+import { judge, money } from '@/features/tracker/copy';
+import { apiGet } from '@/shared/lib/api';
+import { shortAddress } from '@/shared/lib/format';
+import { storage } from '@/shared/lib/storage';
+
+// Alerts while Mirra is closed, without a push server: Android wakes the app about every
+// 15 minutes, it checks tracked wallets and copied coins, and shows what is new.
+export const ALERT_TASK = 'mirra-alerts';
+const SEEN_KEY = 'mirra.alerts.seen';
+
+// Newest trade time already alerted, shared with the in-app alerts so nothing shows twice.
+export const lastSeen = () => Number(storage.getItem(SEEN_KEY) ?? 0) || 0;
+export const markSeen = (at: number) => {
+  if (at > lastSeen()) storage.setItem(SEEN_KEY, String(at));
+};
+
+export type AlertData = { wallet?: string; mint?: string; symbol?: string; imageUrl?: string | null; side?: string; usd?: number; mcUsd?: number | null };
+
+const nameOf = (wallet: string) => useTracker.getState().labels[wallet] ?? shortAddress(wallet);
+
+export function tradeAlert(f: FeedItem) {
+  const t = useTracker.getState();
+  const rules = t.rules[f.wallet];
+  const v = rules?.on && f.side === 'buy' ? judge(f, rules, spentToday(t, f.wallet)) : null;
+  return {
+    title: `${nameOf(f.wallet)} ${f.side === 'buy' ? 'bought' : 'sold'} ${f.token.symbol}`,
+    body: `${money(f.totalUsd)}${f.mcUsd ? ` at ${money(f.mcUsd)} MC` : ''}${v?.ok ? ` · Copy ${money(v.usd)} ready` : ''}`,
+    data: { wallet: f.wallet, mint: f.token.address, symbol: f.token.symbol, imageUrl: f.token.imageUrl, side: f.side, usd: f.totalUsd, mcUsd: f.mcUsd } as AlertData,
+    category: (f.side === 'buy' ? 'trade_buy' : 'trade_sell') as 'trade_buy' | 'trade_sell',
+  };
+}
+
+export function show(a: { title: string; body: string; data: AlertData; category: 'trade_buy' | 'trade_sell' }) {
+  return Notifications.scheduleNotificationAsync({
+    content: { title: a.title, body: a.body, data: a.data, sound: 'default', categoryIdentifier: a.category },
+    trigger: Platform.OS === 'android' ? { channelId: 'trades' } : null,
+  });
+}
+
+// Take profit / stop loss on copied coins; marks each so it alerts once.
+export async function checkExits(price: (mint: string) => Promise<number | null>) {
+  const t = useTracker.getState();
+  for (const c of t.copies.filter((x) => !x.alerted).slice(0, 10)) {
+    const p = await price(c.mint).catch(() => null);
+    if (!p) continue;
+    const r = { ...DEFAULT_RULES, ...t.rules[c.wallet] };
+    const move = p / c.entryPrice - 1;
+    const hit = r.tp != null && move >= r.tp ? 'tp' : r.sl != null && move <= -r.sl ? 'sl' : null;
+    if (!hit) continue;
+    useTracker.getState().markCopy(c.id, hit);
+    await show({
+      title: hit === 'tp' ? `${c.symbol} hit ${(move + 1).toFixed(1)}x` : `${c.symbol} down ${Math.round(-move * 100)}%`,
+      body: `Your ${money(c.usd)} copy is now ${money(c.usd * (1 + move))}. Sell?`,
+      data: { wallet: c.wallet, mint: c.mint, symbol: c.symbol, imageUrl: c.imageUrl, side: 'sell' },
+      category: 'trade_sell',
+    }).catch(() => {});
+  }
+}
+
+async function run() {
+  const s = useSession.getState();
+  const wallets = s.followed.filter((w) => !s.muted.includes(w));
+  if (wallets.length) {
+    const feed = await apiGet(`/feed?${new URLSearchParams({ wallets: wallets.join(','), top: '0' })}`, z.array(FeedItem));
+    const since = lastSeen();
+    const newest = Math.max(since, ...feed.map((f) => f.at));
+    // First run only sets the mark: no alerts for old trades.
+    if (since > 0) {
+      const fresh = feed.filter((f) => f.at > since && f.totalUsd >= s.minAlertUsd).sort((a, b) => b.at - a.at);
+      for (const f of fresh.slice(0, 3)) await show(tradeAlert(f)).catch(() => {});
+      if (fresh.length > 3) {
+        await show({ title: `${fresh.length - 3} more trades`, body: 'From wallets you track. Open Mirra to see them.', data: {}, category: 'trade_buy' }).catch(() => {});
+      }
+    }
+    markSeen(newest);
+  }
+  await checkExits(async (mint) => (await apiGet(`/tokens/${mint}`, TokenInfo)).priceUsd);
+}
+
+if (Platform.OS !== 'web') {
+  TaskManager.defineTask(ALERT_TASK, async () => {
+    try {
+      await run();
+      return BackgroundTask.BackgroundTaskResult.Success;
+    } catch {
+      return BackgroundTask.BackgroundTaskResult.Failed;
+    }
+  });
+}
+
+// On while any wallet is tracked or a copy is open; off otherwise.
+export async function syncBackgroundAlerts(on: boolean) {
+  if (Platform.OS === 'web') return;
+  const registered = await TaskManager.isTaskRegisteredAsync(ALERT_TASK);
+  if (on && !registered) {
+    if ((await BackgroundTask.getStatusAsync()) !== BackgroundTask.BackgroundTaskStatus.Available) return;
+    await BackgroundTask.registerTaskAsync(ALERT_TASK, { minimumInterval: 15 });
+  } else if (!on && registered) await BackgroundTask.unregisterTaskAsync(ALERT_TASK);
+}

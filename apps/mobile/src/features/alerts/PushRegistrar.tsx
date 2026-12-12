@@ -1,16 +1,16 @@
-import { useEffect, useRef, useState } from 'react';
-import { useQueries } from '@tanstack/react-query';
+import { useEffect, useState } from 'react';
 import { Platform } from 'react-native';
 import Constants from 'expo-constants';
 import * as Notifications from 'expo-notifications';
 import { z } from 'zod';
 import { useSession } from '@/features/session';
 import { useFeed, type FeedItem } from '@/features/following/api';
-import { TokenInfo } from '@/features/token/api';
 import { useTradeDetail, useTradeSheet } from '@/features/token';
 import { DEFAULT_RULES, spentToday, useTracker } from '@/features/tracker/store';
-import { judge, money } from '@/features/tracker/copy';
+import { judge } from '@/features/tracker/copy';
+import { TokenInfo } from '@/features/token/api';
 import { apiGet, apiPost } from '@/shared/lib/api';
+import { type AlertData, checkExits, lastSeen, markSeen, show, syncBackgroundAlerts, tradeAlert } from './background';
 import { shortAddress } from '@/shared/lib/format';
 import { toast } from '@/shared/ui';
 
@@ -33,8 +33,6 @@ if (native) {
 
 const Registered = z.object({ ok: z.boolean(), following: z.number() });
 const projectId = (Constants.expoConfig?.extra as { eas?: { projectId?: string } } | undefined)?.eas?.projectId;
-
-type AlertData = { wallet?: string; mint?: string; symbol?: string; imageUrl?: string | null; side?: string; usd?: number; mcUsd?: number | null };
 
 async function channel() {
   if (Platform.OS === 'android') {
@@ -67,78 +65,39 @@ function act(action: string, d: AlertData) {
   else useTradeDetail.getState().open(d.wallet, token);
 }
 
-// Alerts from this phone: polls trades of tracked wallets and shows each new one over your minimum.
-// Runs only when server push is not set up, so a trade never alerts twice.
+// In-app alerts: polls trades of tracked wallets every 30s and shows each new one over your minimum.
+// Shares the "last seen" mark with the background check, so a trade never alerts twice.
 function useLocalAlerts(enabled: boolean) {
   const followed = useSession((s) => s.followed);
   const muted = useSession((s) => s.muted);
   const minUsd = useSession((s) => s.minAlertUsd);
   const wallets = followed.filter((w) => !muted.includes(w));
   const feed = useFeed('following', enabled ? wallets : []);
-  const seen = useRef<Set<string> | null>(null);
 
   useEffect(() => {
-    if (!enabled || !feed.data) return;
-    if (!seen.current) {
-      seen.current = new Set(feed.data.map((f) => f.id));
-      return;
-    }
-    const fresh = feed.data.filter((f) => !seen.current!.has(f.id));
-    for (const f of feed.data) seen.current.add(f.id);
-    for (const f of fresh.filter((x) => x.totalUsd >= minUsd).slice(0, 3)) {
-      const t = useTracker.getState();
-      const rules = t.rules[f.wallet];
-      const v = rules?.on && f.side === 'buy' ? judge(f, rules, spentToday(t, f.wallet)) : null;
-      const title = `${nameOf(f.wallet)} ${f.side === 'buy' ? 'bought' : 'sold'} ${f.token.symbol}`;
-      const body = `${money(f.totalUsd)}${f.mcUsd ? ` at ${money(f.mcUsd)} MC` : ''}${v?.ok ? ` · Copy ${money(v.usd)} ready` : ''}`;
-      const data: AlertData = { wallet: f.wallet, mint: f.token.address, symbol: f.token.symbol, imageUrl: f.token.imageUrl, side: f.side, usd: f.totalUsd, mcUsd: f.mcUsd };
-      notify(title, body, data, f.side === 'buy' ? 'trade_buy' : 'trade_sell');
-    }
+    if (!enabled || !feed.data?.length) return;
+    const since = lastSeen();
+    markSeen(Math.max(...feed.data.map((f) => f.at)));
+    if (!since) return;
+    for (const f of feed.data.filter((x) => x.at > since && x.totalUsd >= minUsd).slice(0, 3)) notify(tradeAlert(f));
   }, [enabled, feed.data, minUsd]);
 }
 
-function notify(title: string, body: string, data: AlertData, category: 'trade_buy' | 'trade_sell') {
-  if (!native) return toast.ok(title, body);
-  Notifications.scheduleNotificationAsync({
-    content: { title, body, data, sound: 'default', categoryIdentifier: category },
-    trigger: Platform.OS === 'android' ? { channelId: 'trades' } : null,
-  }).catch(() => {});
+function notify(a: ReturnType<typeof tradeAlert>) {
+  if (!native) return toast.ok(a.title, a.body);
+  show(a).catch(() => {});
 }
 
-// Take profit / stop loss on coins bought by copying: one alert each, with a Sell button.
+// Take profit / stop loss on copied coins while the app is open, every minute.
 function useExitAlerts() {
-  const copies = useTracker((s) => s.copies);
-  const open = copies.filter((c) => !c.alerted).slice(0, 10);
-  const prices = useQueries({
-    queries: open.map((c) => ({
-      queryKey: ['token', c.mint],
-      queryFn: ({ signal }: { signal: AbortSignal }) => apiGet(`/tokens/${c.mint}`, TokenInfo, signal),
-      refetchInterval: 60_000,
-      staleTime: 30_000,
-    })),
-  });
-  const stamp = prices.map((p) => p.dataUpdatedAt).join(',');
-
+  const open = useTracker((s) => s.copies.some((c) => !c.alerted));
   useEffect(() => {
-    const t = useTracker.getState();
-    open.forEach((c, i) => {
-      const price = prices[i]?.data?.priceUsd;
-      if (!price) return;
-      const r = { ...DEFAULT_RULES, ...t.rules[c.wallet] };
-      const move = price / c.entryPrice - 1;
-      const hit = r.tp !== null && move >= r.tp ? 'tp' : r.sl !== null && move <= -r.sl ? 'sl' : null;
-      if (!hit) return;
-      t.markCopy(c.id, hit);
-      const now = c.usd * (1 + move);
-      notify(
-        hit === 'tp' ? `${c.symbol} hit ${(move + 1).toFixed(1)}x` : `${c.symbol} down ${Math.round(-move * 100)}%`,
-        `Your ${money(c.usd)} copy is now ${money(now)}. Sell?`,
-        { wallet: c.wallet, mint: c.mint, symbol: c.symbol, imageUrl: c.imageUrl, side: 'sell' },
-        'trade_sell',
-      );
-    });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [stamp]);
+    if (!open) return;
+    const tick = () => checkExits(async (mint) => (await apiGet(`/tokens/${mint}`, TokenInfo)).priceUsd).catch(() => {});
+    tick();
+    const id = setInterval(tick, 60_000);
+    return () => clearInterval(id);
+  }, [open]);
 }
 
 // Server push when the app has an Expo project; otherwise alerts from the phone while Mirra runs.
@@ -176,6 +135,12 @@ export function PushRegistrar() {
 
   useLocalAlerts(!server);
   useExitAlerts();
+
+  // Background check (about every 15 min) while the app is closed.
+  const copiesOpen = useTracker((s) => s.copies.some((c) => !c.alerted));
+  useEffect(() => {
+    syncBackgroundAlerts(!server && (tracking || copiesOpen)).catch((e: Error) => console.warn('background alerts', e.message));
+  }, [server, tracking, copiesOpen]);
 
   useEffect(() => {
     if (!native) return;
