@@ -10,7 +10,7 @@ export const appearance: Appearance = (() => {
   return v === 'system' || v === 'dark' ? v : 'light';
 })();
 const systemDark = RNAppearance.getColorScheme() === 'dark';
-const BRAND: PaletteName = (appearance === 'system' ? systemDark : appearance === 'dark') ? 'cobaltDark' : 'cobalt';
+const BRAND: PaletteName = (appearance === 'system' ? systemDark : appearance === 'dark') ? 'monoDark' : 'mono';
 // Dev builds on web can preview another palette with ?palette=name.
 const preview = (() => {
   if (!__DEV__ || typeof window === 'undefined' || !window.location?.search) return null;

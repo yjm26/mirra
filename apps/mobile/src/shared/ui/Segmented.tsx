@@ -21,7 +21,7 @@ export function Segmented<T extends string>({ value, options, onChange }: { valu
             accessibilityRole="tab"
             accessibilityState={{ selected: on }}
           >
-            <Text variant="caption" tone="muted" style={[{ fontWeight: '500' }, on && { color: color.accent.on }]}>
+            <Text variant="caption" tone={on ? 'primary' : 'muted'} style={{ fontWeight: '500' }}>
               {o.label}
             </Text>
           </Pressable>
@@ -34,5 +34,5 @@ export function Segmented<T extends string>({ value, options, onChange }: { valu
 const styles = StyleSheet.create({
   row: { flexDirection: 'row', gap: space[1] },
   item: { paddingHorizontal: space[3], paddingVertical: 6, borderRadius: radius.sm },
-  on: { backgroundColor: color.accent.fill },
+  on: { backgroundColor: color.bg.raised },
 });

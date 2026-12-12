@@ -25,5 +25,5 @@ const styles = StyleSheet.create({
   row: { flexDirection: 'row', borderBottomWidth: 1, borderBottomColor: color.border.hairline },
   item: { flex: 1, alignItems: 'center', paddingTop: space[2], gap: space[2] },
   bar: { height: 2, alignSelf: 'stretch', marginBottom: -1 },
-  barOn: { backgroundColor: color.accent.fill },
+  barOn: { backgroundColor: color.text.primary },
 });

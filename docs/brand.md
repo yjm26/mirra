@@ -22,7 +22,7 @@
 
 ## Colour
 
-Two colours do all the work: cobalt and white (black and white in the light theme). Green and red only mean up and down.
+Black and white do all the work. Green and red only mean up and down.
 
 - **Cobalt** fills what you can act on or have picked: the primary button, the selected tab or range, the active nav item. Text on cobalt is always white.
 - **The logo** is never cobalt. It is white on dark and black on light.

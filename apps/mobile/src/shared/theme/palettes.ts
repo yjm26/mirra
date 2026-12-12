@@ -41,20 +41,20 @@ const ember = withAccent('#FF6A1F', '#FFEDE3', '#D9520C');
 const violet = withAccent('#6E4BFF', '#EEE9FF', '#5A36F0');
 const lime = withAccent('#C6F432', '#F1FBD3', '#4E6A00', '#111418');
 
-// Cobalt on graphite: the dark theme. Soft text, never pure white on pure black.
-const cobaltDark: Theme = {
+// Original dark: graphite with white as the action colour.
+const monoDark: Theme = {
   dark: true,
-  bg: { base: '#0E1116', surface: '#161A21', raised: '#1E232C', inverse: '#EEF1F5' },
-  text: { primary: '#EEF1F5', secondary: '#A9B1BC', muted: '#7C8591', disabled: '#4D5560', inverse: '#0E1116', brand: '#EEF1F5' },
-  border: { hairline: '#232933', strong: '#323A46' },
-  brand: { mark: '#EEF1F5' },
-  accent: { fill: '#1F6BFF', on: '#FFFFFF', soft: '#1E232C', text: '#EEF1F5' },
-  alert: { bg: '#1F6BFF', text: '#FFFFFF' },
-  pnl: { up: '#3DD68C', down: '#FF6B6B', flat: '#7C8591' },
-  safety: { safe: '#3DD68C', caution: '#F5C04A', danger: '#FF6B6B' },
-  focus: '#1F6BFF',
-  onInverse: { primary: '#0E1116', muted: '#4D5560', hairline: '#A9B1BC', raised: '#D5DAE1', up: '#0E9F62', down: '#E0464C' },
+  bg: { base: '#111418', surface: '#1A1E24', raised: '#22272E', inverse: '#F4F6F8' },
+  text: { primary: '#F4F6F8', secondary: '#AEB6BE', muted: '#8A929A', disabled: '#5E666E', inverse: '#111418', brand: '#F4F6F8' },
+  border: { hairline: '#262B32', strong: '#343A42' },
+  brand: { mark: '#F4F6F8' },
+  accent: { fill: '#F4F6F8', on: '#111418', soft: '#22272E', text: '#F4F6F8' },
+  alert: { bg: '#F4F6F8', text: '#111418' },
+  pnl: { up: '#3DDC97', down: '#FF6B6B', flat: '#AEB6BE' },
+  safety: { safe: '#3DDC97', caution: '#FFC857', danger: '#FF6B6B' },
+  focus: '#F4F6F8',
+  onInverse: { primary: '#111418', muted: '#5E666E', hairline: '#AEB6BE', raised: '#DCE3EA', up: '#0E9F62', down: '#E0464C' },
 };
 
-export const PALETTES = { mono, cobalt, cobaltDark, ember, violet, lime } as const;
+export const PALETTES = { mono, monoDark, cobalt, ember, violet, lime } as const;
 export type PaletteName = keyof typeof PALETTES;
