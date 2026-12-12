@@ -3,12 +3,15 @@ import type { TokenRef } from '@mirra/core';
 
 // Which token the buy/sell sheet is open for.
 // `quick` is a dollar amount: the sheet opens on the review step with it filled in.
-export const useTradeSheet = create<{ token: TokenRef | null; side: 'buy' | 'sell'; priceUsd: number | null; quick: number | null; open: (token: TokenRef, side: 'buy' | 'sell', priceUsd: number | null, quick?: number) => void; close: () => void }>((set) => ({
+// `entry` is the market cap a followed wallet bought at, to show how late a copy is.
+export type CopyEntry = { who: string; mcUsd: number };
+export const useTradeSheet = create<{ token: TokenRef | null; side: 'buy' | 'sell'; priceUsd: number | null; quick: number | null; entry: CopyEntry | null; open: (token: TokenRef, side: 'buy' | 'sell', priceUsd: number | null, quick?: number, entry?: CopyEntry) => void; close: () => void }>((set) => ({
   token: null,
   side: 'buy',
   priceUsd: null,
   quick: null,
-  open: (token, side, priceUsd, quick) => set({ token, side, priceUsd, quick: quick ?? null }),
+  entry: null,
+  open: (token, side, priceUsd, quick, entry) => set({ token, side, priceUsd, quick: quick ?? null, entry: entry ?? null }),
   close: () => set({ token: null }),
 }));
 

@@ -3,7 +3,7 @@ import { StyleSheet, TextInput, View } from 'react-native';
 import Animated from 'react-native-reanimated';
 import { router } from 'expo-router';
 import { useSession } from '@/features/session';
-import { formatCount, formatUsd } from '@/shared/lib/format';
+import { formatCount, formatPct, formatUsd } from '@/shared/lib/format';
 import { color, motion, space } from '@/shared/theme';
 import { Button, Sheet, Skeleton, Tappable, Text, TokenBadge, toast } from '@/shared/ui';
 import { useBalance, useTokenInfo, useTokenSafety } from '../api';
@@ -19,10 +19,14 @@ const clean = (s: string) => s.replace(/[^0-9.]/g, '').replace(/(\..*)\./g, '$1'
 
 // Amount → review → sign. Nothing is sent until the second confirm.
 export function TradeSheet() {
-  const { token: target, side, priceUsd: given, quick, close } = useTradeSheet();
+  const { token: target, side, priceUsd: given, quick, entry, close } = useTradeSheet();
   // Opened from a feed card: no price passed, so read it here.
-  const info = useTokenInfo(given === null && target ? target.address : '');
+  const info = useTokenInfo((given === null || entry) && target ? target.address : '');
   const priceUsd = given ?? info.data?.priceUsd ?? null;
+  // How far the price moved since the followed wallet bought. Same supply as the feed's MC.
+  const supply = info.data?.supply ?? null;
+  const nowMc = supply && priceUsd ? priceUsd * supply : null;
+  const late = side === 'buy' && entry && nowMc ? nowMc / entry.mcUsd - 1 : null;
   const wallet = useSession((s) => s.walletAddress);
   const SLIPPAGE = useSession((s) => s.slippage);
   const [token, setToken] = useState(target);
@@ -53,7 +57,7 @@ export function TradeSheet() {
   const haveQty = buy ? null : (bal.data?.qty ?? null);
   const payUsd = buy ? value : priceUsd ? value * priceUsd : null;
   const getQty = buy && priceUsd ? value / priceUsd : null;
-  const over = buy ? haveUsd !== null && value > haveUsd : haveQty !== null && value > haveQty;
+  const over = value > 0 && (buy ? haveUsd !== null && value > haveUsd : haveQty !== null && value > haveQty);
   const empty = !buy && haveQty === 0;
   const error = !wallet ? null : empty ? `You hold no ${token?.symbol}` : over ? (buy ? 'More than your SOL balance' : `You only have ${formatCount(haveQty ?? 0)} ${token?.symbol}`) : null;
   const canReview = !!wallet && value > 0 && !error;
@@ -79,6 +83,11 @@ export function TradeSheet() {
               <Text variant="caption" tone="muted">
                 {priceUsd !== null ? `Price ${formatUsd(priceUsd)}` : 'Price unknown'}
               </Text>
+              {late !== null && entry ? (
+                <Text variant="caption" tone={late >= 0.25 ? 'down' : late <= -0.05 ? 'up' : 'secondary'}>
+                  {Math.abs(late) < 0.05 ? `Near ${entry.who}'s entry` : `${formatPct(Math.abs(late))} ${late > 0 ? 'above' : 'below'} ${entry.who}'s entry`}
+                </Text>
+              ) : null}
             </View>
           </View>
 
@@ -178,6 +187,8 @@ export function TradeSheet() {
                 <Line label="Slippage" value={`${SLIPPAGE * 100}%`} />
                 <Line label="Network fee" value={`${FEE_SOL} SOL`} />
                 <Line label="Route" value="Jupiter" />
+                <Line label="Mirra fee" value="None" />
+                {late !== null ? <Line label="vs their entry" value={`${late >= 0 ? '+' : '−'}${formatPct(Math.abs(late))}`} tone={late >= 0.25 ? 'down' : undefined} /> : null}
                 {risk ? <Line label="Safety" value={risk.level === 'safe' ? 'No red flags' : risk.level === 'caution' ? 'Be careful' : 'High risk'} tone={risk.level === 'safe' ? undefined : 'down'} /> : null}
               </View>
               {needAck ? (

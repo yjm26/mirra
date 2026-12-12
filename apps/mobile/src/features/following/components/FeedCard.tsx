@@ -20,7 +20,7 @@ export function FeedCard({ item, index, name }: { item: FeedItem; index: number;
   const trade = useTradeSheet((s) => s.open);
   const buyNow = () => {
     Haptics.selectionAsync().catch(() => {});
-    trade(item.token, 'buy', null);
+    trade(item.token, 'buy', null, undefined, buy && item.mcUsd ? { who, mcUsd: item.mcUsd } : undefined);
   };
 
   return (
