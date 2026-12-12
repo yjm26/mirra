@@ -17,6 +17,9 @@ export const SafetyInput = z.object({
   liquidityUsd: z.number().min(0),
   poolAgeHours: z.number().min(0),
   gtScore: z.number().min(0).max(100).nullable(),
+  devHoldingPct: z.number().min(0).max(100).nullable().optional(),
+  launchCrowdPct: z.number().min(0).max(100).nullable().optional(),
+  sellerRatioH1: z.number().min(0).nullable().optional(),
 });
 export type SafetyInput = z.infer<typeof SafetyInput>;
 

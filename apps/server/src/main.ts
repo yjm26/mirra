@@ -7,6 +7,7 @@ import { leaderboard, topTrades } from './market/leaderboard.ts';
 import { activeTraders, search, token, topTraders, trending } from './market/market.ts';
 import { chart, type Tf } from './market/chart.ts';
 import { taggedHolders } from './market/holders.ts';
+import { safety } from './market/safety.ts';
 import { multiFeed, walletFeed, walletProfile, walletToken } from './wallets/profile.ts';
 import { relatedWallets } from './wallets/related.ts';
 import { syncFresh, syncOrigin } from './wallets/sync.ts';
@@ -33,6 +34,7 @@ get('/tokens/trending', async () => trending());
 get('/tokens/search', async ({ query }) => search(query.get('q') ?? ''));
 get('/tokens/:address', async ({ params }) => token(address(params.address)));
 get('/tokens/:address/holders', async ({ params }) => taggedHolders(address(params.address)));
+get('/tokens/:address/safety', async ({ params }) => safety(address(params.address)));
 get('/tokens/:address/chart', async ({ params, query }) => {
   const tf = query.get('tf') ?? '4h';
   if (tf !== '1h' && tf !== '4h' && tf !== 'all') throw new HttpError(400, 'bad_tf', 'tf is 1h, 4h or all');

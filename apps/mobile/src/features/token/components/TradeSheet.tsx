@@ -6,7 +6,8 @@ import { useSession } from '@/features/session';
 import { formatCount, formatUsd } from '@/shared/lib/format';
 import { color, motion, space } from '@/shared/theme';
 import { Button, Sheet, Skeleton, Tappable, Text, TokenBadge, toast } from '@/shared/ui';
-import { useBalance } from '../api';
+import { useBalance, useTokenSafety } from '../api';
+import { safetyOf } from './SafetyCard';
 import { useTradeSheet } from '../store';
 
 const BUY_USD = [25, 50, 100, 250];
@@ -24,17 +25,22 @@ export function TradeSheet() {
   const [token, setToken] = useState(target);
   const [step, setStep] = useState<Step>('amount');
   const [input, setInput] = useState('');
+  const [ack, setAck] = useState(false);
 
   useEffect(() => {
     if (target) {
       setToken(target);
       setStep('amount');
       setInput('');
+      setAck(false);
     }
   }, [target]);
 
   const bal = useBalance(wallet, token?.address ?? null);
   const buy = side === 'buy';
+  const safetyQ = useTokenSafety(token?.address ?? '');
+  const risk = safetyQ.data ? safetyOf(safetyQ.data) : null;
+  const needAck = buy && risk?.level === 'danger';
   const value = Number(input) || 0;
 
   // Buy: dollars in. Sell: token amount in.
@@ -168,12 +174,22 @@ export function TradeSheet() {
                 <Line label="Slippage" value={`${SLIPPAGE * 100}%`} />
                 <Line label="Network fee" value={`${FEE_SOL} SOL`} />
                 <Line label="Route" value="Jupiter" />
+                {risk ? <Line label="Safety" value={risk.level === 'safe' ? 'No red flags' : risk.level === 'caution' ? 'Be careful' : 'High risk'} tone={risk.level === 'safe' ? undefined : 'down'} /> : null}
               </View>
+              {needAck ? (
+                <Tappable style={styles.ack} accessibilityRole="checkbox" accessibilityState={{ checked: ack }} onPress={() => setAck((v) => !v)}>
+                  <View style={[styles.box, ack && styles.boxOn]} />
+                  <Text variant="caption" tone="secondary" style={{ flex: 1 }}>
+                    I understand the risk: {risk?.reasons.slice(0, 2).join(', ').toLowerCase()}.
+                  </Text>
+                </Tappable>
+              ) : null}
               <View style={styles.presets}>
                 <Button label="Back" variant="secondary" style={[styles.btn, { flex: 1 }]} disabled={step === 'signing'} onPress={() => setStep('amount')} />
                 <Button
                   label={step === 'signing' ? 'Confirm in wallet…' : buy ? 'Confirm buy' : 'Confirm sell'}
                   loading={step === 'signing'}
+                  disabled={needAck && !ack}
                   variant={buy ? 'primary' : 'danger'}
                   style={[styles.btn, { flex: 2 }]}
                   onPress={sign}
@@ -187,13 +203,15 @@ export function TradeSheet() {
   );
 }
 
-function Line({ label, value }: { label: string; value: string }) {
+function Line({ label, value, tone }: { label: string; value: string; tone?: 'down' }) {
   return (
     <View style={styles.line}>
       <Text variant="caption" tone="muted">
         {label}
       </Text>
-      <Text variant="caption">{value}</Text>
+      <Text variant="caption" tone={tone}>
+        {value}
+      </Text>
     </View>
   );
 }
@@ -208,5 +226,8 @@ const styles = StyleSheet.create({
   presetOn: { backgroundColor: color.text.primary },
   btn: { borderRadius: 0, minHeight: 52 },
   summary: { backgroundColor: color.bg.base, paddingHorizontal: space[4], paddingVertical: space[2] },
+  ack: { flexDirection: 'row', alignItems: 'center', gap: space[3], padding: space[3], backgroundColor: color.bg.base },
+  box: { width: 18, height: 18, borderWidth: 1.5, borderColor: color.text.primary },
+  boxOn: { backgroundColor: color.text.primary },
   line: { flexDirection: 'row', justifyContent: 'space-between', paddingVertical: space[2] },
 });

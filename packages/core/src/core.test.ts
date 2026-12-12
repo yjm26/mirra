@@ -12,6 +12,10 @@ describe('evaluateSafety', () => {
   it('is safe when nothing is flagged', () => expect(evaluateSafety(ok).level).toBe('safe'));
   it('is danger when mint authority is live', () => expect(evaluateSafety({ ...ok, mintAuthority: true }).level).toBe('danger'));
   it('is caution for a young pool', () => expect(evaluateSafety({ ...ok, poolAgeHours: 3 }).level).toBe('caution'));
+  it('is danger when the creator holds a lot', () => expect(evaluateSafety({ ...ok, devHoldingPct: 25 }).level).toBe('danger'));
+  it('is caution when snipers hold a share', () => expect(evaluateSafety({ ...ok, launchCrowdPct: 20 }).level).toBe('caution'));
+  it('is caution on heavy selling', () => expect(evaluateSafety({ ...ok, sellerRatioH1: 2 }).reasons[0]).toContain('sellers'));
+  it('ignores missing extras', () => expect(evaluateSafety({ ...ok, devHoldingPct: null, launchCrowdPct: null }).level).toBe('safe'));
 });
 
 describe('computePnl', () => {

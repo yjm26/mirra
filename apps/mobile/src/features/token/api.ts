@@ -95,3 +95,25 @@ export function useBalance(wallet: string | null, mint: string | null) {
     staleTime: 15_000,
   });
 }
+
+export const SafetyFacts = z.object({
+  mintAuthority: z.boolean(),
+  freezeAuthority: z.boolean(),
+  top10HolderPct: z.number(),
+  holdersCount: z.number().nullable(),
+  liquidityUsd: z.number(),
+  poolAgeHours: z.number(),
+  gtScore: z.number().nullable(),
+  verified: z.boolean(),
+  devAddress: z.string().nullable(),
+  devHoldingPct: z.number().nullable(),
+  launchCrowdPct: z.number().nullable(),
+  sellerRatioH1: z.number().nullable(),
+  buyersH1: z.number().nullable(),
+  sellersH1: z.number().nullable(),
+});
+export type SafetyFacts = z.infer<typeof SafetyFacts>;
+
+export function useTokenSafety(address: string) {
+  return useQuery({ queryKey: ['token', address, 'safety'], queryFn: ({ signal }) => (check(address), apiGet(`/tokens/${address}/safety`, SafetyFacts, signal)), retry, staleTime: 60_000 });
+}

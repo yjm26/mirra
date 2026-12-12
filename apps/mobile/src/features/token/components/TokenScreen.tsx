@@ -10,6 +10,7 @@ import { CoinGeckoCredit, Button, EmptyState, ErrorState, Header, PnlText, Skele
 import { useTaggedHolders, useTokenInfo } from '../api';
 import { HolderSummary, TagChip } from './HolderTags';
 import { PriceChart } from './PriceChart';
+import { SafetyCard } from './SafetyCard';
 import { TRADE_BAR_SPACE, TradeBar } from './TradeBar';
 
 function BackButton() {
@@ -90,6 +91,13 @@ export function TokenScreen({ address }: { address: string }) {
             </Text>
             {t ? <Text variant="numberSm">{t.poolCreatedAt ? age(t.poolCreatedAt) : '—'}</Text> : <Skeleton width={40} height={16} />}
           </View>
+        </View>
+
+        <View style={{ gap: space[3] }}>
+          <Text variant="label" tone="muted">
+            IS IT SAFE?
+          </Text>
+          <SafetyCard address={address} />
         </View>
 
         <View style={{ gap: space[3] }}>
