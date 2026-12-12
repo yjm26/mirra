@@ -22,7 +22,8 @@ const basis = new Map<string, Stat>([['A', { address: 'A', symbol: 'AAA', name: 
 test('a sell is valued against the all-time average buy', () => {
   const r = scoreWallet(W, [tr('sell', 'A', 100, 3)], basis);
   assert.equal(r.pnlUsd, 200);
-  assert.deepEqual(r.best, { symbol: 'AAA', pnlUsd: 200 });
+  assert.equal(r.best?.symbol, 'AAA');
+  assert.equal(r.best?.pnlUsd, 200);
   assert.equal(r.winRate, 1);
 });
 test('without a known average, buys in the window are the cost', () => {

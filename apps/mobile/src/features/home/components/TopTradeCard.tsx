@@ -22,7 +22,7 @@ export function TopTradeCard({ t }: { t: TopTrade }) {
           </Text>
           <View style={[styles.status, t.open ? styles.statusOpen : styles.statusClosed]}>
             <Text variant="label" style={{ fontSize: 10, color: t.open ? color.text.primary : color.text.secondary }}>
-              {t.open ? 'Holding' : 'Sold'}
+              {t.open ? 'Holding' : 'Sold · 24h'}
             </Text>
           </View>
         </View>

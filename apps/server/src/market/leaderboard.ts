@@ -1,5 +1,6 @@
 import { label } from '../wallets/labels.ts';
 import { topTraders, trending, type TokenRef, type Trader } from './market.ts';
+import { periodBoard } from './periodPnl.ts';
 
 // Leaderboard: the best traders across today's trending Solana tokens, from CoinGecko top traders.
 export const BOARD = {
@@ -40,13 +41,14 @@ export async function leaderboard(): Promise<BoardRow[]> {
     .slice(0, 50);
 }
 
+// Each active wallet's best closed trade in the last 24h, biggest first.
 export async function topTrades(): Promise<TopTrade[]> {
   const rows: TopTrade[] = [];
-  for (const { token, traders } of await scan()) {
-    const t = traders[0];
-    if (!t) continue;
-    const name = label(t.address) ?? `${t.address.slice(0, 4)}…${t.address.slice(-4)}`;
-    rows.push({ id: `${token.address}:${t.address}`, trader: name, traderAddress: t.address, token, open: (t.balance ?? 0) > 0 && (t.unrealizedUsd ?? 0) !== 0, pnlUsd: t.realizedUsd + (t.unrealizedUsd ?? 0) });
+  for (const r of await periodBoard('24h')) {
+    const b = r.best;
+    if (!b || b.pnlUsd < 1) continue;
+    const name = r.label ?? `${r.address.slice(0, 4)}…${r.address.slice(-4)}`;
+    rows.push({ id: `${b.mint}:${r.address}`, trader: name, traderAddress: r.address, token: { address: b.mint, symbol: b.symbol, name: b.name, imageUrl: null }, open: false, pnlUsd: b.pnlUsd });
   }
   return rows.sort((a, b) => b.pnlUsd - a.pnlUsd).slice(0, 8);
 }

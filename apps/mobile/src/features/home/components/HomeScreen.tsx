@@ -110,7 +110,7 @@ function TopTradesStrip() {
   if (!trades.data?.length) return null;
   return (
     <View style={{ gap: space[3] }}>
-      <Text variant="heading">Top trades on trending tokens</Text>
+      <Text variant="heading">Top trades today</Text>
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: space[2], paddingRight: space[5] }} style={{ marginRight: -space[5] }}>
         {trades.data.map((t, i) => (
           <Animated.View key={t.id} entering={motion.enterUp(i)}>
