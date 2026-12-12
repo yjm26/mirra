@@ -154,5 +154,5 @@ const styles = StyleSheet.create({
   line: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   sizes: { flexDirection: 'row', gap: space[2] },
   result: { alignItems: 'center', gap: space[2], paddingTop: space[4] },
-  resultIcon: { width: 56, height: 56, borderRadius: 28, backgroundColor: color.bg.raised, alignItems: 'center', justifyContent: 'center', marginBottom: space[2] },
+  resultIcon: { width: 56, height: 56, backgroundColor: color.bg.raised, alignItems: 'center', justifyContent: 'center', marginBottom: space[2] },
 });

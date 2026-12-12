@@ -65,7 +65,6 @@ const styles = StyleSheet.create({
   icon: {
     width: 64,
     height: 64,
-    borderRadius: 32,
     backgroundColor: color.bg.surface,
     alignItems: 'center',
     justifyContent: 'center',

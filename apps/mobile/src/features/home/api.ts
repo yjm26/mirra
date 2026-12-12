@@ -26,3 +26,25 @@ export const useTrending = () =>
     queryFn: ({ signal }) => (LIVE_API ? apiGet('/tokens/trending', z.array(MarketToken), signal) : mockFetch(mockTrending())),
     staleTime: 2 * 60_000,
   });
+
+export const MarketRowS = z.object({
+  id: z.string(),
+  symbol: z.string(),
+  name: z.string(),
+  imageUrl: z.string().nullable(),
+  priceUsd: z.number().nullable(),
+  marketCapUsd: z.number().nullable(),
+  change24hPct: z.number().nullable(),
+  spark: z.array(z.number()),
+  mint: z.string().nullable(),
+});
+export type MarketRow = z.infer<typeof MarketRowS>;
+
+// Tokenized stocks (xStocks) on Solana, from CoinGecko markets.
+export const useMarket = () =>
+  useQuery({
+    queryKey: ['markets', 'stocks'],
+    queryFn: ({ signal }) => (LIVE_API ? apiGet('/markets/stocks', z.array(MarketRowS), signal) : mockFetch([] as MarketRow[], { emptyValue: [] })),
+    staleTime: 60_000,
+    refetchInterval: 120_000,
+  });

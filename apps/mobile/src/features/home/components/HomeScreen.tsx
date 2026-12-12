@@ -5,11 +5,13 @@ import { router } from 'expo-router';
 import { Share2, Star } from 'lucide-react-native';
 import { useShareCard } from '@/features/token';
 import { useSession } from '@/features/session';
-import { CoinGeckoCredit, Avatar, Card, EmptyState, LineChart, MirraMark, PnlText, QueryView, Screen, Segmented, Skeleton, Tappable, Text, TokenBadge } from '@/shared/ui';
+import Svg, { Path } from 'react-native-svg';
+import { CoinGeckoCredit, Card, EmptyState, LineChart, ListSkeleton, MirraMark, PnlText, QueryView, Screen, Segmented, Skeleton, Tappable, Text, TokenBadge } from '@/shared/ui';
 import { formatPct, formatUsd } from '@/shared/lib/format';
 import type { Range } from '@/shared/lib/mock';
-import { color, hitSlop, motion, radius, space } from '@/shared/theme';
-import { usePortfolio, useTopTrades, useTrending } from '../api';
+import { color, hitSlop, motion, space } from '@/shared/theme';
+import { useTrendingTokens } from '@/features/discover/api';
+import { useMarket, usePortfolio, useTopTrades, type MarketRow } from '../api';
 import { TopTradeCard } from './TopTradeCard';
 
 const RANGES = [
@@ -19,8 +21,8 @@ const RANGES = [
   { value: 'all', label: 'All' },
 ] as const;
 const LISTS = [
-  { value: 'holdings', label: 'Holdings' },
-  { value: 'trending', label: 'Trending' },
+  { value: 'memes', label: 'Memecoins' },
+  { value: 'stocks', label: 'Stocks' },
   { value: 'watchlist', label: 'Watchlist' },
 ] as const;
 
@@ -28,7 +30,7 @@ export function HomeScreen() {
   const portfolio = usePortfolio();
   const [at, setAt] = useState<number | null>(null);
   const [range, setRange] = useState<Range>('24h');
-  const [list, setList] = useState<(typeof LISTS)[number]['value']>('holdings');
+  const [list, setList] = useState<(typeof LISTS)[number]['value']>('memes');
   const share = useShareCard((s) => s.open);
   const wallet = useSession((s) => s.walletAddress);
   const sharePnl = () => {
@@ -86,7 +88,7 @@ export function HomeScreen() {
       <View style={styles.listTabs}>
         <Segmented value={list} options={LISTS} onChange={setList} />
       </View>
-      {list === 'holdings' ? <Holdings /> : list === 'trending' ? <Trending /> : <Watchlist />}
+      {list === 'memes' ? <Memes /> : list === 'stocks' ? <Stocks /> : <Watchlist />}
       <CoinGeckoCredit />
     </Screen>
   );
@@ -119,21 +121,39 @@ function TopTradesStrip() {
   );
 }
 
-function TokenRow({ address, symbol, sub, value, pct, image }: { address: string; symbol: string; sub: string; value: string; pct: number | null; image?: string | null }) {
+// Seven days of price as one flat line.
+function Spark({ data }: { data: number[] }) {
+  if (data.length < 2) return <View style={{ width: 56 }} />;
+  const min = Math.min(...data);
+  const max = Math.max(...data);
+  const d = data.map((v, i) => `${i ? 'L' : 'M'}${((i / (data.length - 1)) * 56).toFixed(1)} ${(2 + (1 - (v - min) / (max - min || 1)) * 20).toFixed(1)}`).join(' ');
   return (
-    <Tappable style={styles.row} bleed={space[3]} onPress={() => router.push({ pathname: '/token/[address]', params: { address } })} accessibilityRole="link" accessibilityLabel={`Open ${symbol}`}>
+    <Svg width={56} height={24}>
+      <Path d={d} stroke={(data.at(-1) ?? 0) >= (data[0] ?? 0) ? color.pnl.up : color.pnl.down} strokeWidth={1.5} fill="none" strokeLinejoin="round" />
+    </Svg>
+  );
+}
+
+const changeText = (pct: number) => `${pct >= 0 ? '▲' : '▼'} ${formatPct(Math.abs(pct), Math.abs(pct) >= 1 ? 0 : 2)}`;
+
+function TokenRow({ symbol, sub, value, pct, image, spark, onPress }: { symbol: string; sub: string; value: string; pct: number | null; image?: string | null; spark?: number[]; onPress: () => void }) {
+  return (
+    <Tappable style={styles.row} bleed={space[3]} onPress={onPress} accessibilityRole="link" accessibilityLabel={`Open ${symbol}`}>
       <TokenBadge symbol={symbol} size={40} imageUrl={image} />
-      <View style={{ flex: 1, gap: 2 }}>
-        <Text variant="bodyStrong">{symbol}</Text>
+      <View style={{ flex: 1, gap: 2, minWidth: 0 }}>
+        <Text variant="bodyStrong" numberOfLines={1}>
+          {symbol}
+        </Text>
         <Text variant="caption" tone="muted" numberOfLines={1}>
           {sub}
         </Text>
       </View>
-      <View style={{ alignItems: 'flex-end', gap: 2 }}>
+      {spark ? <Spark data={spark} /> : null}
+      <View style={{ alignItems: 'flex-end', gap: 2, minWidth: 84 }}>
         <Text variant="numberSm">{value}</Text>
         {pct !== null ? (
           <Text variant="caption" tone={pct >= 0 ? 'up' : 'down'} style={{ fontVariant: ['tabular-nums'] }}>
-            {pct >= 0 ? '▲' : '▼'} {formatPct(Math.abs(pct), Math.abs(pct) >= 1 ? 0 : 2)}
+            {changeText(pct)}
           </Text>
         ) : null}
       </View>
@@ -141,37 +161,54 @@ function TokenRow({ address, symbol, sub, value, pct, image }: { address: string
   );
 }
 
-function Holdings() {
-  const portfolio = usePortfolio();
+const openToken = (address: string) => router.push({ pathname: '/token/[address]', params: { address } });
+
+// Trending Solana memecoins (CoinGecko on-chain), with Mirra's mindshare.
+function Memes() {
+  const q = useTrendingTokens('24h');
   return (
-    <QueryView query={portfolio} loading={null} isEmpty={(p) => p.holdings.length === 0}>
-      {(p) => (
+    <QueryView query={q} loading={<ListSkeleton count={5} />}>
+      {(rows) => (
         <View>
-          {p.holdings.map((h) => (
+          {rows.slice(0, 12).map((r) => (
             <TokenRow
-              key={h.token.address}
-              address={h.token.address}
-              image={h.token.imageUrl}
-              symbol={h.token.symbol}
-              sub={`${Intl.NumberFormat('en-US', { notation: 'compact', maximumFractionDigits: 1 }).format(h.amount)} ${h.token.symbol}`}
-              value={formatUsd(h.valueUsd)}
-              pct={h.change24hPct}
+              key={r.token.address}
+              symbol={r.token.symbol}
+              image={r.token.imageUrl}
+              sub={r.mindsharePct !== null ? `${formatPct(r.mindsharePct)} mindshare · ${r.token.name}` : r.token.name}
+              value={r.fdvUsd !== null ? `${formatUsd(r.fdvUsd, true)} MC` : '—'}
+              pct={r.change24hPct}
+              onPress={() => openToken(r.token.address)}
             />
           ))}
+          <Tappable style={styles.more} accessibilityRole="link" onPress={() => router.push('/discover')}>
+            <Text variant="bodyStrong">All trending ›</Text>
+          </Tappable>
         </View>
       )}
     </QueryView>
   );
 }
 
-function Trending() {
-  const trending = useTrending();
+// Tokenized stocks (xStocks) on Solana. Each opens its token page.
+function Stocks() {
+  const q = useMarket();
+  const open = (r: MarketRow) => r.mint && openToken(r.mint);
   return (
-    <QueryView query={trending} loading={null}>
+    <QueryView query={q} loading={<ListSkeleton count={5} />} isEmpty={(d) => d.length === 0}>
       {(rows) => (
         <View>
           {rows.map((r) => (
-            <TokenRow key={r.token.address} address={r.token.address} symbol={r.token.symbol} sub={r.token.name} image={r.token.imageUrl} value={r.priceUsd === null ? '—' : formatUsd(r.priceUsd)} pct={r.change24hPct} />
+            <TokenRow
+              key={r.id}
+              symbol={r.symbol}
+              image={r.imageUrl}
+              sub={r.name}
+              value={r.priceUsd !== null ? formatUsd(r.priceUsd) : '—'}
+              pct={r.change24hPct}
+              spark={r.spark}
+              onPress={() => open(r)}
+            />
           ))}
         </View>
       )}
@@ -194,9 +231,10 @@ function Watchlist() {
 
 const styles = StyleSheet.create({
   top: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', height: 40 },
-  iconBtn: { width: 36, height: 36, borderRadius: 18, backgroundColor: color.bg.surface, alignItems: 'center', justifyContent: 'center' },
+  iconBtn: { width: 36, height: 36, backgroundColor: color.bg.surface, alignItems: 'center', justifyContent: 'center' },
   balance: { fontFamily: 'Switzer-Light', fontSize: 48, lineHeight: 54, letterSpacing: -1.2, color: color.text.primary, fontVariant: ['tabular-nums'] },
   changeRow: { flexDirection: 'row', alignItems: 'center', gap: space[2], marginTop: -space[1] },
   listTabs: { marginTop: space[2], borderBottomWidth: 1, borderBottomColor: color.border.hairline, paddingBottom: space[3] },
+  more: { paddingVertical: space[3], alignItems: 'center' },
   row: { flexDirection: 'row', alignItems: 'center', gap: space[3], paddingVertical: space[3] },
 });

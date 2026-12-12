@@ -653,7 +653,6 @@ const styles = StyleSheet.create({
   iconBtn: {
     width: 40,
     height: 40,
-    borderRadius: 20,
     backgroundColor: color.bg.surface,
     borderWidth: 1,
     borderColor: color.border.hairline,

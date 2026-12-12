@@ -46,8 +46,8 @@ export const color = scheme === 'light' ? light : dark;
 
 export const space = { 0: 0, 1: 4, 2: 8, 3: 12, 4: 16, 5: 20, 6: 24, 8: 32, 10: 40, 12: 48 } as const;
 
-// Square edges on cards, tiles and inputs; pill stays for buttons and the nav.
-export const radius = { sm: 0, md: 0, lg: 0, xl: 0, pill: 999 } as const;
+// Square edges everywhere: cards, buttons, inputs, nav.
+export const radius = { sm: 0, md: 0, lg: 0, xl: 0, pill: 0 } as const;
 
 // Gap between the status bar and a screen's first row.
 export const screenTop = 16;

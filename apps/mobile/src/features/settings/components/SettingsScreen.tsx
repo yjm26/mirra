@@ -2,11 +2,12 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import { router } from 'expo-router';
 import { useQueryClient } from '@tanstack/react-query';
 import { useSession } from '@/features/session';
-import { Button, Card, Divider, Header, Screen, Text } from '@/shared/ui';
+import { Button, Card, Divider, Screen, Text } from '@/shared/ui';
 import { DEV_STATES, useDevState } from '@/shared/lib/devState';
 import { shortAddress } from '@/shared/lib/format';
 import { color, radius, space } from '@/shared/theme';
 import { useNotificationPermission } from '../useNotificationPermission';
+import { MyHoldings } from './MyHoldings';
 
 const THRESHOLDS = [100, 1000, 10000] as const;
 const QUICK = [25, 50, 100, 250] as const;
@@ -37,6 +38,8 @@ export function SettingsScreen() {
           <Button label="Connect wallet" onPress={() => router.push('/connect')} />
         )}
       </Card>
+
+      {walletAddress ? <MyHoldings wallet={walletAddress} /> : null}
 
       <Card>
         <Text variant="label" tone="muted">

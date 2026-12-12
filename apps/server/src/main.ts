@@ -10,6 +10,7 @@ import { taggedHolders } from './market/holders.ts';
 import { safety } from './market/safety.ts';
 import { periodBoard } from './market/periodPnl.ts';
 import { richTrending } from './trend/trending.ts';
+import { stocks } from './market/markets.ts';
 import { registerDevice, startWatcher } from './alerts/push.ts';
 import { multiFeed, walletFeed, walletProfile, walletToken } from './wallets/profile.ts';
 import { relatedWallets } from './wallets/related.ts';
@@ -67,6 +68,9 @@ get('/feed', async ({ query }) => {
   return multiFeed(db, [...new Set([...given, ...top])].slice(0, 30));
 });
 get('/top-trades', async () => topTrades());
+get('/markets/stocks', async () => stocks());
+// The coin list behind stock mints is big: load it once at start.
+void stocks().catch((e: Error) => console.warn('stocks warm', e.message));
 // Phone registers its Expo push token with the wallets it follows.
 post('/devices', async ({ body }) => registerDevice(db, body));
 startWatcher(db);
