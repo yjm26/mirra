@@ -388,16 +388,18 @@ function TokenRow({ t, i }: { t: WalletProfile['topTokens'][number]; i: number }
 
 export function HoldingRow({ h, i }: { h: WalletProfile['holdings'][number]; i: number }) {
   return (
-    <Animated.View entering={motion.enterUp(i)} style={styles.row}>
-      <TokenBadge symbol={h.token.symbol} size={40} />
-      <View style={styles.rowMid}>
-        <Text variant="bodyStrong">{h.token.symbol}</Text>
-        <Text variant="caption" tone="muted">
-          {formatCount(h.amount)}
-          {h.supplyPct !== null ? ` · ${formatPct(h.supplyPct, 2)} of supply` : ''}
-        </Text>
-      </View>
-      <Text variant="numberSm">{formatUsd(h.valueUsd)}</Text>
+    <Animated.View entering={motion.enterUp(i)}>
+      <Tappable style={styles.row} onPress={() => router.push({ pathname: '/token/[address]', params: { address: h.token.address } })} accessibilityRole="link" accessibilityLabel={`Open ${h.token.symbol}`}>
+        <TokenBadge symbol={h.token.symbol} imageUrl={h.token.imageUrl} size={40} />
+        <View style={styles.rowMid}>
+          <Text variant="bodyStrong">{h.token.symbol}</Text>
+          <Text variant="caption" tone="muted">
+            {formatCount(h.amount)} {h.token.symbol}
+            {h.supplyPct !== null && h.supplyPct >= 0.0005 ? ` · ${formatPct(h.supplyPct, 2)} of supply` : ''}
+          </Text>
+        </View>
+        <Text variant="numberSm">{formatUsd(h.valueUsd)}</Text>
+      </Tappable>
     </Animated.View>
   );
 }
@@ -424,11 +426,13 @@ export function FeedList({ address }: { address: string }) {
 
 function TradeRow({ a, i }: { a: WalletTrade; i: number }) {
   const buy = a.side === 'buy';
-  const paid = a.quote === 'SOL' ? `${formatCount(a.quoteAmount)} SOL` : formatUsd(a.quoteAmount);
+  // Sub line shows what the dollar figure doesn't: token amount, or SOL paid.
+  const paid = a.quote === 'SOL' ? `${formatCount(a.quoteAmount)} SOL` : `${formatCount(a.amount)} ${a.token.symbol}`;
   return (
-    <Animated.View entering={motion.enterUp(Math.min(i, 8))} style={styles.row}>
+    <Animated.View entering={motion.enterUp(Math.min(i, 8))}>
+      <Tappable style={styles.row} onPress={() => router.push({ pathname: '/token/[address]', params: { address: a.token.address } })} accessibilityRole="link" accessibilityLabel={`${buy ? 'Bought' : 'Sold'} ${a.token.symbol}`}>
       <View>
-        <TokenBadge symbol={a.token.symbol} size={40} />
+        <TokenBadge symbol={a.token.symbol} imageUrl={a.token.imageUrl} size={40} />
         <View style={[styles.side, { backgroundColor: buy ? color.pnl.up : color.pnl.down }]} />
       </View>
       <View style={styles.rowMid}>
@@ -445,6 +449,7 @@ function TradeRow({ a, i }: { a: WalletTrade; i: number }) {
           {a.holdPct === null ? (buy ? '' : 'Sold all') : `Holds ${formatPct(a.holdPct, 2)}`}
         </Text>
       </View>
+      </Tappable>
     </Animated.View>
   );
 }

@@ -9,14 +9,29 @@ const headers = { 'x-cg-pro-api-key': config.cgKey, accept: 'application/json' }
 const cg = <T>(path: string) => getJson<T>(`${config.cgBase}/onchain/networks/${NET}${path}`, { headers });
 
 // Small TTL cache that also shares in-flight requests.
-const cache = new Map<string, { at: number; p: Promise<unknown> }>();
+const cache = new Map<string, { at: number; p: Promise<unknown>; done?: boolean }>();
+// In-memory cache. Once a value exists, an expired hit returns it at once and refreshes behind.
 export function cached<T>(key: string, ttlMs: number, fn: () => Promise<T>): Promise<T> {
   const hit = cache.get(key);
   if (hit && Date.now() - hit.at < ttlMs) return hit.p as Promise<T>;
-  const p = fn().catch((e: unknown) => {
-    cache.delete(key);
-    throw e;
-  });
+  const p = fn().then(
+    (v) => {
+      cache.set(key, { at: Date.now(), p: Promise.resolve(v), done: true });
+      return v;
+    },
+    (e: unknown) => {
+      if (cache.get(key)?.p === p) {
+        if (hit?.done) cache.set(key, hit);
+        else cache.delete(key);
+      }
+      throw e;
+    },
+  );
+  if (hit?.done) {
+    cache.set(key, { ...hit, at: Date.now() });
+    p.catch(() => {});
+    return hit.p as Promise<T>;
+  }
   cache.set(key, { at: Date.now(), p });
   return p;
 }
