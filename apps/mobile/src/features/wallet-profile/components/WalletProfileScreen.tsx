@@ -39,6 +39,7 @@ import { knownName } from '../mock';
 import type { ProfileRange, RelatedWallets, WalletProfile, WalletTrade } from '../schema';
 
 const RANGES = [
+  { value: '24h', label: '24h' },
   { value: '7d', label: '7d' },
   { value: '30d', label: '30d' },
 ] as const;

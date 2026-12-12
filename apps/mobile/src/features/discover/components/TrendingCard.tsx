@@ -27,6 +27,8 @@ function Stat({ label, value, tone }: { label: string; value: string; tone?: 'up
 export function TrendingCard({ t, window, onPress }: { t: RichToken; window: string; onPress: () => void }) {
   const change = t.win.changePct;
   const buyers = t.win.tx?.buyers ?? 0;
+  const tx = t.win.tx ?? t.tx24;
+  const vol = t.win.volumeUsd ?? t.volume24hUsd;
   return (
     <Tappable onPress={onPress} accessibilityRole="button" accessibilityLabel={`Open ${t.token.name}`} style={styles.card} hoverColor={color.bg.raised}>
       <View style={styles.top}>
@@ -70,6 +72,12 @@ export function TrendingCard({ t, window, onPress }: { t: RichToken; window: str
         <Stat label="Smart" value={t.smartWallets !== null ? String(t.smartWallets) : '…'} />
         <Stat label="Fresh" value={t.freshPct !== null ? formatPct(t.freshPct) : '…'} />
         <Stat label="Liquidity" value={t.liquidityUsd !== null ? formatUsd(t.liquidityUsd, true) : '–'} />
+      </View>
+      <View style={styles.stats}>
+        <Stat label="Volume" value={vol !== null ? formatUsd(vol, true) : '–'} />
+        <Stat label="Buys" tone="up" value={tx ? formatCount(tx.buys) : '–'} />
+        <Stat label="Sells" tone="down" value={tx ? formatCount(tx.sells) : '–'} />
+        <Stat label="Top 10" value={t.top10Pct !== null ? `${t.top10Pct.toFixed(1)}%` : '–'} />
       </View>
     </Tappable>
   );

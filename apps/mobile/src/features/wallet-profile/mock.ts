@@ -99,7 +99,7 @@ export function mockProfile(address: string, now = Date.now()): WalletProfile {
     tags: [...TAGS].sort(() => r() - 0.5).slice(0, 2 + Math.floor(r() * 2)),
     copyScore: Math.round(10 + r() * 85),
     avgHoldMins: Math.round(4 + r() * 600),
-    stats: { '7d': range(0.24, 7), '30d': range(1, 30) },
+    stats: { '24h': range(0.04, 1), '7d': range(0.24, 7), '30d': range(1, 30) },
     topTokens,
     holdings,
   };

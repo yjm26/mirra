@@ -1,7 +1,7 @@
 import type { Swap } from './parse.ts';
 import { median, type Position } from './positions.ts';
 
-export type RangeKey = '7d' | '30d';
+export type RangeKey = '24h' | '7d' | '30d';
 export type RangeStats = {
   realizedUsd: number;
   roi: number | null;

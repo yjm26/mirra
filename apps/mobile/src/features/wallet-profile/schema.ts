@@ -29,7 +29,7 @@ export const WalletProfile = z.object({
   tags: z.array(Tag),
   copyScore: z.number().nullable(),
   avgHoldMins: z.number().nullable(),
-  stats: z.object({ '7d': RangeStats, '30d': RangeStats }),
+  stats: z.object({ '24h': RangeStats, '7d': RangeStats, '30d': RangeStats }),
   topTokens: z.array(z.object({ token: Token, pnlUsd: z.number(), roi: z.number().nullable(), unrealizedUsd: z.number(), open: z.boolean() })),
   holdings: z.array(z.object({ token: Token, amount: z.number(), valueUsd: z.number(), supplyPct: z.number().nullable() })),
 });
@@ -59,4 +59,4 @@ export const Related = z.object({
 export type WalletProfile = z.infer<typeof WalletProfile>;
 export type WalletTrade = z.infer<typeof WalletTrade>;
 export type RelatedWallets = z.infer<typeof Related>;
-export type ProfileRange = '7d' | '30d';
+export type ProfileRange = '24h' | '7d' | '30d';
