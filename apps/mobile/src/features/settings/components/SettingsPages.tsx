@@ -17,7 +17,7 @@ function Choice<T extends number | string>({ value, options, label, onChange }: 
         const on = v === value;
         return (
           <Pressable key={String(v)} accessibilityRole="radio" accessibilityState={{ checked: on }} onPress={() => onChange(v)} style={[styles.segItem, on && styles.segOn]}>
-            <Text variant="numberSm" tone={on ? 'inverse' : 'secondary'}>
+            <Text variant="numberSm" style={{ color: on ? color.accent.on : color.text.secondary }}>
               {label(v)}
             </Text>
           </Pressable>
@@ -149,7 +149,7 @@ export function DeveloperSettings() {
               accessibilityRole="radio"
               accessibilityState={{ checked: dev.state === s }}
             >
-              <Text variant="caption" tone={dev.state === s ? 'inverse' : 'secondary'}>
+              <Text variant="caption" style={{ color: dev.state === s ? color.accent.on : color.text.secondary }}>
                 {s}
               </Text>
             </Pressable>
@@ -173,7 +173,7 @@ const styles = StyleSheet.create({
   line: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   seg: { flexDirection: 'row', backgroundColor: color.bg.raised, padding: 4 },
   segItem: { flex: 1, minHeight: 40, alignItems: 'center', justifyContent: 'center' },
-  segOn: { backgroundColor: color.bg.inverse },
+  segOn: { backgroundColor: color.accent.fill },
   wrap: { flexDirection: 'row', flexWrap: 'wrap', gap: space[2] },
   chip: { paddingHorizontal: space[3], paddingVertical: space[2], backgroundColor: color.bg.raised },
   input: { minHeight: 48, paddingHorizontal: space[3], backgroundColor: color.bg.surface, borderWidth: 1, borderColor: color.border.hairline, color: color.text.primary, fontFamily: fontFamily.regular, fontSize: 16 },

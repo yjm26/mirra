@@ -26,6 +26,8 @@ const TABS: Record<string, { label: string; icon: keyof typeof ICONS }> = {
 };
 
 const ICON = 28;
+// Clay renders read on light grounds; dark palettes tint them flat.
+const tint = (on: boolean) => (color.dark ? { tintColor: on ? color.accent.fill : color.text.muted } : null);
 
 function NavIcon({ name, on }: { name: keyof typeof ICONS; on: boolean }) {
   const t = useSharedValue(on ? 1 : 0);
@@ -37,10 +39,10 @@ function NavIcon({ name, on }: { name: keyof typeof ICONS; on: boolean }) {
   return (
     <View style={styles.icon}>
       <Animated.View style={[StyleSheet.absoluteFill, idleStyle]}>
-        <Image source={ICONS[name].idle} style={styles.img} />
+        <Image source={ICONS[name].idle} style={[styles.img, tint(false)]} />
       </Animated.View>
       <Animated.View style={[StyleSheet.absoluteFill, activeStyle]}>
-        <Image source={ICONS[name].active} style={styles.img} />
+        <Image source={ICONS[name].active} style={[styles.img, tint(true)]} />
       </Animated.View>
     </View>
   );
@@ -75,7 +77,7 @@ export function TabBar({ state, navigateToTab }: BottomTabBarProps) {
         })}
       </View>
       <Pressable style={styles.search} onPress={() => router.push('/discover')} accessibilityRole="button" accessibilityLabel="Search tokens and wallets">
-        <Image source={ICONS.search.idle} style={styles.img} />
+        <Image source={ICONS.search.idle} style={[styles.img, tint(false)]} />
       </Pressable>
     </View>
   );
@@ -92,10 +94,12 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     paddingHorizontal: 6,
     backgroundColor: color.bg.surface,
+    borderWidth: 1,
+    borderColor: color.border.hairline,
   },
   item: { width: 48, height: 48, alignItems: 'center', justifyContent: 'center' },
-  itemOn: { backgroundColor: color.bg.raised },
+  itemOn: { backgroundColor: color.accent.soft },
   icon: { width: ICON, height: ICON },
   img: { width: ICON, height: ICON },
-  search: { width: SIZE, height: SIZE, backgroundColor: color.bg.surface, alignItems: 'center', justifyContent: 'center' },
+  search: { width: SIZE, height: SIZE, backgroundColor: color.bg.surface, borderWidth: 1, borderColor: color.border.hairline, alignItems: 'center', justifyContent: 'center' },
 });

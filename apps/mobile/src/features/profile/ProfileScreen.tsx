@@ -48,7 +48,7 @@ export function ProfileScreen() {
         <Pressable onPress={() => router.push('/settings/account')} accessibilityRole="button" accessibilityLabel="Edit profile" style={{ alignSelf: 'flex-start' }}>
           <Avatar seed={walletAddress ?? name} size={76} />
           <View style={styles.edit}>
-            <Pencil size={12} color={color.text.inverse} strokeWidth={2} />
+            <Pencil size={12} color={color.accent.on} strokeWidth={2} />
           </View>
         </Pressable>
         <View style={{ gap: 2 }}>
@@ -159,7 +159,7 @@ function Meta({ icon: Icon, label }: { icon: typeof Clock; label: string }) {
 const styles = StyleSheet.create({
   topBar: { flexDirection: 'row', justifyContent: 'flex-end', gap: space[2] },
   round: { width: 40, height: 40, alignItems: 'center', justifyContent: 'center', backgroundColor: color.bg.surface, borderWidth: 1, borderColor: color.border.hairline },
-  edit: { position: 'absolute', right: -2, bottom: -2, width: 24, height: 24, alignItems: 'center', justifyContent: 'center', backgroundColor: color.bg.inverse, borderWidth: 2, borderColor: color.bg.base },
+  edit: { position: 'absolute', right: -2, bottom: -2, width: 24, height: 24, alignItems: 'center', justifyContent: 'center', backgroundColor: color.accent.fill, borderWidth: 2, borderColor: color.bg.base },
   inline: { flexDirection: 'row', alignItems: 'center', gap: space[1] },
   meta: { flexDirection: 'row', flexWrap: 'wrap', gap: space[4] },
   rule: { height: 1, backgroundColor: color.border.hairline },

@@ -12,12 +12,12 @@
   .phone { position: relative; width: 390px; height: 844px; border-radius: 56px; background: #050607; padding: 12px; box-shadow: 0 0 0 2px #2a2e33 inset; }
   .screen { position: relative; width: 390px; height: 844px; border-radius: 46px; overflow: hidden; background: #FFFFFF; }
   iframe { border: 0; width: 390px; height: 844px; display: block; }
-  .bar { position: absolute; top: 0; left: 0; right: 0; height: 54px; display: flex; align-items: center; justify-content: space-between; padding: 6px 34px 0 44px; color: #111418; font-weight: 600; font-size: 16px; pointer-events: none; z-index: 2; }
+  .bar { position: absolute; top: 0; left: 0; right: 0; height: 54px; display: flex; align-items: center; justify-content: space-between; padding: 6px 34px 0 44px; color: #fff; mix-blend-mode: difference; font-weight: 600; font-size: 16px; pointer-events: none; z-index: 2; }
   .island { position: absolute; top: 11px; left: 50%; transform: translateX(-50%); width: 122px; height: 35px; border-radius: 20px; background: #000; z-index: 3; }
   .icons { display: flex; gap: 6px; align-items: center; }
-  .batt { width: 24px; height: 12px; border: 1.5px solid #111418; border-radius: 4px; position: relative; opacity: .9; }
-  .batt::after { content: ''; position: absolute; inset: 1.5px; right: 5px; background: #111418; border-radius: 1.5px; }
-  .home { position: absolute; bottom: 8px; left: 50%; transform: translateX(-50%); width: 134px; height: 5px; border-radius: 3px; background: #111418; opacity: .85; z-index: 2; pointer-events: none; }
+  .batt { width: 24px; height: 12px; border: 1.5px solid currentColor; border-radius: 4px; position: relative; opacity: .9; }
+  .batt::after { content: ''; position: absolute; inset: 1.5px; right: 5px; background: currentColor; border-radius: 1.5px; }
+  .home { position: absolute; bottom: 8px; left: 50%; transform: translateX(-50%); width: 134px; height: 5px; border-radius: 3px; background: #fff; mix-blend-mode: difference; opacity: .85; z-index: 2; pointer-events: none; }
 </style>
 </head>
 <body>
@@ -31,8 +31,8 @@
     const wrap = document.createElement('div');
     wrap.innerHTML = `<div class="cap">${p}</div><div class="phone"><div class="screen">
       <div class="bar"><span>9:41</span><span class="icons">
-        <svg width="18" height="12" viewBox="0 0 18 12" fill="#111418"><rect x="0" y="8" width="3" height="4" rx="1"/><rect x="5" y="5.5" width="3" height="6.5" rx="1"/><rect x="10" y="3" width="3" height="9" rx="1"/><rect x="15" y="0" width="3" height="12" rx="1"/></svg>
-        <svg width="16" height="12" viewBox="0 0 16 12" fill="#111418"><path d="M8 2.5c2.3 0 4.4.9 6 2.4l1.4-1.5A10.6 10.6 0 0 0 8 .4 10.6 10.6 0 0 0 .6 3.4L2 4.9a8.6 8.6 0 0 1 6-2.4Zm0 4c1.2 0 2.3.4 3.2 1.2l1.4-1.5A6.6 6.6 0 0 0 8 4.4a6.6 6.6 0 0 0-4.6 1.8l1.4 1.5C5.7 6.9 6.8 6.5 8 6.5Zm0 4 2-2.1a2.9 2.9 0 0 0-4 0Z"/></svg>
+        <svg width="18" height="12" viewBox="0 0 18 12" fill="currentColor"><rect x="0" y="8" width="3" height="4" rx="1"/><rect x="5" y="5.5" width="3" height="6.5" rx="1"/><rect x="10" y="3" width="3" height="9" rx="1"/><rect x="15" y="0" width="3" height="12" rx="1"/></svg>
+        <svg width="16" height="12" viewBox="0 0 16 12" fill="currentColor"><path d="M8 2.5c2.3 0 4.4.9 6 2.4l1.4-1.5A10.6 10.6 0 0 0 8 .4 10.6 10.6 0 0 0 .6 3.4L2 4.9a8.6 8.6 0 0 1 6-2.4Zm0 4c1.2 0 2.3.4 3.2 1.2l1.4-1.5A6.6 6.6 0 0 0 8 4.4a6.6 6.6 0 0 0-4.6 1.8l1.4 1.5C5.7 6.9 6.8 6.5 8 6.5Zm0 4 2-2.1a2.9 2.9 0 0 0-4 0Z"/></svg>
         <span class="batt"></span></span></div>
       <div class="island"></div>
       <iframe src="${p}${sep}frame=1"></iframe>

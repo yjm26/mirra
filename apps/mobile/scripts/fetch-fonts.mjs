@@ -5,7 +5,7 @@ import { existsSync, mkdirSync, copyFileSync, mkdtempSync, writeFileSync } from 
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-const WANT = ['Switzer-Light.ttf', 'Switzer-Regular.ttf', 'Switzer-Medium.ttf'];
+const WANT = ['Switzer-Light.ttf', 'Switzer-Regular.ttf', 'Switzer-Medium.ttf', 'Switzer-Semibold.ttf'];
 const out = join(import.meta.dirname, '..', 'assets', 'fonts');
 if (WANT.every((f) => existsSync(join(out, f)))) {
   console.log('Switzer already in assets/fonts');

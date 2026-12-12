@@ -26,7 +26,7 @@ export function TopTradeCard({ t }: { t: TopTrade }) {
             </Text>
           </View>
         </View>
-        <PnlText variant="number" value={t.pnlUsd} compact={Math.abs(t.pnlUsd) >= 100_000} numberOfLines={1} />
+        <PnlText variant="number" value={t.pnlUsd} compact={Math.abs(t.pnlUsd) >= 10_000} numberOfLines={1} />
       </View>
       <View style={[styles.row, styles.foot]}>
         <Avatar seed={t.traderAddress} size={20} />
