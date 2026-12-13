@@ -1,13 +1,15 @@
 import { useState } from 'react';
 import { Pressable, Share, StyleSheet, View } from 'react-native';
 import { router } from 'expo-router';
+import * as Clipboard from 'expo-clipboard';
 import Svg, { Path } from 'react-native-svg';
-import { ArrowLeftRight, CalendarDays, Clock, History, Pencil, Settings, Share as ShareIcon } from 'lucide-react-native';
+import { ArrowLeftRight, CalendarDays, Clock, Copy, History, Settings, Share as ShareIcon } from 'lucide-react-native';
 import { useSession } from '@/features/session';
+import { useShareCard } from '@/features/token';
 import { FeedList, HoldingRow, useWalletProfile } from '@/features/wallet-profile';
-import { formatCount, formatDuration, formatSignedPct, formatUsd } from '@/shared/lib/format';
-import { color, hitSlop, space, radius } from '@/shared/theme';
-import { Avatar, Button, CoinGeckoCredit, EmptyState, LineChart, Screen, Segmented, Skeleton, Tabs, Text } from '@/shared/ui';
+import { formatCount, formatDuration, formatPct, formatSignedPct, formatUsd, shortAddress } from '@/shared/lib/format';
+import { color, fontFamily, hitSlop, radius, space } from '@/shared/theme';
+import { Avatar, Button, CoinGeckoCredit, EmptyState, LineChart, Screen, Segmented, Skeleton, Tabs, Text, toast } from '@/shared/ui';
 import { openWallet } from '@/features/wallet-profile/open';
 
 const RANGES = [
@@ -31,12 +33,29 @@ export function ProfileScreen() {
   const value = p?.portfolioUsd ?? 0;
   const [whole, cents] = formatUsd(value).split('.');
   const pt = at !== null && s ? s.series[at] : undefined;
-  const name = username ?? 'Guest';
+  const openShare = useShareCard((x) => x.open);
+  const displayName = walletAddress ? shortAddress(walletAddress) : 'Your wallet';
+
+  const shareMe = () => {
+    if (walletAddress && s) {
+      openShare({
+        wallet: walletAddress,
+        token: null,
+        title: shortAddress(walletAddress),
+        pnlUsd: s.realizedUsd,
+        roi: s.roi,
+        sub: `${range === 'all' ? 'All-time' : range} realized${s.winRate !== null ? ` · ${formatPct(s.winRate)} win` : ''}`,
+      });
+      return;
+    }
+    void Share.share({ message: `Mirra${walletAddress ? `: ${walletAddress}` : ''}` }).catch(() => {});
+    toast.ok('Connect wallet to share PnL card');
+  };
 
   return (
     <Screen>
       <View style={styles.topBar}>
-        <Round label="Share profile" onPress={() => void Share.share({ message: `${name} on Mirra${walletAddress ? `: ${walletAddress}` : ''}` }).catch(() => {})}>
+        <Round label="Share profile" onPress={shareMe}>
           <ShareIcon size={18} color={color.text.primary} strokeWidth={1.75} />
         </Round>
         <Round label="Activity" onPress={() => setList('activity')}>
@@ -48,21 +67,32 @@ export function ProfileScreen() {
       </View>
 
       <View style={{ gap: space[3] }}>
-        <Pressable onPress={() => router.push('/settings/account')} accessibilityRole="button" accessibilityLabel="Edit profile" style={{ alignSelf: 'flex-start' }}>
-          <Avatar seed={walletAddress ?? name} size={76} />
-          <View style={styles.edit}>
-            <Pencil size={12} color={color.accent.on} strokeWidth={2} />
-          </View>
-        </Pressable>
+        <Avatar seed={walletAddress ?? 'mirra'} size={72} />
         <View style={{ gap: 2 }}>
           <Text variant="title" numberOfLines={1}>
-            {name}
+            {displayName}
           </Text>
-          <Text tone="muted">{username ? `@${username}` : 'Pick a username in settings'}</Text>
+          {walletAddress ? (
+            <Pressable
+              style={styles.inline}
+              hitSlop={hitSlop}
+              onPress={() => {
+                void Clipboard.setStringAsync(walletAddress).catch(() => {});
+                toast.ok('Address copied');
+              }}
+            >
+              <Text variant="caption" tone="muted">
+                Copy wallet address
+              </Text>
+              <Copy size={12} color={color.text.muted} strokeWidth={1.75} />
+            </Pressable>
+          ) : (
+            <Text tone="muted">Connect a Solana wallet to track your PnL</Text>
+          )}
         </View>
-        <Pressable onPress={() => router.push('/following')} accessibilityRole="link" style={styles.inline}>
+        <Pressable onPress={() => router.push('/tracker')} accessibilityRole="link" style={styles.inline}>
           <Text variant="bodyStrong">{followed.length}</Text>
-          <Text tone="muted">Following</Text>
+          <Text tone="muted">Tracked wallets</Text>
         </Pressable>
         <View style={styles.meta}>
           <Meta icon={Clock} label={p?.avgHoldMins != null ? `${formatDuration(p.avgHoldMins)} hold time` : 'No hold time'} />
@@ -75,30 +105,30 @@ export function ProfileScreen() {
 
       <View style={styles.hero}>
         <View style={styles.head}>
-          <Text style={[styles.big, { color: color.onInverse.primary }]}>
+          <Text style={styles.big}>
             {whole}
-            <Text style={[styles.big, { color: color.onInverse.muted }]}>.{cents}</Text>
+            <Text style={[styles.big, { color: color.text.muted }]}>.{cents}</Text>
           </Text>
-          <Segmented value={range} options={!p || p.stats.all ? RANGES : RANGES.slice(0, 3)} onChange={(r) => (setAt(null), setRange(r))} inverse />
+          <Segmented value={range} options={!p || p.stats.all ? RANGES : RANGES.slice(0, 3)} onChange={(r) => (setAt(null), setRange(r))} />
         </View>
         {walletAddress && q.isPending ? (
-          <Skeleton height={150} inverse />
+          <Skeleton height={150} />
         ) : s && s.series.length > 1 ? (
           <>
             <View style={styles.inline}>
               <HeroPnl value={pt ? pt.usd : s.realizedUsd} />
-              <Text variant="caption" tone="onInverseMuted">
+              <Text variant="caption" tone="muted">
                 realized {range}
                 {s.roi !== null && !pt ? ` · ${formatSignedPct(s.roi)}` : ''}
               </Text>
             </View>
-            <LineChart data={s.series.map((x) => x.usd)} height={150} onScrub={setAt} inverse />
+            <LineChart data={s.series.map((x) => x.usd)} height={150} onScrub={setAt} />
           </>
         ) : (
           <View style={styles.empty}>
-            <Text tone="onInverseMuted">--</Text>
-            <Wave inverse />
-            <Text tone="onInverseMuted" align="center">
+            <Text tone="muted">--</Text>
+            <Wave />
+            <Text tone="muted" align="center">
               No positions yet
             </Text>
           </View>
@@ -133,7 +163,7 @@ export function ProfileScreen() {
 // Flat line placeholder for an empty chart.
 function HeroPnl({ value }: { value: number }) {
   return (
-    <Text variant="numberSm" tone={value > 0 ? 'onInverseUp' : value < 0 ? 'onInverseDown' : 'onInverseMuted'}>
+    <Text variant="numberSm" tone={value > 0 ? 'up' : value < 0 ? 'down' : 'muted'}>
       {value > 0 ? '+' : value < 0 ? '−' : ''}
       {formatUsd(Math.abs(value))}
     </Text>
@@ -170,13 +200,13 @@ function Meta({ icon: Icon, label }: { icon: typeof Clock; label: string }) {
 
 const styles = StyleSheet.create({
   topBar: { flexDirection: 'row', justifyContent: 'flex-end', gap: space[2] },
-  hero: { backgroundColor: color.bg.inverse, borderRadius: radius.xl, padding: space[5], gap: space[2], overflow: 'hidden' },
-  round: { width: 40, height: 40, alignItems: 'center', justifyContent: 'center', backgroundColor: color.bg.surface, borderRadius: radius.pill },
+  hero: { backgroundColor: color.bg.surface, borderRadius: radius.xl, borderWidth: 1, borderColor: color.border.hairline, padding: space[5], gap: space[2], overflow: 'hidden' },
+  round: { width: 38, height: 38, alignItems: 'center', justifyContent: 'center', backgroundColor: color.bg.surface, borderWidth: 1, borderColor: color.border.hairline, borderRadius: radius.pill },
   edit: { position: 'absolute', right: -2, bottom: -2, width: 24, height: 24, alignItems: 'center', justifyContent: 'center', backgroundColor: color.accent.fill, borderWidth: 2, borderColor: color.bg.base, borderRadius: radius.pill },
   inline: { flexDirection: 'row', alignItems: 'center', gap: space[1] },
   meta: { flexDirection: 'row', flexWrap: 'wrap', gap: space[4] },
-  rule: { height: 1, backgroundColor: color.border.hairline },
+  rule: { height: StyleSheet.hairlineWidth, backgroundColor: color.border.hairline },
   head: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  big: { fontFamily: 'Switzer-Light', fontSize: 44, lineHeight: 50, letterSpacing: -1, color: color.text.primary, fontVariant: ['tabular-nums'] },
+  big: { fontFamily: fontFamily.display, fontSize: 36, lineHeight: 42, letterSpacing: -1.2, color: color.text.primary, fontVariant: ['tabular-nums'] },
   empty: { gap: space[2], paddingVertical: space[2] },
 });
