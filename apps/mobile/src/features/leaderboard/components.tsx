@@ -33,7 +33,6 @@ export function LeaderboardScreen() {
   return (
     <Screen refreshControl={refresh}>
       <View style={styles.head}>
-        <Text style={styles.title}>Leaderboard</Text>
         <View style={styles.periodRow} accessibilityRole="tablist">
           {PERIODS.map((p) => {
             const on = period === p.value
@@ -112,8 +111,7 @@ export function LeaderboardScreen() {
 }
 
 const styles = StyleSheet.create({
-  head: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: space[1] },
-  title: { fontFamily: fontFamily.display, fontSize: 22, lineHeight: 28, letterSpacing: -0.6, color: color.text.primary },
+  head: { flexDirection: 'row', alignItems: 'center', marginBottom: space[1] },
   periodRow: {
     flexDirection: 'row',
     alignItems: 'center',

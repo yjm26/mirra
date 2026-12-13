@@ -14,7 +14,7 @@ type TabKey = 'home' | 'leaderboard' | 'following' | 'tracker' | 'profile';
 
 const TABS: Record<string, { label: string; key: TabKey }> = {
   home: { label: 'Home', key: 'home' },
-  leaderboard: { label: 'Leaderboard', key: 'leaderboard' },
+  leaderboard: { label: 'Top traders', key: 'leaderboard' },
   following: { label: 'Feed', key: 'following' },
   tracker: { label: 'Tracker', key: 'tracker' },
   profile: { label: 'Profile', key: 'profile' },
@@ -154,7 +154,7 @@ function NavItem({ name, label, on, onPress }: { name: TabKey; label: string; on
   );
 }
 
-// Floating dark glass pill nav: Home · Leaderboard · Feed · Tracker · Profile + Search orb.
+// Floating dark glass pill nav: Home · Top traders · Feed · Tracker · Profile + Search orb.
 export function TabBar({ state, navigateToTab }: BottomTabBarProps) {
   const insets = useSafeAreaInsets();
   return (

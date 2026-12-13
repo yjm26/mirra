@@ -19,7 +19,7 @@ Built for **Long Tail: Seeker Mobile Apps with CoinGecko Data** (Superteam Earn,
 ## What it does
 
 ### Find wallets that win
-- Leaderboard of top traders (24h / 7d / 30d) and the biggest closed trades of the day on Home.
+- Top traders (24h / 7d / 30d) and the biggest closed trades of the day on Home.
 - Wallet profile: realized PnL, win rate, hold time, holdings, trade history, tags (Sniper, Bot, Whale, Seeker…) and a copy score.
 - Related wallets: who funded a wallet, its side wallets and where its SOL went.
 
@@ -64,7 +64,7 @@ All CoinGecko calls go through `apps/server`, so the API key never ships in the 
 | Token price chart | `/onchain/networks/solana/pools/{pool}/ohlcv/{timeframe}` |
 | Token search | `/onchain/search/pools` |
 | Top holders with PnL, holder tags | `/onchain/networks/solana/tokens/{address}/top_holders` |
-| Leaderboard, top trades | `/onchain/networks/solana/tokens/{address}/top_traders` |
+| Top traders, top trades | `/onchain/networks/solana/tokens/{address}/top_traders` |
 | Active traders for the For You feed, buy/sell pressure | `/onchain/networks/solana/pools/{pool}/trades` |
 | Whale and dev dump alerts (all pools of a coin) | `/onchain/networks/solana/tokens/{address}/trades` |
 | Wallet DEX trade history | `/onchain/networks/solana/wallets/{wallet}/trades` |
