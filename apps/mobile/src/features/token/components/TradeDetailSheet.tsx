@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { router } from 'expo-router';
 import { ChevronDown, ChevronUp } from 'lucide-react-native';
-import { useSession } from '@/features/session';
+import { TrackButton } from '@/features/session';
 import { formatCount, formatSignedPct, formatUsd, shortAddress, timeAgo } from '@/shared/lib/format';
 import { color, space, surface, radius } from '@/shared/theme';
 import { CoinGeckoCredit, Avatar, ErrorState, PnlText, Sheet, Skeleton, Tappable, Text, TokenBadge } from '@/shared/ui';
@@ -33,9 +33,7 @@ export function TradeDetailSheet() {
 function Body({ wallet, mint, onLeave }: { wallet: string; mint: string; onLeave: () => void }) {
   const q = useWalletToken(wallet, mint);
   const [showAll, setShowAll] = useState(false);
-  const { followed, toggleFollow } = useSession();
   const share = useShareCard((s) => s.open);
-  const isFollowed = followed.includes(wallet);
   const d = q.data;
   const p = d?.position;
   const go = (href: Parameters<typeof router.push>[0]) => {
@@ -51,11 +49,7 @@ function Body({ wallet, mint, onLeave }: { wallet: string; mint: string; onLeave
             <Avatar seed={wallet} size={32} />
             <Text variant="bodyStrong">{shortAddress(wallet)}</Text>
           </Tappable>
-          <Tappable style={[styles.follow, !isFollowed && styles.followOn]} accessibilityRole="button" accessibilityState={{ selected: isFollowed }} onPress={() => toggleFollow(wallet)}>
-            <Text variant="caption" style={{ fontWeight: '600', color: isFollowed ? color.text.primary : color.bg.base }}>
-              {isFollowed ? 'Tracking' : 'Track'}
-            </Text>
-          </Tappable>
+          <TrackButton address={wallet} />
         </View>
 
         {d ? (
@@ -129,9 +123,9 @@ function Body({ wallet, mint, onLeave }: { wallet: string; mint: string; onLeave
               </Text>
               {d.trades.length > FOLDED ? (showAll ? <ChevronUp size={16} color={color.text.muted} /> : <ChevronDown size={16} color={color.text.muted} />) : null}
             </Tappable>
-            <View style={{ gap: 2 }}>
-              {(showAll ? d.trades : d.trades.slice(0, FOLDED)).map((t) => (
-                <View key={t.id + t.side} style={styles.trade}>
+            <View style={styles.trades}>
+              {(showAll ? d.trades : d.trades.slice(0, FOLDED)).map((t, i) => (
+                <View key={t.id + t.side} style={[styles.trade, i > 0 && styles.tradeLine]}>
                   <Text variant="caption" tone={t.side === 'buy' ? 'up' : 'down'} style={{ width: 44 }}>
                     {t.side === 'buy' ? 'Buy' : 'Sell'}
                   </Text>
@@ -158,11 +152,11 @@ const styles = StyleSheet.create({
   fold: { flexDirection: 'row', alignItems: 'center', gap: space[1], alignSelf: 'flex-start', paddingVertical: space[1] },
   content: { paddingHorizontal: space[5], gap: space[5] },
   row: { flexDirection: 'row', alignItems: 'center', gap: space[3] },
-  follow: { paddingHorizontal: space[4], paddingVertical: space[2], backgroundColor: color.bg.surface, borderRadius: radius.pill },
-  followOn: { backgroundColor: color.text.primary },
   big: { fontSize: 26, lineHeight: 32 },
   posTop: { flexDirection: 'row', padding: space[4], gap: space[3] },
   posFoot: { flexDirection: 'row', justifyContent: 'space-between', paddingHorizontal: space[4], paddingVertical: space[3], borderTopWidth: 2, borderTopColor: color.bg.base },
   share: { alignItems: 'center', paddingVertical: space[3], borderTopWidth: 2, borderTopColor: color.bg.base },
-  trade: { flexDirection: 'row', alignItems: 'center', gap: space[3], paddingHorizontal: space[4], paddingVertical: space[3], backgroundColor: color.bg.surface, borderRadius: radius.lg, overflow: 'hidden' },
+  trades: { backgroundColor: color.bg.surface, borderRadius: radius.lg, overflow: 'hidden' },
+  trade: { flexDirection: 'row', alignItems: 'center', gap: space[3], paddingHorizontal: space[4], paddingVertical: space[3] },
+  tradeLine: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: color.border.hairline, marginLeft: space[4], paddingLeft: 0 },
 });

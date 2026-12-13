@@ -4,7 +4,7 @@ import Animated from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
 import { ChevronLeft } from 'lucide-react-native';
-import { useSession } from '@/features/session';
+import { TrackButton } from '@/features/session';
 import { shortAddress } from '@/shared/lib/format';
 import { color, motion, screenTop, space, radius } from '@/shared/theme';
 import { CoinGeckoCredit, Button, EmptyState, ErrorState, Header, PnlText, Segmented, Skeleton, Tappable, Text, TokenBadge, usePullRefresh } from '@/shared/ui';
@@ -44,7 +44,6 @@ export function TokenScreen({ address }: { address: string }) {
   const info = useTokenInfo(address);
   const holders = useTaggedHolders(address);
   const refresh = usePullRefresh([['token', address]]);
-  const { followed, toggleFollow } = useSession();
   const t = info.data;
   const [group, setGroup] = useState<Group>('top10');
   const list = holders.data?.holders ?? [];
@@ -115,18 +114,17 @@ export function TokenScreen({ address }: { address: string }) {
             <>
               <Segmented value={group} options={groupOptions(holders.data.summary, !!holders.data.launch)} onChange={setGroup} />
               <HolderNote data={holders.data} />
-              <View style={{ gap: 2 }}>
+              <View style={styles.holders}>
                 {shown.length === 0 ? (
-                  <Text tone="muted" style={{ paddingVertical: space[3] }}>
+                  <Text tone="muted" style={{ padding: space[3] }}>
                     No {GROUP_NAMES[group]} among the top 20 holders.
                   </Text>
                 ) : null}
                 {shown.map((h, i) => {
                   const pnl = h.realizedPnlUsd === null ? null : h.realizedPnlUsd + (h.unrealizedPnlUsd ?? 0);
                   const isPool = h.tags.some((x) => x.id === 'pool');
-                  const isFollowed = followed.includes(h.address);
                   return (
-                    <Animated.View key={h.address} entering={motion.enterUp(Math.min(i, 8))} style={styles.holder}>
+                    <Animated.View key={h.address} entering={motion.enterUp(Math.min(i, 8))} style={[styles.holder, i > 0 && styles.holderLine]}>
                       <Tappable
                         style={styles.holderMain}
                         hoverColor={color.bg.raised}
@@ -154,18 +152,9 @@ export function TokenScreen({ address }: { address: string }) {
                         {pnl !== null && !isPool ? <PnlText variant="numberSm" value={pnl} compact /> : null}
                       </Tappable>
                       {isPool ? null : (
-                        <Tappable
-                          style={styles.follow}
-                          hoverColor={color.bg.raised}
-                          accessibilityRole="button"
-                          accessibilityState={{ selected: isFollowed }}
-                          accessibilityLabel={isFollowed ? 'Stop tracking' : 'Track'}
-                          onPress={() => toggleFollow(h.address)}
-                        >
-                          <Text variant="caption" tone={isFollowed ? 'muted' : 'primary'} style={{ fontWeight: '600' }}>
-                            {isFollowed ? 'Tracking' : 'Track'}
-                          </Text>
-                        </Tappable>
+                        <View style={styles.follow}>
+                          <TrackButton address={h.address} />
+                        </View>
                       )}
                     </Animated.View>
                   );
@@ -186,8 +175,10 @@ const styles = StyleSheet.create({
   content: { paddingHorizontal: space[5], gap: space[5] },
   back: { width: 36, height: 36, alignItems: 'center', justifyContent: 'center', marginLeft: -space[2] },
   ident: { flexDirection: 'row', alignItems: 'center', gap: space[3] },
-  holder: { flexDirection: 'row', backgroundColor: color.bg.surface, borderRadius: radius.lg, overflow: 'hidden' },
+  holders: { backgroundColor: color.bg.surface, borderRadius: radius.lg, overflow: 'hidden' },
+  holder: { flexDirection: 'row' },
+  holderLine: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: color.border.hairline },
   holderMain: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: space[3], padding: space[3] },
   tags: { flexDirection: 'row', alignItems: 'center', gap: space[2], flexWrap: 'wrap' },
-  follow: { justifyContent: 'center', paddingHorizontal: space[4], borderLeftWidth: 2, borderLeftColor: color.bg.base },
+  follow: { justifyContent: 'center', paddingRight: space[3] },
 });

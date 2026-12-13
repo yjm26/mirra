@@ -3,12 +3,10 @@ import { color, space, radius } from '@/shared/theme';
 import { Text } from '@/shared/ui';
 import type { HolderTag, TaggedHolders } from '../api';
 
-const tone = (id: HolderTag['id']) => (id === 'sniper' || id === 'insider' || id === 'dev' ? 'down' : id === 'early' ? 'up' : 'secondary');
-
 export function TagChip({ tag }: { tag: HolderTag }) {
   return (
     <View style={styles.chip} accessibilityLabel={`${tag.label}: ${tag.reason}`}>
-      <Text variant="caption" tone={tone(tag.id)} style={styles.chipText}>
+      <Text variant="caption" tone="secondary" style={styles.chipText}>
         {tag.label}
       </Text>
     </View>
@@ -32,7 +30,7 @@ export function HolderNote({ data }: { data: TaggedHolders }) {
 }
 
 const styles = StyleSheet.create({
-  chip: { paddingHorizontal: 6, paddingVertical: 1, backgroundColor: color.bg.base },
+  chip: { paddingHorizontal: 7, paddingVertical: 1, borderRadius: radius.pill, backgroundColor: color.bg.raised },
   chipText: { fontSize: 11, lineHeight: 16 },
   grid: { flexDirection: 'row', gap: 2, backgroundColor: color.bg.base },
   cell: { flex: 1, gap: 2, padding: space[3], backgroundColor: color.bg.surface, borderRadius: radius.md },

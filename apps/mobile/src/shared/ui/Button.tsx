@@ -57,9 +57,9 @@ export function Button({ label, variant = 'primary', loading, icon, full, size =
 
 const variants: Record<Variant, { box: object; text: string }> = {
   primary: { box: { backgroundColor: color.accent.fill }, text: color.accent.on },
-  secondary: { box: { borderWidth: 1, borderColor: color.border.strong }, text: color.text.primary },
+  secondary: { box: { backgroundColor: color.bg.raised }, text: color.text.primary },
   ghost: { box: {}, text: color.text.secondary },
-  danger: { box: { borderWidth: 1, borderColor: color.pnl.down }, text: color.pnl.down },
+  danger: { box: { backgroundColor: color.bg.raised }, text: color.pnl.down },
 };
 
 const styles = StyleSheet.create({

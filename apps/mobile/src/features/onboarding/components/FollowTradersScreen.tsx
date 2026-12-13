@@ -97,7 +97,7 @@ function TraderRow({ trader, rank, followed, onToggle }: { trader: TopTrader; ra
         accessibilityState={{ selected: followed }}
         accessibilityLabel={followed ? `Stop tracking ${trader.name}` : `Track ${trader.name}`}
       >
-        {followed ? <UserCheck size={18} color={color.text.secondary} strokeWidth={2} /> : <UserPlus size={18} color={color.accent.on} strokeWidth={2} />}
+        {followed ? <UserCheck size={18} color={color.text.secondary} strokeWidth={2} /> : <UserPlus size={18} color={color.text.primary} strokeWidth={2} />}
       </Pressable>
     </Animated.View>
   );
@@ -111,7 +111,7 @@ const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', gap: space[3], paddingVertical: space[3] },
   rank: { width: 18 },
   follow: { width: 44, height: 44, borderRadius: radius.md, alignItems: 'center', justifyContent: 'center' },
-  followOff: { backgroundColor: color.accent.fill, borderRadius: radius.pill },
-  followOn: { backgroundColor: color.bg.surface, borderWidth: 1, borderColor: color.border.hairline, borderRadius: radius.pill },
+  followOff: { backgroundColor: color.bg.raised, borderRadius: radius.pill },
+  followOn: { backgroundColor: color.bg.surface, borderRadius: radius.pill },
   more: { alignSelf: 'center', marginTop: space[3], paddingHorizontal: space[4], paddingVertical: space[2], borderRadius: radius.pill, backgroundColor: color.bg.surface },
 });

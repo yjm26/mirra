@@ -58,6 +58,6 @@ const styles = StyleSheet.create({
   dot: { width: 8, height: 8, borderRadius: 4 },
   pill: { borderRadius: radius.pill, paddingHorizontal: space[3], paddingVertical: 3 },
   pillAlert: { backgroundColor: color.alert.bg },
-  pillQuiet: { borderWidth: 1, borderColor: color.border.strong, borderRadius: radius.pill },
+  pillQuiet: { backgroundColor: color.bg.raised },
   token: { backgroundColor: color.bg.raised, alignItems: 'center', justifyContent: 'center', borderRadius: radius.pill },
 });

@@ -85,5 +85,5 @@ const styles = StyleSheet.create({
   body: { flexDirection: 'row', alignItems: 'center', gap: space[3], paddingHorizontal: space[4], paddingVertical: space[3] },
   amount: { fontSize: 24, lineHeight: 30 },
   foot: { flexDirection: 'row', alignItems: 'center', gap: space[2], paddingLeft: space[4], paddingRight: space[3], paddingVertical: space[2], borderTopWidth: 2, borderTopColor: color.bg.base },
-  buy: { minHeight: 30, paddingHorizontal: space[4], justifyContent: 'center', borderWidth: 1, borderColor: color.border.strong, backgroundColor: color.bg.base, borderRadius: radius.pill },
+  buy: { minHeight: 30, paddingHorizontal: space[4], justifyContent: 'center', backgroundColor: color.bg.raised, borderRadius: radius.pill },
 });

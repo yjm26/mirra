@@ -4,7 +4,7 @@ import Animated from 'react-native-reanimated';
 import * as Clipboard from 'expo-clipboard';
 import { router } from 'expo-router';
 import { ArrowLeftRight, Bell, BellOff, CalendarDays, ChevronLeft, Clock, Copy, Share as ShareIcon } from 'lucide-react-native';
-import { useSession } from '@/features/session';
+import { TrackButton, useSession } from '@/features/session';
 import { useShareCard } from '@/features/token';
 import { CoinGeckoCredit,
   Avatar,
@@ -113,14 +113,12 @@ function TopBar({ address, name }: { address: string; name: string | null }) {
 }
 
 function Profile({ p, name }: { p: WalletProfile; name: string | null }) {
-  const { followed, toggleFollow } = useSession();
   const [range, setRange] = useState<ProfileRange>('30d');
   const [list, setList] = useState<List>('tokens');
   const [tag, setTag] = useState<string | null>(null);
   const [at, setAt] = useState<number | null>(null);
   const s = p.stats[range] ?? p.stats['30d'];
   const share = useShareCard((x) => x.open);
-  const on = followed.includes(p.address);
   const copyOn = useCopyRules(p.address).on;
   // While the chart is scrubbed, the big number follows the marked point.
   const pt = at !== null ? s.series[at] : undefined;
@@ -138,14 +136,8 @@ function Profile({ p, name }: { p: WalletProfile; name: string | null }) {
         <View style={styles.idRow}>
           <Avatar seed={p.address} size={76} />
           <View style={styles.idActions}>
-            <Button
-              label={on ? 'Tracking' : 'Track'}
-              variant={on ? 'secondary' : 'primary'}
-              onPress={() => toggleFollow(p.address)}
-              style={styles.follow}
-              accessibilityState={{ selected: on }}
-            />
-            <Button label={copyOn ? 'Copying' : 'Copy trade'} variant="secondary" onPress={() => router.push({ pathname: '/tracker/[address]', params: { address: p.address } })} style={styles.follow} />
+            <TrackButton address={p.address} size="md" style={styles.follow} />
+            <Button label={copyOn ? 'Copying' : 'Copy trade'} variant={copyOn ? 'secondary' : 'primary'} onPress={() => router.push({ pathname: '/tracker/[address]', params: { address: p.address } })} style={styles.follow} />
           </View>
         </View>
         <View style={{ gap: 2 }}>
@@ -177,7 +169,7 @@ function Profile({ p, name }: { p: WalletProfile; name: string | null }) {
                   accessibilityState={{ selected: tag === t.id }}
                   accessibilityHint={t.reason}
                 >
-                  <Text variant="caption" tone={tag === t.id ? 'primary' : 'secondary'}>
+                  <Text variant="caption" style={{ color: tag === t.id ? color.accent.on : color.text.secondary }}>
                     {t.label}
                   </Text>
                 </Pressable>
@@ -709,12 +701,11 @@ const styles = StyleSheet.create({
   tags: { flexDirection: 'row', flexWrap: 'wrap', gap: space[2] },
   tag: {
     borderRadius: radius.pill,
-    borderWidth: 1,
-    borderColor: color.border.hairline,
+    backgroundColor: color.bg.raised,
     paddingHorizontal: space[3],
     paddingVertical: 3,
   },
-  tagOn: { borderColor: color.text.primary },
+  tagOn: { backgroundColor: color.accent.fill },
   inline: { flexDirection: 'row', alignItems: 'baseline', gap: space[1] },
   meta: {
     flexDirection: 'row',

@@ -1,7 +1,7 @@
 import { useState } from 'react'
-import { Pressable, StyleSheet, View } from 'react-native'
+import { StyleSheet, View } from 'react-native'
 import Animated from 'react-native-reanimated'
-import { useSession } from '@/features/session'
+import { TrackButton } from '@/features/session'
 import {
   CoinGeckoCredit,
   Avatar,
@@ -29,7 +29,6 @@ export function LeaderboardScreen() {
   const [period, setPeriod] = useState<Period>('7d')
   const traders = usePeriodTraders(period)
   const refresh = usePullRefresh([leaderboardKeys.traders])
-  const { followed, toggleFollow } = useSession()
 
   return (
     <Screen refreshControl={refresh}>
@@ -43,7 +42,6 @@ export function LeaderboardScreen() {
         {(list) => (
           <View style={styles.group}>
             {list.map((t, i) => {
-              const on = followed.includes(t.address)
               return (
                 <Animated.View key={t.address} entering={motion.enterUp(i)}>
                   <Tappable
@@ -63,21 +61,8 @@ export function LeaderboardScreen() {
                         {t.name}
                       </Text>
                       <View style={styles.sub}>
-                        <Pressable
-                          onPress={() => toggleFollow(t.address)}
-                          style={[styles.follow, on && styles.followOn]}
-                          accessibilityRole="button"
-                          accessibilityState={{ selected: on }}
-                        >
-                          <Text
-                            variant="caption"
-                            tone={on ? 'muted' : 'primary'}
-                            style={{ fontSize: 12, fontWeight: '500' }}
-                          >
-                            {on ? 'Tracking' : 'Track'}
-                          </Text>
-                        </Pressable>
-                        <Text variant="caption" tone="muted">
+                        <TrackButton address={t.address} />
+                        <Text variant="caption" tone="muted" numberOfLines={1}>
                           {t.trades} trades
                         </Text>
                       </View>
@@ -107,12 +92,4 @@ const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', gap: space[3], paddingVertical: space[3], borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: color.border.hairline },
   rank: { width: 24, height: 24, alignItems: 'center', justifyContent: 'center' },
   rankTop: { backgroundColor: color.bg.inverse, borderRadius: radius.sm },
-  follow: {
-    alignSelf: 'flex-start',
-    paddingHorizontal: space[2],
-    paddingVertical: 2,
-    borderRadius: radius.pill,
-    backgroundColor: color.bg.raised,
-  },
-  followOn: { backgroundColor: 'transparent', borderWidth: 1, borderColor: color.border.hairline, borderRadius: radius.pill },
 })

@@ -47,6 +47,6 @@ const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', gap: space[2] },
   foot: { paddingHorizontal: space[4], paddingVertical: space[3], borderTopWidth: 2, borderTopColor: surface.divider },
   status: { paddingHorizontal: 6, paddingVertical: 1, borderRadius: radius.pill },
-  statusOpen: { backgroundColor: color.bg.base },
-  statusClosed: { borderWidth: 1, borderColor: color.border.strong, borderRadius: radius.pill },
+  statusOpen: { backgroundColor: color.bg.raised },
+  statusClosed: { backgroundColor: color.bg.raised },
 });

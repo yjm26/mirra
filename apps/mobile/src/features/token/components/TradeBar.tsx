@@ -19,7 +19,7 @@ export function TradeBar({ token, priceUsd }: { token: TokenRef; priceUsd: numbe
       <View style={styles.row}>
         <Button label="Sell" variant="secondary" style={styles.btn} onPress={() => open(token, 'sell', priceUsd)} />
         <Button label={`Buy ${token.symbol}`} style={[styles.btn, { flex: 2 }]} onPress={() => open(token, 'buy', priceUsd)} />
-        <Tappable style={styles.quick} hoverColor={color.bg.raised} accessibilityRole="button" accessibilityLabel={`Quick buy ${formatUsd(quickUsd)}`} onPress={() => open(token, 'buy', priceUsd, quickUsd)}>
+        <Tappable style={styles.quick} hoverColor={color.border.strong} accessibilityRole="button" accessibilityLabel={`Quick buy ${formatUsd(quickUsd)}`} onPress={() => open(token, 'buy', priceUsd, quickUsd)}>
           <Zap size={20} color={color.text.primary} fill={color.text.primary} strokeWidth={1.5} />
         </Tappable>
       </View>
@@ -32,7 +32,7 @@ export const TRADE_BAR_SPACE = 96;
 
 const styles = StyleSheet.create({
   btn: { flex: 1, minHeight: 54 },
-  quick: { width: 54, height: 54, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: color.border.strong, borderRadius: radius.pill },
+  quick: { width: 54, height: 54, alignItems: 'center', justifyContent: 'center', backgroundColor: color.bg.raised, borderRadius: radius.pill },
   row: { flexDirection: 'row', gap: space[2] },
   bar: { position: 'absolute', left: 0, right: 0, bottom: 0, paddingHorizontal: space[5], paddingTop: space[3], backgroundColor: color.bg.base, borderTopWidth: 1, borderTopColor: color.border.hairline },
 });
