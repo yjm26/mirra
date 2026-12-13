@@ -1,3 +1,6 @@
 packages:
-  - "apps/*"
-  - "packages/*"
+  - apps/*
+  - packages/*
+
+patchedDependencies:
+  '@solana-mobile/seeker-connect-react-native@0.2.0': patches/@solana-mobile__seeker-connect-react-native@0.2.0.patch

@@ -10,15 +10,18 @@ import { apiPost } from '@/shared/lib/api';
 import { formatCount, formatPct, formatUsd } from '@/shared/lib/format';
 import { color, motion, space } from '@/shared/theme';
 import { Button, Sheet, Skeleton, Tappable, Text, TokenBadge, toast } from '@/shared/ui';
+import { SwipeToConfirm } from '@/shared/ui/SwipeToConfirm';
 import { useBalance, useMirraFee, useTokenInfo, useTokenSafety } from '../api';
 import { safetyOf } from './SafetyCard';
 import { useTradeSheet } from '../store';
 import { useTracker } from '@/features/tracker/store';
+import { SOL_IMAGE, SwapCard } from './SwapCard';
+import { TradeProgress, type TradePhase, type TradeResult } from './TradeProgress';
 
 const BUY_USD = [25, 50, 100, 250];
 const SELL_PCT = [25, 50, 100];
 const FEE_SOL = 0.000005;
-type Step = 'amount' | 'review' | 'signing';
+type Step = 'amount' | 'review' | 'signing' | 'done';
 
 const SwapOrder = z.object({ transaction: z.string(), requestId: z.string(), out: z.number(), priceImpactPct: z.number().nullable() });
 const SwapResult = z.object({ ok: z.boolean(), signature: z.string().nullable(), error: z.string().nullable() });
@@ -26,7 +29,7 @@ const walletFail = { declined: 'Cancelled in wallet', no_wallet: 'No Solana wall
 
 const clean = (s: string) => s.replace(/[^0-9.]/g, '').replace(/(\..*)\./g, '$1');
 
-// Amount → review → sign. Nothing is sent until the second confirm.
+// Amount → review → swipe → live steps → check. Nothing is sent until the swipe.
 export function TradeSheet() {
   const { token: target, side, priceUsd: given, quick, entry, share, close } = useTradeSheet();
   // Opened from a feed card: no price passed, so read it here.
@@ -44,7 +47,8 @@ export function TradeSheet() {
   const [input, setInput] = useState('');
   const [touched, setTouched] = useState(false);
   const [ack, setAck] = useState(false);
-  const [phase, setPhase] = useState<'route' | 'wallet' | 'landing'>('route');
+  const [phase, setPhase] = useState<TradePhase>('route');
+  const [result, setResult] = useState<TradeResult | null>(null);
   const qc = useQueryClient();
 
   useEffect(() => {
@@ -55,6 +59,7 @@ export function TradeSheet() {
       setInput(quick !== null ? String(quick) : '');
       setTouched(false);
       setAck(false);
+      setResult(null);
     }
   }, [target, quick, wallet]);
 
@@ -111,9 +116,12 @@ export function TradeSheet() {
       }
       if (!buy && all) useTracker.getState().closeCopies(token.address);
       qc.invalidateQueries({ queryKey: ['wallet', wallet] });
-      close();
-      if (buy) toast.ok(`Bought ${formatCount(order.out)} ${token.symbol}`, formatUsd(value));
-      else toast.ok(`Sold ${token.symbol}`, `≈ ${formatCount(order.out)} SOL`);
+      setResult(
+        buy
+          ? { title: entry?.copyOf ? `Bought · copying ${entry.who}` : 'Bought', amount: `${formatCount(order.out)} ${token.symbol}`, sub: `for ${formatUsd(value)}`, signature: r.signature }
+          : { title: 'Sold', amount: `${formatCount(value)} ${token.symbol}`, sub: `for ≈ ${formatCount(order.out)} SOL`, signature: r.signature },
+      );
+      setStep('done');
     } catch (e) {
       setStep('review');
       toast.error('Trade failed', e instanceof Error ? e.message : undefined);
@@ -124,23 +132,25 @@ export function TradeSheet() {
     <Sheet open={!!target} onClose={close} label={`${buy ? 'Buy' : 'Sell'} ${token?.symbol ?? ''}`}>
       {token ? (
         <View style={{ gap: space[4] }}>
-          <View style={styles.row}>
-            <TokenBadge symbol={token.symbol} imageUrl={token.imageUrl} size={40} />
-            <View style={{ flex: 1 }}>
-              <Text variant="title">
-                {step === 'amount' ? (buy ? 'Buy' : 'Sell') : 'Review'} {token.symbol}
-              </Text>
-              <Text variant="caption" tone="muted">
-                {priceUsd !== null ? `Price ${formatUsd(priceUsd)}` : 'Price unknown'}
-              </Text>
-              {late !== null && entry ? (
-                <Text variant="caption" tone={tooLate || late >= 0.25 ? 'down' : late <= -0.05 ? 'up' : 'secondary'}>
-                  {Math.abs(late) < 0.05 ? `Near ${entry.who}'s entry` : `${formatPct(Math.abs(late))} ${late > 0 ? 'above' : 'below'} ${entry.who}'s entry`}
-                  {tooLate ? ' · over your limit' : ''}
+          {step !== 'done' ? (
+            <View style={styles.row}>
+              <TokenBadge symbol={token.symbol} imageUrl={token.imageUrl} size={40} />
+              <View style={{ flex: 1 }}>
+                <Text variant="title">
+                  {step === 'amount' ? (buy ? 'Buy' : 'Sell') : step === 'review' ? 'Review' : buy ? 'Buying' : 'Selling'} {token.symbol}
                 </Text>
-              ) : null}
+                <Text variant="caption" tone="muted">
+                  {priceUsd !== null ? `Price ${formatUsd(priceUsd)}` : 'Price unknown'}
+                </Text>
+                {late !== null && entry ? (
+                  <Text variant="caption" tone={tooLate || late >= 0.25 ? 'down' : late <= -0.05 ? 'up' : 'secondary'}>
+                    {Math.abs(late) < 0.05 ? `Near ${entry.who}'s entry` : `${formatPct(Math.abs(late))} ${late > 0 ? 'above' : 'below'} ${entry.who}'s entry`}
+                    {tooLate ? ' · over your limit' : ''}
+                  </Text>
+                ) : null}
+              </View>
             </View>
-          </View>
+          ) : null}
 
           {step === 'amount' ? (
             <Animated.View entering={motion.fadeIn} style={{ gap: space[3] }}>
@@ -232,15 +242,27 @@ export function TradeSheet() {
                 />
               )}
             </Animated.View>
-          ) : (
+          ) : step === 'review' ? (
             <Animated.View entering={motion.fadeIn} style={{ gap: space[4] }}>
+              <SwapCard
+                pay={
+                  buy
+                    ? { label: 'You pay', amount: formatUsd(value), sub: solUsd ? `${formatCount(value / solUsd)} SOL` : undefined, symbol: 'SOL', imageUrl: SOL_IMAGE }
+                    : { label: 'You sell', amount: formatCount(value), sub: payUsd !== null ? `≈ ${formatUsd(payUsd)}` : undefined, symbol: token.symbol, imageUrl: token.imageUrl }
+                }
+                get={
+                  buy
+                    ? { label: 'You get about', amount: formatCount(getQty ?? 0), sub: `At least ${formatCount((getQty ?? 0) * (1 - SLIPPAGE))}`, symbol: token.symbol, imageUrl: token.imageUrl }
+                    : {
+                        label: 'You get about',
+                        amount: payUsd !== null && solUsd ? formatCount(payUsd / solUsd) : '—',
+                        sub: payUsd !== null ? `At least ${formatUsd(payUsd * (1 - SLIPPAGE))}` : undefined,
+                        symbol: 'SOL',
+                        imageUrl: SOL_IMAGE,
+                      }
+                }
+              />
               <View style={styles.summary}>
-                <Line label="You pay" value={buy ? formatUsd(value) + (solUsd ? ` · ${formatCount(value / solUsd)} SOL` : '') : `${formatCount(value)} ${token.symbol}`} />
-                <Line label="You get about" value={buy ? `${formatCount(getQty ?? 0)} ${token.symbol}` : payUsd !== null ? formatUsd(payUsd) : '—'} />
-                <Line
-                  label="At least"
-                  value={buy ? `${formatCount((getQty ?? 0) * (1 - SLIPPAGE))} ${token.symbol}` : payUsd !== null ? formatUsd(payUsd * (1 - SLIPPAGE)) : '—'}
-                />
                 <Line label="Slippage" value={`${SLIPPAGE * 100}%`} />
                 <Line label="Network fee" value={`${FEE_SOL} SOL`} />
                 <Line label="Route" value="Jupiter" />
@@ -256,17 +278,16 @@ export function TradeSheet() {
                   </Text>
                 </Tappable>
               ) : null}
-              <View style={styles.presets}>
-                <Button label="Back" variant="secondary" style={[styles.btn, { flex: 1 }]} disabled={step === 'signing'} onPress={() => setStep('amount')} />
-                <Button
-                  label={step === 'signing' ? (phase === 'route' ? 'Getting route…' : phase === 'wallet' ? 'Confirm in wallet…' : 'Sending…') : buy ? 'Confirm buy' : 'Confirm sell'}
-                  loading={step === 'signing'}
-                  disabled={needAck && !ack}
-                  variant={buy ? 'primary' : 'danger'}
-                  style={[styles.btn, { flex: 2 }]}
-                  onPress={sign}
-                />
-              </View>
+              <SwipeToConfirm label={buy ? `Swipe to buy ${token.symbol}` : `Swipe to sell ${token.symbol}`} disabled={needAck && !ack} onConfirm={sign} />
+              <Tappable style={styles.back} accessibilityRole="button" onPress={() => setStep('amount')}>
+                <Text variant="caption" tone="muted">
+                  Back
+                </Text>
+              </Tappable>
+            </Animated.View>
+          ) : (
+            <Animated.View entering={motion.fadeIn}>
+              <TradeProgress phase={phase} result={step === 'done' ? result : null} onDone={close} />
             </Animated.View>
           )}
         </View>
@@ -302,4 +323,5 @@ const styles = StyleSheet.create({
   box: { width: 18, height: 18, borderWidth: 1.5, borderColor: color.text.primary, borderRadius: 5 },
   boxOn: { backgroundColor: color.text.primary },
   line: { flexDirection: 'row', justifyContent: 'space-between', paddingVertical: space[2] },
+  back: { alignSelf: 'center', paddingVertical: space[1], paddingHorizontal: space[4] },
 });

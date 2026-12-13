@@ -5,7 +5,7 @@ import { StatusBar } from 'expo-status-bar';
 import * as SplashScreen from 'expo-splash-screen';
 import { useFonts } from 'expo-font';
 import { AppProviders } from '@/providers/AppProviders';
-import { Presence, useSessionHydrated } from '@/features/session';
+import { Presence, useSessionHydrated, WalletPromptOverlay } from '@/features/session';
 import { CoinSheet, ShareCardSheet, TradeDetailSheet, TradeSheet } from '@/features/token';
 import { AlertCards, PushRegistrar } from '@/features/alerts';
 import { LoadingScreen, OfflineBanner, StateView, Toaster } from '@/shared/ui';
@@ -52,6 +52,7 @@ export default function RootLayout() {
           <PushRegistrar />
           <Presence />
           <OfflineBanner />
+          <WalletPromptOverlay />
         </View>
       ) : (
         <LoadingScreen />

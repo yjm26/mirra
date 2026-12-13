@@ -1,0 +1,128 @@
+diff --git a/android/src/main/kotlin/com/solanamobile/seekerconnect/reactnative/SeekerConnectModule.kt b/android/src/main/kotlin/com/solanamobile/seekerconnect/reactnative/SeekerConnectModule.kt
+index ffca7c8b8e667a2172e1d147e8f831f637116d1e..7065ca1880c71c553085b8f17e99ce88ce6522e9 100644
+--- a/android/src/main/kotlin/com/solanamobile/seekerconnect/reactnative/SeekerConnectModule.kt
++++ b/android/src/main/kotlin/com/solanamobile/seekerconnect/reactnative/SeekerConnectModule.kt
+@@ -1,9 +1,8 @@
+ package com.solanamobile.seekerconnect.reactnative
+ 
+-import android.view.View
+-import android.view.ViewGroup
++import android.os.Handler
++import android.os.Looper
+ import androidx.activity.ComponentActivity
+-import androidx.compose.ui.platform.ComposeView
+ import com.facebook.react.bridge.Arguments
+ import com.facebook.react.bridge.Promise
+ import com.facebook.react.bridge.ReactApplicationContext
+@@ -15,11 +14,11 @@ import com.facebook.react.bridge.WritableArray
+ import com.facebook.react.bridge.WritableMap
+ import com.solanamobile.seekerconnect.SeekerConnect
+ import com.solanamobile.seekerconnect.SeekerConnectException
++import com.solanamobile.seekerconnect.SeekerConnectPresenter
+ import com.solanamobile.seekerconnect.SeekerWallet
+ import com.solanamobile.seekerconnect.android.MwaSeekerLink
+ import com.solanamobile.seekerconnect.android.SharedPreferencesAuthorizationCache
+-import com.solanamobile.seekerconnect.compose.SeekerConnectDialogState
+-import com.solanamobile.seekerconnect.compose.SeekerConnectDialogs
++import com.facebook.react.modules.core.DeviceEventManagerModule
+ import kotlinx.coroutines.CancellationException
+ import kotlinx.coroutines.CoroutineScope
+ import kotlinx.coroutines.Dispatchers
+@@ -45,8 +44,31 @@ class SeekerConnectModule internal constructor(
+     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+     private var client: SeekerConnect<ComponentActivity>? = null
+ 
++    init {
++        // Mirra: the app draws the wallet prompt itself, so tell JS when it starts, ends or fails.
++        prompt.emit = { state, code ->
++            if (reactApplicationContext.hasActiveReactInstance()) {
++                val event = Arguments.createMap().apply {
++                    putString("state", state)
++                    if (code != null) putString("code", code)
++                }
++                reactApplicationContext.getJSModule(DeviceEventManagerModule.RCTDeviceEventEmitter::class.java)
++                    .emit(PROMPT_EVENT, event)
++            }
++        }
++    }
++
+     override fun getName() = NAME
+ 
++    @ReactMethod
++    fun cancelPrompt() = prompt.cancel()
++
++    @ReactMethod
++    fun addListener(eventName: String) = Unit
++
++    @ReactMethod
++    fun removeListeners(count: Double) = Unit
++
+     @ReactMethod
+     fun configure(config: ReadableMap, promise: Promise) {
+         client = try {
+@@ -154,36 +176,50 @@ class SeekerConnectModule internal constructor(
+     ) {
+         val host = reactApplicationContext.currentActivity as? ComponentActivity
+             ?: return promise.reject(NO_ACTIVITY, "No foreground activity to launch the wallet from")
+-        host.runOnUiThread { attachDialogs(host) }
+         call(promise) { client -> action(client, host) }
+     }
+ 
+-    /** Hosts the Seeker Connect cards over the app's content, once per activity. */
+-    private fun attachDialogs(host: ComponentActivity) {
+-        val content = host.findViewById<ViewGroup>(android.R.id.content)
+-        if (content.findViewWithTag<View>(DIALOGS_TAG) != null) return
+-        content.addView(ComposeView(host).apply {
+-            tag = DIALOGS_TAG
+-            setContent { SeekerConnectDialogs(dialogs) }
+-        })
+-    }
+-
+     companion object {
+         const val NAME = "SeekerConnect"
+         const val NOT_CONFIGURED = "NOT_CONFIGURED"
+         const val NO_ACTIVITY = "NO_ACTIVITY"
+         const val INVALID_ARGUMENT = "INVALID_ARGUMENT"
+         const val UNEXPECTED_ERROR = "UNEXPECTED_ERROR"
+-        private const val DIALOGS_TAG = "SeekerConnectDialogs"
++        const val PROMPT_EVENT = "SeekerConnectPrompt"
+ 
+-        /** Shared by every client this module creates; drawn by the attached ComposeView. */
+-        internal val dialogs = SeekerConnectDialogState()
++        /** Shared by every client this module creates; drawn in JS. */
++        internal val prompt = JsPrompt()
+ 
+         private fun newSdkClient(context: ReactApplicationContext, config: ReadableMap) = SeekerConnect(
+             seekerConnectConfig(config),
+             MwaSeekerLink(context),
+             SharedPreferencesAuthorizationCache(context),
+-            dialogs,
++            prompt,
+         )
+     }
+ }
++
++/** Forwards the SDK's wallet prompt to JS instead of drawing the stock card. */
++internal class JsPrompt : SeekerConnectPresenter {
++    @Volatile var emit: ((String, String?) -> Unit)? = null
++    @Volatile private var onCancel: (() -> Unit)? = null
++    private val main = Handler(Looper.getMainLooper())
++
++    override fun interactionStarted(cancel: () -> Unit): () -> Unit {
++        onCancel = cancel
++        emit?.invoke("started", null)
++        return {
++            onCancel = null
++            emit?.invoke("ended", null)
++        }
++    }
++
++    override fun interactionFailed(error: SeekerConnectException) {
++        emit?.invoke("failed", error.code.name)
++    }
++
++    fun cancel() {
++        val c = onCancel ?: return
++        main.post { c() }
++    }
++}
