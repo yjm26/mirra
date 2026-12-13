@@ -42,8 +42,12 @@ function Body({
   const mc = t ? (t.supply && t.priceUsd ? t.supply * t.priceUsd : t.fdvUsd) : null
   const starred = useSession((s) => (s.watchlist ?? []).some((x) => x.address === address))
   const hasAlert = useSession((s) => (s.priceAlerts ?? []).some((a) => a.mint === address && !a.triggered))
+  const quickBuyUsd = useSession((s) => s.quickBuyUsd)
   const toggleWatch = useSession((s) => s.toggleWatch)
   const [alertOpen, setAlertOpen] = useState(false)
+  const quickChips = QUICK.includes(quickBuyUsd as (typeof QUICK)[number])
+    ? [...QUICK]
+    : [quickBuyUsd, ...QUICK.slice(0, 3)].sort((a, b) => a - b)
 
   const trade = (side: 'buy' | 'sell', usd?: number) => {
     if (!ref) return
@@ -160,10 +164,14 @@ function Body({
 
       <View style={styles.foot}>
         <View style={styles.quick}>
-          {QUICK.map((q) => (
+          {quickChips.map((q) => (
             <Pressable
               key={q}
-              style={({ pressed }) => [styles.chip, pressed && { opacity: 0.7, transform: [{ scale: 0.96 }] }]}
+              style={({ pressed }) => [
+                styles.chip,
+                q === quickBuyUsd && styles.chipActive,
+                pressed && { opacity: 0.7, transform: [{ scale: 0.96 }] },
+              ]}
               onPress={() => trade('buy', q)}
               accessibilityRole="button"
               accessibilityLabel={`Buy $${q}`}
@@ -270,8 +278,14 @@ const styles = StyleSheet.create({
     minHeight: 36,
     borderRadius: radius.pill,
     backgroundColor: color.bg.surface,
+    borderWidth: 1,
+    borderColor: color.border.hairline,
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  chipActive: {
+    borderColor: color.border.strong,
+    backgroundColor: color.bg.raised,
   },
   chipText: { fontFamily: fontFamily.medium, color: color.text.primary },
   actions: { flexDirection: 'row', gap: space[2] },

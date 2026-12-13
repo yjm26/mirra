@@ -9,17 +9,34 @@ import { Button, Tappable } from '@/shared/ui';
 import { useTradeSheet } from '../store';
 
 // Buy / Sell pinned to the bottom of token screens, with a one-tap quick buy.
-export function TradeBar({ token, priceUsd }: { token: TokenRef; priceUsd: number | null }) {
+export function TradeBar({
+  token,
+  priceUsd,
+  onBeforeOpen,
+}: {
+  token: TokenRef;
+  priceUsd: number | null;
+  onBeforeOpen?: () => void;
+}) {
   const insets = useSafeAreaInsets();
   const open = useTradeSheet((s) => s.open);
   const quickUsd = useSession((s) => s.quickBuyUsd);
 
+  const go = (side: 'buy' | 'sell', usd?: number) => {
+    if (onBeforeOpen) {
+      onBeforeOpen();
+      setTimeout(() => open(token, side, priceUsd, usd), 260);
+    } else {
+      open(token, side, priceUsd, usd);
+    }
+  };
+
   return (
     <View style={[styles.bar, { paddingBottom: Math.max(insets.bottom, space[3]) }]}>
       <View style={styles.row}>
-        <Button label="Sell" variant="secondary" style={styles.btn} onPress={() => open(token, 'sell', priceUsd)} />
-        <Button label={`Buy ${token.symbol}`} style={[styles.btn, { flex: 2 }]} onPress={() => open(token, 'buy', priceUsd)} />
-        <Tappable style={styles.quick} hoverColor={color.border.strong} accessibilityRole="button" accessibilityLabel={`Quick buy ${formatUsd(quickUsd)}`} onPress={() => open(token, 'buy', priceUsd, quickUsd)}>
+        <Button label="Sell" variant="secondary" style={styles.btn} onPress={() => go('sell')} />
+        <Button label={`Buy ${token.symbol}`} style={[styles.btn, { flex: 2 }]} onPress={() => go('buy')} />
+        <Tappable style={styles.quick} hoverColor={color.border.strong} accessibilityRole="button" accessibilityLabel={`Quick buy ${formatUsd(quickUsd)}`} onPress={() => go('buy', quickUsd)}>
           <Zap size={20} color={color.text.primary} fill={color.text.primary} strokeWidth={1.5} />
         </Tappable>
       </View>

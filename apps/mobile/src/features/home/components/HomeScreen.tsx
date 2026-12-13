@@ -306,7 +306,7 @@ function TokenRow({
   );
 }
 
-const openToken = (address: string) => useCoinSheet.getState().open(address);
+const openToken = (address: string, seed?: TokenRef | null) => useCoinSheet.getState().open(address, seed);
 
 function Memes({ duration }: { duration: Duration }) {
   const q = useTrendingTokens(duration);
@@ -327,7 +327,7 @@ function Memes({ duration }: { duration: Duration }) {
                 sub={subtitle}
                 value={headline}
                 pct={delta}
-                onPress={() => openToken(r.token.address)}
+                onPress={() => openToken(r.token.address, r.token)}
               />
             );
           })}
@@ -344,7 +344,7 @@ function Memes({ duration }: { duration: Duration }) {
 
 function Stocks() {
   const q = useMarket();
-  const open = (r: MarketRow) => r.mint && openToken(r.mint);
+  const open = (r: MarketRow) => r.mint && openToken(r.mint, { address: r.mint, symbol: r.symbol, name: r.name, imageUrl: r.imageUrl });
   return (
     <QueryView query={q} loading={<ListSkeleton count={5} />} isEmpty={(d) => d.length === 0}>
       {(rows) => (

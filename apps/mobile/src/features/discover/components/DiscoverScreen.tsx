@@ -62,7 +62,8 @@ export function DiscoverScreen() {
     setMiss(true);
   }
 
-  const open = (address: string) => useCoinSheet.getState().open(address);
+  const open = (address: string, seed?: { address: string; symbol: string; name: string; imageUrl: string | null }) =>
+    useCoinSheet.getState().open(address, seed);
 
   const switchMode = (m: Mode) => {
     if (m === mode) return;
@@ -206,7 +207,7 @@ export function DiscoverScreen() {
               </View>
               {tokens.map((t, i) => (
                 <Animated.View key={t.token.address} entering={motion.enterUp(Math.min(i, 8))}>
-                  <TrendingCard t={t} window={win} onPress={() => open(t.token.address)} />
+                  <TrendingCard t={t} window={win} onPress={() => open(t.token.address, t.token)} />
                 </Animated.View>
               ))}
             </View>
@@ -220,7 +221,7 @@ export function DiscoverScreen() {
                 Fresh Solana DEX pools from CoinGecko
               </Text>
               {tokens.map((t, i) => (
-                <PoolRow key={t.token.address} item={t} index={i} onPress={() => open(t.token.address)} />
+                <PoolRow key={t.token.address} item={t} index={i} onPress={() => open(t.token.address, t.token)} />
               ))}
             </View>
           )}
@@ -235,7 +236,7 @@ export function DiscoverScreen() {
                 {prefs.minAgeHours ? ` · Age ≥ ${prefs.minAgeHours}h` : ''}
               </Text>
               {tokens.map((t, i) => (
-                <PoolRow key={t.token.address} item={t} index={i} onPress={() => open(t.token.address)} />
+                <PoolRow key={t.token.address} item={t} index={i} onPress={() => open(t.token.address, t.token)} />
               ))}
             </View>
           )}
@@ -322,7 +323,7 @@ function SectorView({
   sectors: NarrativeSector[];
   active: NarrativeSector;
   onSelect: (id: string) => void;
-  onOpen: (mint: string) => void;
+  onOpen: (mint: string, seed?: { address: string; symbol: string; name: string; imageUrl: string | null }) => void;
 }) {
   return (
     <View style={{ gap: space[3] }}>
@@ -382,7 +383,7 @@ function SectorView({
                 style={styles.row}
                 bleed={space[3]}
                 hoverColor={color.bg.surface}
-                onPress={() => t.mint && onOpen(t.mint)}
+                onPress={() => t.mint && onOpen(t.mint, { address: t.mint, symbol: t.symbol, name: t.name, imageUrl: t.imageUrl })}
                 accessibilityRole="link"
               >
                 <TokenBadge symbol={t.symbol} imageUrl={t.imageUrl} size={40} />

@@ -11,6 +11,7 @@ import { useShareCard, useTradeDetail } from '../store';
 import { PriceChart } from './PriceChart';
 import { TRADE_BAR_SPACE, TradeBar } from './TradeBar';
 import { prefetchWallet } from '@/features/wallet-profile/open';
+import { useWalletLabel } from '@/features/tracker/store';
 
 // One wallet's trade on one token: who, the chart with their entry, the position, every trade.
 // Trades shown before the list is opened.
@@ -32,6 +33,7 @@ export function TradeDetailSheet() {
 
 function Body({ wallet, mint, onLeave }: { wallet: string; mint: string; onLeave: () => void }) {
   const q = useWalletToken(wallet, mint);
+  const walletLabel = useWalletLabel(wallet);
   const [showAll, setShowAll] = useState(false);
   const share = useShareCard((s) => s.open);
   const d = q.data;
@@ -47,7 +49,7 @@ function Body({ wallet, mint, onLeave }: { wallet: string; mint: string; onLeave
         <View style={styles.row}>
           <Tappable style={[styles.row, { flex: 1 }]} accessibilityRole="link" accessibilityLabel="Open wallet" onPress={() => (prefetchWallet(wallet), go({ pathname: '/wallet/[address]', params: { address: wallet } }))}>
             <Avatar seed={wallet} size={32} />
-            <Text variant="bodyStrong">{shortAddress(wallet)}</Text>
+            <Text variant="bodyStrong" numberOfLines={1}>{walletLabel ?? shortAddress(wallet)}</Text>
           </Tappable>
           <TrackButton address={wallet} />
         </View>
@@ -106,7 +108,13 @@ function Body({ wallet, mint, onLeave }: { wallet: string; mint: string; onLeave
               style={styles.share}
               hoverColor={color.bg.raised}
               accessibilityRole="button"
-              onPress={() => share({ wallet, token: d.token, pnlUsd: p.pnlUsd, roi: p.roi, sub: `Invested ${formatUsd(p.investedUsd)} · ${p.open ? 'still holding' : 'closed'}` })}
+              onPress={() => {
+                onLeave();
+                setTimeout(
+                  () => share({ wallet, token: d.token, pnlUsd: p.pnlUsd, roi: p.roi, sub: `Invested ${formatUsd(p.investedUsd)} · ${p.open ? 'still holding' : 'closed'}` }),
+                  260,
+                );
+              }}
             >
               <Text variant="bodyStrong">Share PnL card</Text>
             </Tappable>
@@ -143,7 +151,7 @@ function Body({ wallet, mint, onLeave }: { wallet: string; mint: string; onLeave
         ) : null}
         <CoinGeckoCredit />
       </ScrollView>
-      {d ? <TradeBar token={d.token} priceUsd={d.priceUsd} /> : null}
+      {d ? <TradeBar token={d.token} priceUsd={d.priceUsd} onBeforeOpen={onLeave} /> : null}
     </View>
   );
 }
