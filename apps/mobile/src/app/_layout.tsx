@@ -1,5 +1,3 @@
-// Background alert task must be defined at load, before any screen mounts.
-import '@/features/alerts/background';
 import { useEffect } from 'react';
 import { View } from 'react-native';
 import { Stack, type ErrorBoundaryProps } from 'expo-router';

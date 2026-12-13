@@ -10,7 +10,7 @@ import { DEFAULT_RULES, spentToday, useTracker } from '@/features/tracker/store'
 import { judge } from '@/features/tracker/copy';
 import { TokenInfo } from '@/features/token/api';
 import { apiGet, apiPost } from '@/shared/lib/api';
-import { type AlertData, checkExits, lastSeen, markSeen, show, syncBackgroundAlerts, tradeAlert } from './background';
+import { type AlertData, checkExits, freshTrades, show, syncBackgroundAlerts, tradeAlert } from './background';
 import { shortAddress } from '@/shared/lib/format';
 import { toast } from '@/shared/ui';
 
@@ -66,7 +66,7 @@ function act(action: string, d: AlertData) {
 }
 
 // In-app alerts: polls trades of tracked wallets every 30s and shows each new one over your minimum.
-// Shares the "last seen" mark with the background check, so a trade never alerts twice.
+// Shares what was already alerted with the background check, so a trade never alerts twice.
 function useLocalAlerts(enabled: boolean) {
   const followed = useSession((s) => s.followed);
   const muted = useSession((s) => s.muted);
@@ -75,11 +75,9 @@ function useLocalAlerts(enabled: boolean) {
   const feed = useFeed('following', enabled ? wallets : []);
 
   useEffect(() => {
-    if (!enabled || !feed.data?.length) return;
-    const since = lastSeen();
-    markSeen(Math.max(...feed.data.map((f) => f.at)));
-    if (!since) return;
-    for (const f of feed.data.filter((x) => x.at > since && x.totalUsd >= minUsd).slice(0, 3)) notify(tradeAlert(f));
+    if (!enabled || !feed.data) return;
+    for (const f of freshTrades(wallets, feed.data).filter((x) => x.totalUsd >= minUsd).slice(0, 3)) notify(tradeAlert(f));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [enabled, feed.data, minUsd]);
 }
 

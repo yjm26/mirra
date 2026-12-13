@@ -15,13 +15,31 @@ import { storage } from '@/shared/lib/storage';
 // Alerts while Mirra is closed, without a push server: Android wakes the app about every
 // 15 minutes, it checks tracked wallets and copied coins, and shows what is new.
 export const ALERT_TASK = 'mirra-alerts';
-const SEEN_KEY = 'mirra.alerts.seen';
+const SEEN_KEY = 'mirra.alerts.seen.v2';
 
-// Newest trade time already alerted, shared with the in-app alerts so nothing shows twice.
-export const lastSeen = () => Number(storage.getItem(SEEN_KEY) ?? 0) || 0;
-export const markSeen = (at: number) => {
-  if (at > lastSeen()) storage.setItem(SEEN_KEY, String(at));
-};
+type Seen = { ids: string[]; since: Record<string, number> };
+
+// New trades not alerted yet, shared by in-app and background checks so nothing shows twice.
+// Each wallet starts counting when first checked; ids (not a time mark) catch trades that sync late.
+export function freshTrades(wallets: string[], feed: FeedItem[], now = Date.now()) {
+  let seen: Seen = { ids: [], since: {} };
+  const raw = storage.getItem(SEEN_KEY);
+  try {
+    if (typeof raw === 'string') seen = { ...seen, ...JSON.parse(raw) };
+  } catch {}
+  const ids = new Set(seen.ids);
+  const since: Record<string, number> = {};
+  for (const w of wallets) since[w] = seen.since[w] ?? now;
+  const fresh = feed
+    .filter((f) => {
+      const from = since[f.wallet];
+      return !ids.has(f.id) && from !== undefined && f.at > from;
+    })
+    .sort((x, y) => y.at - x.at);
+  const keep = [...new Set([...feed.map((f) => f.id), ...seen.ids])].slice(0, 500);
+  storage.setItem(SEEN_KEY, JSON.stringify({ ids: keep, since }));
+  return fresh;
+}
 
 export type AlertData = { wallet?: string; mint?: string; symbol?: string; imageUrl?: string | null; side?: string; usd?: number; mcUsd?: number | null };
 
@@ -71,17 +89,11 @@ async function run() {
   const wallets = s.followed.filter((w) => !s.muted.includes(w));
   if (wallets.length) {
     const feed = await apiGet(`/feed?${new URLSearchParams({ wallets: wallets.join(','), top: '0' })}`, z.array(FeedItem));
-    const since = lastSeen();
-    const newest = Math.max(since, ...feed.map((f) => f.at));
-    // First run only sets the mark: no alerts for old trades.
-    if (since > 0) {
-      const fresh = feed.filter((f) => f.at > since && f.totalUsd >= s.minAlertUsd).sort((a, b) => b.at - a.at);
-      for (const f of fresh.slice(0, 3)) await show(tradeAlert(f)).catch(() => {});
-      if (fresh.length > 3) {
-        await show({ title: `${fresh.length - 3} more trades`, body: 'From wallets you track. Open Mirra to see them.', data: {}, category: 'trade_buy' }).catch(() => {});
-      }
+    const fresh = freshTrades(wallets, feed).filter((f) => f.totalUsd >= s.minAlertUsd);
+    for (const f of fresh.slice(0, 3)) await show(tradeAlert(f)).catch(() => {});
+    if (fresh.length > 3) {
+      await show({ title: `${fresh.length - 3} more trades`, body: 'From wallets you track. Open Mirra to see them.', data: {}, category: 'trade_buy' }).catch(() => {});
     }
-    markSeen(newest);
   }
   await checkExits(async (mint) => (await apiGet(`/tokens/${mint}`, TokenInfo)).priceUsd);
 }
