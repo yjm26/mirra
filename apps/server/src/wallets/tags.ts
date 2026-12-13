@@ -3,7 +3,7 @@ import { median, type Position } from './positions.ts';
 import { decided } from './stats.ts';
 
 export type Tag = { id: TagId; label: string; reason: string };
-export type TagId = 'bot' | 'sniper' | 'early' | 'flipper' | 'daytrader' | 'swing' | 'diamond' | 'smart' | 'whale' | 'volume';
+export type TagId = 'seeker' | 'bot' | 'sniper' | 'early' | 'flipper' | 'daytrader' | 'swing' | 'diamond' | 'smart' | 'whale' | 'volume';
 
 // Tunable thresholds. Each tag is decided from the last 30 days of swaps.
 export const RULES = {

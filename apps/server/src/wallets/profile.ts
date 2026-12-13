@@ -3,7 +3,7 @@ import type { Db } from '../db/db.ts';
 import { cached } from '../market/market.ts';
 import { walletPnl } from '../sources/coingecko.ts';
 import { allTimeStats, avgBuyUsd, tokenRows } from './cgstats.ts';
-import { assetsByOwner, heliusOut, tokenAccounts } from '../sources/helius.ts';
+import { assetsByOwner, heliusOut, seekerMember, tokenAccounts } from '../sources/helius.ts';
 import { SOL, type Swap } from './parse.ts';
 import { buildPositions, usableValue } from './positions.ts';
 import { rangeStats } from './stats.ts';
@@ -61,10 +61,11 @@ const holdingsCached = (wallet: string) => cached(`holdings:${wallet}`, 30_000, 
 export async function walletProfile(db: Db, wallet: string, now = Date.now()) {
   // Origin (who funded it) is slow and optional: it fills in on a later visit.
   syncOrigin(db, wallet).catch((e: Error) => e.message !== 'helius_out' && console.warn('origin failed', e.message));
-  const [, held, cgPnl] = await Promise.all([
+  const [, held, cgPnl, seeker] = await Promise.all([
     syncFresh(db, wallet),
     holdingsCached(wallet),
     cached(`cgpnl:${wallet}`, 60_000, () => walletPnl(wallet)).catch((e: Error) => (console.warn('wallet pnl failed', e.message), null)),
+    cached(`seeker:${wallet}`, 6 * 3_600_000, () => seekerMember(wallet)).catch(() => null),
   ]);
   const cgByMint = new Map((cgPnl?.rows ?? []).map((r) => [r.address, r]));
   const st = syncState(db, wallet);
@@ -79,7 +80,8 @@ export async function walletProfile(db: Db, wallet: string, now = Date.now()) {
   const positions = buildPositions(swaps, tokens, now);
   const byMint = new Map(positions.map((p) => [p.mint, p]));
   const portfolioUsd = (solUsd ?? 0) + priced.reduce((a, h) => a + h.valueUsd, 0);
-  const { tags, copyScore, medHoldMins } = analyzeWallet(positions, swaps, portfolioUsd, now, st?.tx_count ?? 0);
+  const { tags: traded, copyScore, medHoldMins } = analyzeWallet(positions, swaps, portfolioUsd, now, st?.tx_count ?? 0);
+  const tags = seeker !== null ? [{ id: 'seeker' as const, label: 'Seeker', reason: `Owns a Seeker phone · Genesis Token #${seeker}` }, ...traded] : traded;
 
   const d30 = rangeStats(positions, swaps, 30, now);
   const ours = rangeStats(positions, swaps, (now - (st?.oldest_ts ?? now - 30 * 86_400_000)) / 86_400_000 + 1, now);
@@ -103,6 +105,7 @@ export async function walletProfile(db: Db, wallet: string, now = Date.now()) {
     sol: held.sol,
     solUsd,
     portfolioUsd,
+    seeker,
     tags,
     copyScore,
     avgHoldMins: medHoldMins,

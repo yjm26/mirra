@@ -3,7 +3,7 @@ import { Pressable, Share, StyleSheet, View } from 'react-native';
 import { router } from 'expo-router';
 import * as Clipboard from 'expo-clipboard';
 import Svg, { Path } from 'react-native-svg';
-import { ArrowLeftRight, CalendarDays, Clock, Copy, History, Settings, Share as ShareIcon } from 'lucide-react-native';
+import { ArrowLeftRight, BadgeCheck, CalendarDays, Clock, Copy, History, Settings, Share as ShareIcon } from 'lucide-react-native';
 import { useSession } from '@/features/session';
 import { useShareCard } from '@/features/token';
 import { FeedList, HoldingRow, useWalletProfile } from '@/features/wallet-profile';
@@ -70,9 +70,19 @@ export function ProfileScreen() {
       <View style={{ gap: space[3] }}>
         <Avatar seed={walletAddress ?? 'mirra'} size={72} />
         <View style={{ gap: 2 }}>
-          <Text variant="title" numberOfLines={1}>
-            {displayName}
-          </Text>
+          <View style={styles.nameRow}>
+            <Text variant="title" numberOfLines={1} style={{ flexShrink: 1 }}>
+              {displayName}
+            </Text>
+            {p?.seeker != null ? (
+              <View style={styles.seeker} accessibilityLabel={`Seeker owner, Genesis Token ${p.seeker}`}>
+                <BadgeCheck size={13} color={color.text.primary} strokeWidth={2} />
+                <Text variant="caption" style={styles.seekerText}>
+                  Seeker #{p.seeker}
+                </Text>
+              </View>
+            ) : null}
+          </View>
           {walletAddress ? (
             <Pressable
               style={styles.inline}
@@ -206,6 +216,9 @@ const styles = StyleSheet.create({
   round: { width: 38, height: 38, alignItems: 'center', justifyContent: 'center', backgroundColor: color.bg.surface, borderWidth: 1, borderColor: color.border.hairline, borderRadius: radius.pill },
   edit: { position: 'absolute', right: -2, bottom: -2, width: 24, height: 24, alignItems: 'center', justifyContent: 'center', backgroundColor: color.accent.fill, borderWidth: 2, borderColor: color.bg.base, borderRadius: radius.pill },
   inline: { flexDirection: 'row', alignItems: 'center', gap: space[1] },
+  nameRow: { flexDirection: 'row', alignItems: 'center', gap: space[2] },
+  seeker: { flexDirection: 'row', alignItems: 'center', gap: 4, borderRadius: radius.pill, backgroundColor: color.bg.raised, paddingHorizontal: space[2] + 2, paddingVertical: 3 },
+  seekerText: { color: color.text.primary, fontFamily: fontFamily.medium },
   meta: { flexDirection: 'row', flexWrap: 'wrap', gap: space[4] },
   rule: { height: StyleSheet.hairlineWidth, backgroundColor: color.border.hairline },
   head: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },

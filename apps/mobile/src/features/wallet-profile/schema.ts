@@ -26,6 +26,8 @@ export const WalletProfile = z.object({
   sol: z.number().nullable(),
   solUsd: z.number().nullable(),
   portfolioUsd: z.number(),
+  // Seeker Genesis Token member number when the wallet owns a Seeker phone.
+  seeker: z.number().nullable().optional(),
   tags: z.array(Tag),
   copyScore: z.number().nullable(),
   avgHoldMins: z.number().nullable(),

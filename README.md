@@ -36,7 +36,7 @@ All CoinGecko calls go through `apps/server`, so the API key never ships in the 
 | "#N searched" label on trending coins | `/onchain/pools/trending_search` |
 | Newly launched Solana DEX pools | `/onchain/networks/solana/new_pools` |
 | Custom-rule pool screener (no honeypot, min liq/age) | `/onchain/pools/megafilter` |
-| Token page header and stats | `/onchain/networks/solana/tokens/{address}?include=top_pools` |
+| Token page header and stats, SKR card on Home | `/onchain/networks/solana/tokens/{address}?include=top_pools` |
 | Token socials, mint/freeze authority, GT score, creator address and share (safety check, Dev tag) | `/onchain/networks/solana/tokens/{address}/info` |
 | Holder count change over 24h | `/onchain/networks/solana/tokens/{address}/holders_chart` |
 | Token price chart | `/onchain/networks/solana/pools/{pool}/ohlcv/{timeframe}` |
@@ -70,6 +70,8 @@ Every screen with CoinGecko data shows "Powered by CoinGecko API", linked to Coi
 - The template's `SeekerWalletProvider` stays mounted around the app (`apps/mobile/src/components/app-providers.tsx`).
 - Works with any MWA wallet: the Seeker wallet, Phantom, Solflare, or the Fake Wallet for testing.
 - Holdings come from Solana mainnet RPC via the server; trade history and PnL from CoinGecko.
+- **Seeker Genesis Token.** When a wallet holds one (one per Seeker phone), its profile shows a Seeker badge with the token number, and the wallet gets a Seeker tag. Checked onchain with the same rule as `@solana-mobile/skr-genesis-token`: a Token-2022 mint whose group and metadata pointer are the Genesis Token group. Code: `seekerMember` in `apps/server/src/sources/helius.ts`.
+- **SKR.** Home shows Seeker's token with its CoinGecko price, 24h change, your SKR balance and a Buy button that signs through your wallet.
 - **Onchain reads.** Launch buyers (Sniper, Insider tags), wallet age (Fresh %), a wallet's first funder and its SOL transfers (Related tab) are read from Solana history through Helius, with Alchemy and public RPC as backups.
 
 ## Run it

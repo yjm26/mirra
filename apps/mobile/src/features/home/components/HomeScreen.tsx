@@ -4,8 +4,8 @@ import Animated from 'react-native-reanimated';
 import { router } from 'expo-router';
 import { Bell, Share2 } from 'lucide-react-native';
 import * as Haptics from 'expo-haptics';
-import { useCoinSheet, useShareCard } from '@/features/token';
-import { useTokenInfo } from '@/features/token/api';
+import { useCoinSheet, useShareCard, useTradeSheet } from '@/features/token';
+import { useBalance, useTokenInfo } from '@/features/token/api';
 import type { TokenRef } from '@mirra/core';
 import { useSession } from '@/features/session';
 import { feedQuery } from '@/features/following/api';
@@ -13,7 +13,7 @@ import { periodTradersQuery } from '@/features/leaderboard/api';
 import { queryClient } from '@/shared/lib/queryClient';
 import Svg, { Path } from 'react-native-svg';
 import { CoinGeckoCredit, EmptyState, ListSkeleton, MirraMark, QueryView, Screen, Skeleton, Tappable, Text, TokenBadge, usePullRefresh } from '@/shared/ui';
-import { formatPct, formatSignedUsd, formatUsd } from '@/shared/lib/format';
+import { formatCount, formatPct, formatSignedUsd, formatUsd } from '@/shared/lib/format';
 import { color, fontFamily, hitSlop, motion, radius, space } from '@/shared/theme';
 import { useTrendingTokens, type Duration } from '@/features/discover/api';
 import { useMarket, useTopTrades, type MarketRow } from '../api';
@@ -78,6 +78,8 @@ export function HomeScreen() {
 
       {/* Compact single-row balance + primary CTA */}
       <BalanceRow wallet={wallet} onShare={sharePnl} />
+
+      <SeekerCard wallet={wallet} />
 
       {/* Compact Weekly Top Trades strip */}
       <TopTradesStrip />
@@ -214,6 +216,46 @@ function BalanceRow({ wallet, onShare }: { wallet: string | null; onShare: () =>
         <Text style={styles.ctaText}>Share PnL</Text>
       </Pressable>
     </View>
+  );
+}
+
+const SKR = 'SKRbvo6Gf7GondiT3BbTfuRDPqLWei4j2Qy2NPGZhW3';
+
+// Seeker's own token: CoinGecko price, your balance, one-tap buy.
+function SeekerCard({ wallet }: { wallet: string | null }) {
+  const q = useTokenInfo(SKR);
+  const bal = useBalance(wallet, SKR);
+  const buy = useTradeSheet((s) => s.open);
+  const d = q.data;
+  if (!d) return null;
+  const qty = bal.data?.qty ?? 0;
+  const sub = qty > 0 && d.priceUsd != null ? `You hold ${formatCount(qty)} · ${formatUsd(qty * d.priceUsd, true)}` : 'Seeker token';
+  return (
+    <Tappable style={styles.skr} hoverColor={color.bg.raised} onPress={() => openToken(SKR, d.token)} accessibilityRole="link" accessibilityLabel="Open SKR">
+      <TokenBadge symbol="SKR" size={36} imageUrl={d.token.imageUrl} />
+      <View style={styles.rowMid}>
+        <Text style={styles.rowSym}>SKR</Text>
+        <Text variant="caption" tone="muted" numberOfLines={1} style={styles.rowSub}>
+          {sub}
+        </Text>
+      </View>
+      <View style={styles.skrRight}>
+        <Text style={styles.rowVal}>{d.priceUsd != null ? formatUsd(d.priceUsd) : '—'}</Text>
+        {d.change24hPct != null ? <Text style={[styles.rowPct, { color: d.change24hPct >= 0 ? color.pnl.up : color.pnl.down }]}>{changeText(d.change24hPct)}</Text> : null}
+      </View>
+      <Pressable
+        hitSlop={hitSlop}
+        accessibilityRole="button"
+        accessibilityLabel="Buy SKR"
+        style={({ pressed }) => [styles.skrBuy, pressed && styles.ctaPressed]}
+        onPress={() => {
+          Haptics.selectionAsync().catch(() => {});
+          buy(d.token, 'buy', d.priceUsd);
+        }}
+      >
+        <Text style={styles.skrBuyText}>Buy</Text>
+      </Pressable>
+    </Tappable>
   );
 }
 
@@ -461,6 +503,20 @@ const styles = StyleSheet.create({
   },
   ctaPressed: { opacity: 0.84, transform: [{ scale: 0.97 }] },
   ctaText: { fontFamily: fontFamily.display, fontSize: 14, color: color.accent.on, letterSpacing: -0.2 },
+
+  skr: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space[3],
+    padding: space[3],
+    borderRadius: radius.lg,
+    backgroundColor: color.bg.surface,
+    borderWidth: 1,
+    borderColor: color.border.hairline,
+  },
+  skrRight: { alignItems: 'flex-end', gap: 3 },
+  skrBuy: { height: 32, paddingHorizontal: 14, borderRadius: radius.pill, backgroundColor: color.accent.fill, alignItems: 'center', justifyContent: 'center' },
+  skrBuyText: { fontFamily: fontFamily.display, fontSize: 13, color: color.accent.on },
 
   tradesBlock: { gap: space[2] + 2, marginTop: space[1] },
   sectionHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },

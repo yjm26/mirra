@@ -193,6 +193,30 @@ export async function tokenAccounts(owner: string) {
   return { sol: sol.value / 1e9, tokens: [...by].filter(([, v]) => v.raw > 0).map(([mint, v]) => ({ mint, ...v })) };
 }
 
+// Seeker Genesis Token (one per Seeker phone): a Token-2022 mint whose group and metadata pointer
+// are the SGT group, same rule as @solana-mobile/skr-genesis-token. Returns the lowest member number.
+const SGT_GROUP = 'GT22s89nU4iWFkNXj1Bw6uYhJJWDRPpShHt4Bk8f99Te';
+export async function seekerMember(owner: string): Promise<number | null> {
+  const t22 = TOKEN_PROGRAMS[1]!;
+  type Acc = { value: { account: { data: { parsed: { info: { mint: string; tokenAmount: { amount: string } } } } } }[] };
+  type Ext = { extension: string; state: { group?: string; metadataAddress?: string; memberNumber?: number } };
+  type Mints = { value: ({ owner: string; data: { parsed?: { type: string; info: { extensions?: Ext[] } } } } | null)[] };
+  const acc = await rpc<Acc>('getTokenAccountsByOwner', [owner, { programId: t22 }, { encoding: 'jsonParsed' }]);
+  const mints = [...new Set(acc.value.map((a) => a.account.data.parsed.info).filter((i) => i.tokenAmount.amount !== '0').map((i) => i.mint))].slice(0, 300);
+  let best: number | null = null;
+  for (let i = 0; i < mints.length; i += 100) {
+    const r = await rpc<Mints>('getMultipleAccounts', [mints.slice(i, i + 100), { encoding: 'jsonParsed' }]);
+    for (const m of r.value) {
+      if (m?.owner !== t22 || m.data.parsed?.type !== 'mint') continue;
+      const ext = m.data.parsed.info.extensions ?? [];
+      const member = ext.find((e) => e.extension === 'tokenGroupMember')?.state;
+      const pointer = ext.find((e) => e.extension === 'metadataPointer')?.state;
+      if (member?.group === SGT_GROUP && pointer?.metadataAddress === SGT_GROUP && member.memberNumber != null) best = Math.min(best ?? Infinity, member.memberNumber);
+    }
+  }
+  return best;
+}
+
 // Standard method, so it falls back to Alchemy / public when Helius is out.
 export const signatures = (address: string, before?: string) =>
   rpc<{ signature: string; blockTime: number | null; err: unknown }[]>('getSignaturesForAddress', [address, { limit: 1000, ...(before ? { before } : {}) }]);
