@@ -1,15 +1,18 @@
-import { useState } from 'react'
-import { Pressable, RefreshControl, StyleSheet, TextInput, View } from 'react-native'
+import { useEffect, useMemo, useState } from 'react'
+import { Pressable, RefreshControl, ScrollView, StyleSheet, TextInput, View } from 'react-native'
 import Animated from 'react-native-reanimated'
-import { router } from 'expo-router'
+import { router, useLocalSearchParams } from 'expo-router'
 import * as Clipboard from 'expo-clipboard'
-import { useQueries } from '@tanstack/react-query'
-import { ChevronRight, Plus } from 'lucide-react-native'
-import { useSession } from '@/features/session'
+import * as Haptics from 'expo-haptics'
+import { Plus, SlidersHorizontal } from 'lucide-react-native'
+import type { TokenRef } from '@mirra/core'
+import { TrackButton, useSession } from '@/features/session'
 import { useFeed, type FeedItem } from '@/features/following/api'
+import { usePeriodTraders } from '@/features/leaderboard/api'
 import { useCoinSheet, useTradeSheet } from '@/features/token'
 import { useTokenInfo } from '@/features/token/api'
-import { useWalletProfile, walletProfileQuery } from '@/features/wallet-profile'
+import { useWalletProfile } from '@/features/wallet-profile'
+import { openWallet } from '@/features/wallet-profile/open'
 import { formatPct, formatSignedUsd, formatUsd, shortAddress, timeAgo } from '@/shared/lib/format'
 import { color, fontFamily, hitSlop, motion, space, radius } from '@/shared/theme'
 import {
@@ -17,8 +20,8 @@ import {
   Button,
   CoinGeckoCredit,
   EmptyState,
+  PnlText,
   Screen,
-  Segmented,
   Sheet,
   Skeleton,
   Tappable,
@@ -29,17 +32,59 @@ import {
 import { isSolAddress, judge, money, rulesSummary } from '../copy'
 import { DEFAULT_RULES, spentToday, useCopyRules, useTracker, useWalletLabel, type Copy } from '../store'
 
-type Tab = 'wallets' | 'copy'
+type Tab = 'wallets' | 'copy' | 'lists' | 'insights'
 const tint = (hex: string) => `${hex}1F`
 
-// Tracked wallets, their labels, and the trades your copy rules pick up.
+// Aggregate tokens bought across tracked wallets for Insights & Confluence.
+function aggregateTokenActivity(items: FeedItem[]) {
+  const byToken = new Map<string, { token: TokenRef; wallets: Set<string>; buyUsd: number; sellUsd: number; mcs: number[] }>()
+  for (const f of items) {
+    let entry = byToken.get(f.token.address)
+    if (!entry) {
+      entry = { token: f.token, wallets: new Set(), buyUsd: 0, sellUsd: 0, mcs: [] }
+      byToken.set(f.token.address, entry)
+    }
+    if (f.side === 'buy') {
+      entry.wallets.add(f.wallet)
+      entry.buyUsd += f.totalUsd
+      if (f.mcUsd) entry.mcs.push(f.mcUsd)
+    } else {
+      entry.sellUsd += f.totalUsd
+    }
+  }
+  return [...byToken.values()]
+    .filter((x) => x.buyUsd > 0)
+    .sort((a, b) => b.wallets.size - a.wallets.size || b.buyUsd - a.buyUsd)
+}
+
+// Tracker: Wallets · Copy · Lists · Insights (Cielo-grade depth, zero meaningless combined PnL card).
 export function TrackerScreen() {
+  const { tab: initialTab } = useLocalSearchParams<{ tab?: string }>()
   const followed = useSession((s) => s.followed)
   const rules = useTracker((s) => s.rules)
   const copying = followed.filter((a) => rules[a]?.on)
   const feed = useFeed('following', followed)
-  const [tab, setTab] = useState<Tab>('wallets')
+  const [tab, setTab] = useState<Tab>(initialTab === 'copy' ? 'copy' : 'wallets')
   const [adding, setAdding] = useState(false)
+  const tokenStats = useMemo(() => aggregateTokenActivity(feed.data ?? []), [feed.data])
+
+  useEffect(() => {
+    if (initialTab === 'copy') setTab('copy')
+    else if (initialTab === 'wallets') setTab('wallets')
+  }, [initialTab])
+
+  const switchTab = (next: Tab) => {
+    if (next === tab) return
+    Haptics.selectionAsync().catch(() => {})
+    setTab(next)
+  }
+
+  const tabs: readonly { key: Tab; label: string }[] = [
+    { key: 'wallets', label: `Wallets${followed.length ? ` ${followed.length}` : ''}` },
+    { key: 'copy', label: `Copy${copying.length ? ` ${copying.length}` : ''}` },
+    { key: 'lists', label: 'Lists' },
+    { key: 'insights', label: 'Insights' },
+  ]
 
   return (
     <Screen
@@ -52,14 +97,22 @@ export function TrackerScreen() {
       }
     >
       <View style={styles.top}>
-        <Segmented
-          value={tab}
-          onChange={setTab}
-          options={[
-            { value: 'wallets', label: `Wallets ${followed.length}` },
-            { value: 'copy', label: `Copy trades ${copying.length}` },
-          ]}
-        />
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.tabsLeft}>
+          {tabs.map((t) => {
+            const on = tab === t.key
+            return (
+              <Pressable
+                key={t.key}
+                onPress={() => switchTab(t.key)}
+                style={styles.tabItem}
+                accessibilityRole="tab"
+                accessibilityState={{ selected: on }}
+              >
+                <Text style={[styles.tabText, on && styles.tabTextOn]}>{t.label}</Text>
+              </Pressable>
+            )
+          })}
+        </ScrollView>
         <Pressable
           hitSlop={hitSlop}
           accessibilityRole="button"
@@ -67,50 +120,46 @@ export function TrackerScreen() {
           style={styles.iconBtn}
           onPress={() => setAdding(true)}
         >
-          <Plus size={20} color={color.text.primary} strokeWidth={1.75} />
+          <Plus size={18} color={color.text.primary} strokeWidth={2} />
         </Pressable>
       </View>
 
       {tab === 'wallets' ? (
         followed.length === 0 ? (
+          <StarterPack onAdd={() => setAdding(true)} onLists={() => switchTab('lists')} />
+        ) : (
+          <View style={styles.group}>
+            {followed.map((a, i) => (
+              <WalletRow
+                key={a}
+                address={a}
+                last={feed.data?.find((f) => f.wallet === a)}
+                index={i}
+                lastRow={i === followed.length - 1}
+              />
+            ))}
+          </View>
+        )
+      ) : tab === 'copy' ? (
+        copying.length === 0 ? (
           <EmptyState
-            icon="users"
+            icon="wallet"
             fill
-            title="No wallets yet"
-            body="Add a wallet or pick one from the leaderboard."
-            action={{ label: 'Track a wallet', onPress: () => setAdding(true) }}
-            secondary={{ label: 'Open leaderboard', onPress: () => router.push('/leaderboard') }}
+            title="No active copy rules"
+            body="Tap Copy on any tracked wallet to configure presets, exit mirror, and TP/SL."
+            action={{ label: followed.length ? 'View tracked wallets' : 'Explore lists', onPress: () => setTab(followed.length ? 'wallets' : 'lists') }}
           />
         ) : (
-          <>
-            <Summary wallets={followed} copying={copying.length} />
-            <View style={styles.group}>
-              {followed.map((a, i) => (
-                <WalletRow
-                  key={a}
-                  address={a}
-                  last={feed.data?.find((f) => f.wallet === a)}
-                  index={i}
-                  lastRow={i === followed.length - 1}
-                />
-              ))}
-            </View>
-          </>
+          <CopyList
+            copying={copying}
+            items={(feed.data ?? []).filter((f) => copying.includes(f.wallet))}
+            loading={feed.isPending}
+          />
         )
-      ) : copying.length === 0 ? (
-        <EmptyState
-          icon="wallet"
-          fill
-          title="No copy trading yet"
-          body="Turn it on for a tracked wallet."
-          action={{ label: 'Pick a wallet', onPress: () => setTab('wallets') }}
-        />
+      ) : tab === 'lists' ? (
+        <PublicLists />
       ) : (
-        <CopyList
-          copying={copying}
-          items={(feed.data ?? []).filter((f) => copying.includes(f.wallet))}
-          loading={feed.isPending}
-        />
+        <InsightsTab stats={tokenStats} trackedCount={followed.length} onExplore={() => switchTab('lists')} />
       )}
 
       <CoinGeckoCredit />
@@ -119,58 +168,240 @@ export function TrackerScreen() {
   )
 }
 
-// Hero: what your tracked wallets made this week, and who led.
-function Summary({ wallets, copying }: { wallets: string[]; copying: number }) {
-  const qs = useQueries({ queries: wallets.map((a) => walletProfileQuery(a)) })
-  const labels = useTracker((s) => s.labels)
-  const loaded = qs.filter((q) => q.data)
-  const total = loaded.reduce((n, q) => n + (q.data?.stats['7d'].realizedUsd ?? 0), 0)
-  const best = loaded.map((q) => q.data!).sort((a, b) => b.stats['7d'].realizedUsd - a.stats['7d'].realizedUsd)[0]
-  const tone = total > 0 ? 'onInverseUp' : total < 0 ? 'onInverseDown' : 'onInverse'
+// Smart Money Starter Pack when no wallets are tracked yet.
+function StarterPack({ onAdd, onLists }: { onAdd: () => void; onLists: () => void }) {
+  const top = usePeriodTraders('7d')
   return (
-    <View style={styles.hero}>
-      <View style={styles.heroTop}>
-        <Text variant="caption" tone="onInverseMuted">
-          Your wallets · 7d realized
-        </Text>
-        <View style={styles.stack}>
-          {wallets.slice(0, 4).map((a, i) => (
-            <View key={a} style={[styles.stackItem, { marginLeft: i ? -8 : 0 }]}>
-              <Avatar seed={a} size={22} />
-            </View>
-          ))}
+    <View style={{ gap: space[4] }}>
+      <View style={styles.starterHero}>
+        <View style={{ gap: 4 }}>
+          <Text style={styles.starterTitle}>Track winning wallets</Text>
+          <Text variant="caption" tone="muted">
+            Follow wallets to inspect their profiles, spot overlap buys, and queue 1-tap copy trades.
+          </Text>
+        </View>
+        <View style={styles.starterActions}>
+          <Button label="Add address" size="sm" onPress={onAdd} />
+          <Button label="Browse lists" size="sm" variant="secondary" onPress={onLists} />
         </View>
       </View>
-      {loaded.length === 0 && qs.some((q) => q.isPending) ? (
-        <Skeleton width={180} height={40} inverse />
-      ) : (
-        <Text style={styles.heroNum} tone={tone}>
-          {formatSignedUsd(total, Math.abs(total) >= 100_000)}
+
+      <View style={{ gap: space[2] }}>
+        <Text variant="label" tone="muted">
+          TOP TRADERS · 7D
         </Text>
-      )}
-      <View style={styles.heroStats}>
-        <HeroStat label="Tracking" value={String(wallets.length)} />
-        <HeroStat label="Copying" value={String(copying)} />
-        <HeroStat label="Top wallet" value={best ? (labels[best.address] ?? shortAddress(best.address)) : '—'} />
+        {top.isPending ? (
+          <View style={{ gap: space[2] }}>
+            <Skeleton height={64} />
+            <Skeleton height={64} />
+            <Skeleton height={64} />
+          </View>
+        ) : top.data?.length ? (
+          <View style={styles.group}>
+            {top.data.slice(0, 5).map((t, i) => (
+              <Tappable
+                key={t.address}
+                style={[styles.starterRow, i > 0 && styles.divideTop]}
+                hoverColor={color.bg.raised}
+                onPress={() => openWallet(t.address)}
+              >
+                <Avatar seed={t.address} size={38} />
+                <View style={{ flex: 1, gap: 2, minWidth: 0 }}>
+                  <Text variant="bodyStrong" numberOfLines={1}>
+                    {t.name}
+                  </Text>
+                  <Text variant="caption" tone="muted" numberOfLines={1}>
+                    {t.trades} trades · {t.best ? `Best: ${t.best}` : `${formatPct(t.winRate)} win`}
+                  </Text>
+                </View>
+                <View style={{ alignItems: 'flex-end', gap: 4 }}>
+                  <PnlText variant="numberSm" value={t.pnlUsd} compact style={{ fontFamily: fontFamily.display, fontSize: 14 }} />
+                  <TrackButton address={t.address} />
+                </View>
+              </Tappable>
+            ))}
+          </View>
+        ) : null}
       </View>
     </View>
   )
 }
 
-function HeroStat({ label, value }: { label: string; value: string }) {
+// Curated Smart-Money Lists (like Cielo's Public Lists) with 1-tap Track All.
+function PublicLists() {
+  const week = usePeriodTraders('7d')
+  const day = usePeriodTraders('24h')
+  const followMany = useSession((s) => s.followMany)
+  const followed = useSession((s) => s.followed)
+
+  const lists = useMemo(() => {
+    const w = week.data ?? []
+    const d = day.data ?? []
+    return [
+      {
+        id: 'top7d',
+        title: 'Top 7d PnL Whales',
+        sub: 'Highest realized profit across Solana trending pools this week',
+        wallets: w.slice(0, 5),
+      },
+      {
+        id: 'winrate',
+        title: 'High Win-Rate Traders',
+        sub: 'Consistent traders with strong hit rates and active volume',
+        wallets: [...w].filter((x) => x.winRate >= 0.55).sort((a, b) => b.winRate - a.winRate).slice(0, 5),
+      },
+      {
+        id: 'hot24h',
+        title: 'Hot Today (24h)',
+        sub: 'Top performers moving size in the last 24 hours',
+        wallets: d.slice(0, 5),
+      },
+    ].filter((l) => l.wallets.length > 0)
+  }, [week.data, day.data])
+
+  if (week.isPending && !lists.length) {
+    return (
+      <View style={{ gap: space[3] }}>
+        <Skeleton height={140} />
+        <Skeleton height={140} />
+      </View>
+    )
+  }
+
   return (
-    <View style={{ flex: 1, gap: 2 }}>
-      <Text variant="caption" tone="onInverseMuted">
-        {label}
-      </Text>
-      <Text variant="bodyStrong" tone="onInverse" numberOfLines={1}>
-        {value}
-      </Text>
+    <View style={{ gap: space[3] }}>
+      {lists.map((l) => {
+        const addrs = l.wallets.map((w) => w.address)
+        const allTracked = addrs.every((a) => followed.includes(a))
+        return (
+          <View key={l.id} style={styles.listCard}>
+            <View style={styles.listHead}>
+              <View style={{ flex: 1, gap: 2 }}>
+                <Text style={styles.listTitle}>{l.title}</Text>
+                <Text variant="caption" tone="muted">
+                  {l.sub}
+                </Text>
+              </View>
+              <Button
+                label={allTracked ? 'Tracked' : `Track ${addrs.length}`}
+                size="sm"
+                variant={allTracked ? 'secondary' : 'primary'}
+                disabled={allTracked}
+                onPress={() => {
+                  followMany(addrs)
+                  toast.ok(`Tracking ${addrs.length} wallets`, l.title)
+                }}
+              />
+            </View>
+            <View style={styles.listMembers}>
+              {l.wallets.slice(0, 4).map((w) => (
+                <Tappable key={w.address} style={styles.memberRow} hoverColor={color.bg.raised} onPress={() => openWallet(w.address)}>
+                  <Avatar seed={w.address} size={26} />
+                  <Text variant="caption" style={{ flex: 1, fontFamily: fontFamily.medium, color: color.text.primary }} numberOfLines={1}>
+                    {w.name}
+                  </Text>
+                  <Text variant="caption" tone="muted" style={styles.num}>
+                    {formatPct(w.winRate)} win
+                  </Text>
+                  <PnlText variant="caption" value={w.pnlUsd} compact style={{ fontFamily: fontFamily.display, minWidth: 64, textAlign: 'right' }} />
+                </Tappable>
+              ))}
+            </View>
+          </View>
+        )
+      })}
     </View>
   )
 }
 
-// One tracked wallet: PnL, win rate, balance, and its latest move.
+// Insights: overlap buys & most accumulated tokens across tracked wallets.
+function InsightsTab({ stats, trackedCount, onExplore }: { stats: ReturnType<typeof aggregateTokenActivity>; trackedCount: number; onExplore: () => void }) {
+  if (trackedCount === 0) {
+    return (
+      <EmptyState
+        icon="users"
+        fill
+        title="No insights yet"
+        body="Track wallets or follow a public list to see token overlap and smart-money flow."
+        action={{ label: 'Browse lists', onPress: onExplore }}
+      />
+    )
+  }
+
+  const overlaps = stats.filter((s) => s.wallets.size >= 2)
+
+  return (
+    <View style={{ gap: space[4] }}>
+      {overlaps.length > 0 ? (
+        <View style={{ gap: space[2] }}>
+          <Text variant="label" tone="muted">
+            OVERLAP BUYS (2+ WALLETS)
+          </Text>
+          <View style={styles.group}>
+            {overlaps.slice(0, 6).map((c, i) => {
+              const avgMc = c.mcs.length ? c.mcs.reduce((a, b) => a + b, 0) / c.mcs.length : null
+              return (
+                <Tappable
+                  key={c.token.address}
+                  style={[styles.watchRow, i > 0 && styles.divideTop]}
+                  hoverColor={color.bg.raised}
+                  onPress={() => useCoinSheet.getState().open(c.token.address, c.token)}
+                >
+                  <TokenBadge symbol={c.token.symbol} imageUrl={c.token.imageUrl} size={36} />
+                  <View style={{ flex: 1, gap: 2 }}>
+                    <Text variant="bodyStrong">{c.token.symbol}</Text>
+                    <Text variant="caption" tone="muted">
+                      {c.wallets.size} tracked wallets{avgMc ? ` · avg ${formatUsd(avgMc, true)} MC` : ''}
+                    </Text>
+                  </View>
+                  <Text variant="numberSm" tone="up" style={{ fontFamily: fontFamily.display }}>
+                    {formatUsd(c.buyUsd, true)}
+                  </Text>
+                </Tappable>
+              )
+            })}
+          </View>
+        </View>
+      ) : null}
+
+      <View style={{ gap: space[2] }}>
+        <Text variant="label" tone="muted">
+          MOST BOUGHT BY TRACKED WALLETS
+        </Text>
+        {stats.length === 0 ? (
+          <Text variant="caption" tone="muted">
+            No recent buys from your tracked wallets yet.
+          </Text>
+        ) : (
+          <View style={styles.group}>
+            {stats.slice(0, 10).map((c, i) => (
+              <Tappable
+                key={c.token.address}
+                style={[styles.watchRow, i > 0 && styles.divideTop]}
+                hoverColor={color.bg.raised}
+                onPress={() => useCoinSheet.getState().open(c.token.address, c.token)}
+              >
+                <TokenBadge symbol={c.token.symbol} imageUrl={c.token.imageUrl} size={36} />
+                <View style={{ flex: 1, gap: 2 }}>
+                  <Text variant="bodyStrong">{c.token.symbol}</Text>
+                  <Text variant="caption" tone="muted">
+                    {c.wallets.size} wallet{c.wallets.size > 1 ? 's' : ''}
+                    {c.sellUsd > 0 ? ` · ${formatUsd(c.sellUsd, true)} sold` : ''}
+                  </Text>
+                </View>
+                <Text variant="numberSm" style={{ fontFamily: fontFamily.display }}>
+                  {formatUsd(c.buyUsd, true)}
+                </Text>
+              </Tappable>
+            ))}
+          </View>
+        )}
+      </View>
+    </View>
+  )
+}
+
+// One tracked wallet: tap row for full Profile, tap Copy pill for copy-trade rules.
 function WalletRow({
   address,
   last,
@@ -189,7 +420,7 @@ function WalletRow({
   const st = p.data?.stats['7d']
   const tag = p.data?.tags[0]?.label
   const pnl = st?.realizedUsd ?? 0
-  const go = () => router.push({ pathname: '/tracker/[address]', params: { address } })
+  const openRules = () => router.push({ pathname: '/tracker/[address]', params: { address } })
   return (
     <Animated.View
       entering={motion.enterUp(Math.min(index, 8))}
@@ -198,9 +429,9 @@ function WalletRow({
       <Tappable
         style={styles.rowTop}
         hoverColor={color.bg.raised}
-        onPress={go}
-        accessibilityRole="button"
-        accessibilityLabel={`Settings for ${label ?? shortAddress(address)}`}
+        onPress={() => openWallet(address)}
+        accessibilityRole="link"
+        accessibilityLabel={`Open profile for ${label ?? shortAddress(address)}`}
       >
         <View>
           <Avatar seed={address} size={42} />
@@ -211,17 +442,6 @@ function WalletRow({
             <Text variant="bodyStrong" numberOfLines={1} style={{ flexShrink: 1 }}>
               {label ?? shortAddress(address)}
             </Text>
-            {p.data?.copyScore != null ? (
-              <View style={[styles.tag, p.data.copyScore >= 66 && { backgroundColor: tint(color.pnl.up) }]}>
-                <Text
-                  variant="caption"
-                  tone={p.data.copyScore >= 66 ? 'up' : 'secondary'}
-                  style={{ fontSize: 11, fontFamily: fontFamily.medium }}
-                >
-                  Score {p.data.copyScore}
-                </Text>
-              </View>
-            ) : null}
             {tag ? (
               <View style={styles.tag}>
                 <Text variant="caption" tone="secondary" style={{ fontSize: 11 }}>
@@ -256,7 +476,6 @@ function WalletRow({
             {st ? `${st.winRate !== null ? formatPct(st.winRate) : '—'} win · 7d` : ' '}
           </Text>
         </View>
-        <ChevronRight size={16} color={color.text.muted} strokeWidth={1.75} />
       </Tappable>
 
       <View style={styles.move}>
@@ -268,17 +487,14 @@ function WalletRow({
             accessibilityLabel={`Open ${last.token.symbol}`}
           >
             <TokenBadge symbol={last.token.symbol} imageUrl={last.token.imageUrl} size={20} />
-            <View style={[styles.side, { backgroundColor: tint(last.side === 'buy' ? color.pnl.up : color.pnl.down) }]}>
-              <Text variant="caption" tone={last.side === 'buy' ? 'up' : 'down'} style={styles.sideText}>
-                {last.side === 'buy' ? 'Buy' : 'Sell'}
-              </Text>
-            </View>
+            <Text variant="caption" tone={last.side === 'buy' ? 'up' : 'down'} style={styles.sideText}>
+              {last.side === 'buy' ? 'Buy' : 'Sell'}
+            </Text>
             <Text variant="caption" tone="secondary" numberOfLines={1} style={{ flexShrink: 1 }}>
               {last.token.symbol} · {formatUsd(last.totalUsd, true)}
-              {last.mcUsd ? ` at ${formatUsd(last.mcUsd, true)}` : ''}
             </Text>
             <Text variant="caption" tone="muted">
-              {timeAgo(last.at)}
+              {timeAgo(last.at).replace(' ago', '')}
             </Text>
           </Pressable>
         ) : (
@@ -286,13 +502,18 @@ function WalletRow({
             No recent trades
           </Text>
         )}
-        {r?.on ? (
-          <View style={styles.chipOn}>
-            <Text variant="caption" style={{ color: color.accent.on, fontFamily: fontFamily.medium, fontSize: 11 }}>
-              Copy {r.mode === 'fixed' ? money(r.fixedUsd) : `${Math.round(r.matchPct * 100)}%`}
-            </Text>
-          </View>
-        ) : null}
+        <Pressable
+          onPress={openRules}
+          hitSlop={6}
+          style={[styles.ruleBtn, r?.on && styles.ruleBtnOn]}
+          accessibilityRole="button"
+          accessibilityLabel="Copy trade settings"
+        >
+          <SlidersHorizontal size={11} color={r?.on ? color.accent.on : color.text.secondary} strokeWidth={2} />
+          <Text variant="caption" style={[styles.ruleBtnText, r?.on && { color: color.accent.on }]}>
+            {r?.on ? `Copy ${r.mode === 'fixed' ? money(r.fixedUsd) : `${Math.round(r.matchPct * 100)}%`}` : 'Copy'}
+          </Text>
+        </Pressable>
       </View>
     </Animated.View>
   )
@@ -574,16 +795,94 @@ function AddWalletSheet({ open, onClose }: { open: boolean; onClose: () => void 
 }
 
 const styles = StyleSheet.create({
-  top: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  top: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: space[2], marginBottom: space[1] },
+  tabsLeft: { flexDirection: 'row', alignItems: 'center', gap: space[4], paddingRight: space[2] },
+  tabItem: { paddingVertical: 4 },
+  tabText: { fontFamily: fontFamily.medium, fontSize: 18, lineHeight: 24, letterSpacing: -0.4, color: color.text.muted },
+  tabTextOn: { fontFamily: fontFamily.display, color: color.text.primary },
+  listCard: {
+    backgroundColor: color.bg.surface,
+    borderRadius: radius.lg,
+    borderWidth: 1,
+    borderColor: color.border.hairline,
+    overflow: 'hidden',
+  },
+  listHead: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space[3],
+    padding: space[4],
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: color.border.hairline,
+  },
+  listTitle: { fontFamily: fontFamily.display, fontSize: 15, color: color.text.primary },
+  listMembers: { paddingVertical: space[1] },
+  memberRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space[2] + 2,
+    paddingHorizontal: space[4],
+    paddingVertical: space[2],
+  },
+  ruleBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: radius.pill,
+    backgroundColor: color.bg.raised,
+    borderWidth: 1,
+    borderColor: color.border.hairline,
+  },
+  ruleBtnOn: { backgroundColor: color.accent.fill, borderColor: color.accent.fill },
+  ruleBtnText: { fontFamily: fontFamily.medium, fontSize: 11, color: color.text.secondary },
+  starterHero: {
+    backgroundColor: color.bg.surface,
+    borderRadius: radius.lg,
+    borderWidth: 1,
+    borderColor: color.border.hairline,
+    padding: space[4],
+    gap: space[3],
+  },
+  starterIcon: {
+    width: 38,
+    height: 38,
+    borderRadius: radius.pill,
+    backgroundColor: color.bg.raised,
+    borderWidth: 1,
+    borderColor: color.border.hairline,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  starterTitle: { fontFamily: fontFamily.display, fontSize: 18, lineHeight: 23, letterSpacing: -0.3, color: color.text.primary },
+  starterActions: { flexDirection: 'row', gap: space[2] },
+  starterRow: { flexDirection: 'row', alignItems: 'center', gap: space[3], paddingHorizontal: space[4], paddingVertical: space[3] },
+  divideTop: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: color.border.hairline },
+  confluenceCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space[3],
+    backgroundColor: color.bg.surface,
+    borderRadius: radius.lg,
+    borderWidth: 1,
+    borderColor: color.border.hairline,
+    paddingHorizontal: space[3] + 2,
+    paddingVertical: space[3],
+  },
+  confTitle: { fontFamily: fontFamily.display, fontSize: 13, color: color.text.primary },
+  watchRow: { flexDirection: 'row', alignItems: 'center', gap: space[3], paddingHorizontal: space[4], paddingVertical: space[3] },
   iconBtn: {
     width: 36,
     height: 36,
     backgroundColor: color.bg.surface,
+    borderWidth: 1,
+    borderColor: color.border.hairline,
     alignItems: 'center',
     justifyContent: 'center',
     borderRadius: radius.pill,
   },
-  group: { backgroundColor: color.bg.surface, borderRadius: radius.lg, overflow: 'hidden' },
+  group: { backgroundColor: color.bg.surface, borderRadius: radius.lg, borderWidth: 1, borderColor: color.border.hairline, overflow: 'hidden' },
   row: {
     paddingHorizontal: space[4],
     paddingVertical: space[3],
@@ -610,13 +909,13 @@ const styles = StyleSheet.create({
   moveMain: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: space[2] },
   side: { paddingHorizontal: 6, paddingVertical: 1, borderRadius: 6 },
   sideText: { fontFamily: fontFamily.medium, fontSize: 11 },
-  hero: { backgroundColor: color.bg.inverse, borderRadius: radius.xl, padding: space[5], gap: space[2] },
+  hero: { backgroundColor: color.bg.surface, borderRadius: radius.xl, borderWidth: 1, borderColor: color.border.hairline, padding: space[5], gap: space[2] },
   heroTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   heroNum: {
-    fontFamily: 'Switzer-Light',
-    fontSize: 40,
-    lineHeight: 46,
-    letterSpacing: -1,
+    fontFamily: fontFamily.display,
+    fontSize: 36,
+    lineHeight: 42,
+    letterSpacing: -1.2,
     fontVariant: ['tabular-nums'],
   },
   heroStats: {
@@ -635,12 +934,14 @@ const styles = StyleSheet.create({
     paddingVertical: 3,
     borderRadius: radius.pill,
   },
-  summary: { backgroundColor: color.bg.surface, borderRadius: radius.lg, overflow: 'hidden' },
+  summary: { backgroundColor: color.bg.surface, borderRadius: radius.lg, borderWidth: 1, borderColor: color.border.hairline, overflow: 'hidden' },
   copyLine: { flexDirection: 'row', alignItems: 'center', gap: space[3], padding: space[3] },
   divide: { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: color.border.hairline },
   signal: {
     backgroundColor: color.bg.surface,
-    padding: space[3],
+    borderWidth: 1,
+    borderColor: color.border.hairline,
+    padding: space[3] + 2,
     gap: space[3],
     borderRadius: radius.lg,
     overflow: 'hidden',
