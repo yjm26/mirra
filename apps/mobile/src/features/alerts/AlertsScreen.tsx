@@ -76,13 +76,25 @@ export function AlertsScreen() {
       ) : null}
 
       {followed.length === 0 ? (
-        <EmptyState
-          icon="bell"
-          fill
-          title="No alerts yet"
-          body="Track a wallet to get its trades here."
-          action={{ label: 'Find wallets', onPress: () => router.push('/tracker') }}
-        />
+        activeAlerts.length > 0 ? (
+          <Tappable style={styles.banner} hoverColor={color.bg.raised} accessibilityRole="button" onPress={() => router.push('/tracker')}>
+            <Bell size={18} color={color.text.muted} strokeWidth={1.75} />
+            <View style={{ flex: 1 }}>
+              <Text variant="bodyStrong">Track a wallet for trade alerts</Text>
+              <Text variant="caption" tone="muted">
+                Get live pushes when smart wallets buy or sell.
+              </Text>
+            </View>
+          </Tappable>
+        ) : (
+          <EmptyState
+            icon="bell"
+            fill
+            title="No alerts yet"
+            body="Track a wallet or set a price target on any token."
+            action={{ label: 'Find wallets', onPress: () => router.push('/tracker') }}
+          />
+        )
       ) : feed.isPending ? (
         <ListSkeleton />
       ) : feed.isError ? (

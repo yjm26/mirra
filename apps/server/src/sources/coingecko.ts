@@ -84,8 +84,11 @@ const minute = (ms: number) => new Date(ms).toISOString().slice(0, 16);
 export async function walletTrades(wallet: string, fromMs: number, toMs: number, maxPages: number) {
   const out: CgTrade[] = [];
   let cursor: string | null = null;
+  // Keep a 60s safety buffer behind local clock so minor clock drift never triggers CoinGecko 400 "in the future".
+  const safeTo = Math.min(toMs, Date.now() - 60_000);
+  const safeFrom = Math.min(fromMs, safeTo - 60_000);
   for (let i = 0; i < maxPages; i++) {
-    const q = new URLSearchParams({ from: minute(fromMs), to: minute(Math.min(toMs, Date.now())), per_page: '300' });
+    const q = new URLSearchParams({ from: minute(safeFrom), to: minute(safeTo), per_page: '300' });
     if (cursor) q.set('cursor', cursor);
     const r: { data: CgTrade[]; meta?: { next_cursor?: string | null } } = await getJson(`${config.cgBase}/onchain/networks/solana/wallets/${wallet}/trades?${q}`, { headers: headers() });
     out.push(...r.data);

@@ -66,10 +66,10 @@ function Card({ a }: { a: InAppAlert }) {
       entering={FadeInUp.duration(240)}
       exiting={FadeOutUp.duration(180)}
       layout={LinearTransition.duration(200)}
-      style={[styles.wrap, drag]}
-      {...pan.panHandlers}
+      style={styles.wrap}
     >
-      <View style={styles.card}>
+      <Animated.View style={drag} {...pan.panHandlers}>
+        <View style={styles.card}>
         <Pressable
           onPress={() => go('open')}
           style={styles.open}
@@ -113,6 +113,7 @@ function Card({ a }: { a: InAppAlert }) {
           </Pressable>
         ) : null}
       </View>
+      </Animated.View>
     </Animated.View>
   )
 }
