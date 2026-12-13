@@ -1,13 +1,11 @@
 import { SeekerConnect, SeekerConnectError } from '@solana-mobile/seeker-connect-react-native';
 import { getBase64Decoder, getBase64Encoder } from '@solana/kit';
+import { AppConfig } from '@/constants/app-config';
 
 // Mobile Wallet Adapter via Seeker Connect. Sign-In With Solana = connect + one signed message.
 export type WalletFail = 'declined' | 'no_wallet' | 'failed';
 
-const ready = SeekerConnect.configure({
-  identity: { name: 'Mirra', uri: 'https://github.com/yjm26/mirra' },
-  chain: 'solana:mainnet',
-});
+const ready = SeekerConnect.configure({ identity: AppConfig.identity, chain: AppConfig.chain });
 
 export async function signInWithWallet(): Promise<{ address: string } | { fail: WalletFail }> {
   try {
