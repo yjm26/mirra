@@ -118,6 +118,7 @@ export const SafetyFacts = z.object({
   freezeAuthority: z.boolean(),
   top10HolderPct: z.number(),
   holdersCount: z.number().nullable(),
+  holdersChange24hPct: z.number().nullable().optional(),
   liquidityUsd: z.number(),
   poolAgeHours: z.number(),
   gtScore: z.number().nullable(),

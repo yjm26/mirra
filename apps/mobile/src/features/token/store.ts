@@ -6,14 +6,16 @@ import { prefetchToken } from './prefetch';
 // `quick` is a dollar amount: the sheet opens on the review step with it filled in.
 // `entry` is the market cap a followed wallet bought at, to show how late a copy is.
 // `copyOf` marks a copy trade, so it counts toward that wallet's daily limit.
+// `share` (sell only) fills that share of your balance, for mirroring a tracked wallet's sell.
 export type CopyEntry = { who: string; mcUsd: number; maxLate?: number | null; copyOf?: string };
-export const useTradeSheet = create<{ token: TokenRef | null; side: 'buy' | 'sell'; priceUsd: number | null; quick: number | null; entry: CopyEntry | null; open: (token: TokenRef, side: 'buy' | 'sell', priceUsd: number | null, quick?: number, entry?: CopyEntry) => void; close: () => void }>((set) => ({
+export const useTradeSheet = create<{ token: TokenRef | null; side: 'buy' | 'sell'; priceUsd: number | null; quick: number | null; entry: CopyEntry | null; share: number | null; open: (token: TokenRef, side: 'buy' | 'sell', priceUsd: number | null, quick?: number, entry?: CopyEntry, share?: number | null) => void; close: () => void }>((set) => ({
   token: null,
   side: 'buy',
   priceUsd: null,
   quick: null,
   entry: null,
-  open: (token, side, priceUsd, quick, entry) => set({ token, side, priceUsd, quick: quick ?? null, entry: entry ?? null }),
+  share: null,
+  open: (token, side, priceUsd, quick, entry, share) => set({ token, side, priceUsd, quick: quick ?? null, entry: entry ?? null, share: share ?? null }),
   close: () => set({ token: null }),
 }));
 

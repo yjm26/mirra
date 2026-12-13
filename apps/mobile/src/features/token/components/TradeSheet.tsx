@@ -28,7 +28,7 @@ const clean = (s: string) => s.replace(/[^0-9.]/g, '').replace(/(\..*)\./g, '$1'
 
 // Amount → review → sign. Nothing is sent until the second confirm.
 export function TradeSheet() {
-  const { token: target, side, priceUsd: given, quick, entry, close } = useTradeSheet();
+  const { token: target, side, priceUsd: given, quick, entry, share, close } = useTradeSheet();
   // Opened from a feed card: no price passed, so read it here.
   const info = useTokenInfo((given === null || entry) && target ? target.address : '');
   const priceUsd = given ?? info.data?.priceUsd ?? null;
@@ -42,6 +42,7 @@ export function TradeSheet() {
   const [token, setToken] = useState(target);
   const [step, setStep] = useState<Step>('amount');
   const [input, setInput] = useState('');
+  const [touched, setTouched] = useState(false);
   const [ack, setAck] = useState(false);
   const [phase, setPhase] = useState<'route' | 'wallet' | 'landing'>('route');
   const qc = useQueryClient();
@@ -52,6 +53,7 @@ export function TradeSheet() {
       const q = quick !== null && !!wallet;
       setStep(q ? 'review' : 'amount');
       setInput(quick !== null ? String(quick) : '');
+      setTouched(false);
       setAck(false);
     }
   }, [target, quick, wallet]);
@@ -62,12 +64,14 @@ export function TradeSheet() {
   const risk = safetyQ.data ? safetyOf(safetyQ.data) : null;
   const needAck = buy && risk?.level === 'danger';
   const feeBps = useMirraFee();
-  const value = Number(input) || 0;
 
   // Buy: dollars in. Sell: token amount in.
   const solUsd = bal.data?.solUsd ?? null;
   const haveUsd = buy ? (bal.data && solUsd ? (bal.data.sol - FEE_SOL) * solUsd : null) : null;
   const haveQty = buy ? null : (bal.data?.qty ?? null);
+  // Mirror exit: the share they sold is filled in until you change it.
+  const amount = !touched && !buy && share !== null && haveQty ? String(+(haveQty * share).toFixed(6)) : input;
+  const value = Number(amount) || 0;
   const payUsd = buy ? value : priceUsd ? value * priceUsd : null;
   const getQty = buy && priceUsd ? value / priceUsd : null;
   const over = value > 0 && (buy ? haveUsd !== null && value > haveUsd : haveQty !== null && value > haveQty);
@@ -143,8 +147,11 @@ export function TradeSheet() {
               <View style={styles.inputBox}>
                 {buy ? <Text style={styles.input}>$</Text> : null}
                 <TextInput
-                  value={input}
-                  onChangeText={(t) => setInput(clean(t))}
+                  value={amount}
+                  onChangeText={(t) => {
+                    setTouched(true);
+                    setInput(clean(t));
+                  }}
                   placeholder="0"
                   placeholderTextColor={color.text.disabled}
                   keyboardType="decimal-pad"
@@ -184,7 +191,7 @@ export function TradeSheet() {
               <View style={styles.presets}>
                 {(buy ? BUY_USD : SELL_PCT).map((p) => {
                   const fill = buy ? String(p) : haveQty ? String(+((haveQty * p) / 100).toFixed(6)) : '';
-                  const on = input !== '' && input === fill;
+                  const on = amount !== '' && amount === fill;
                   return (
                     <Tappable
                       key={p}
@@ -192,7 +199,10 @@ export function TradeSheet() {
                       hoverColor={on ? color.text.primary : color.bg.raised}
                       disabled={!buy && !haveQty}
                       accessibilityRole="button"
-                      onPress={() => setInput(fill)}
+                      onPress={() => {
+                        setTouched(true);
+                        setInput(fill);
+                      }}
                     >
                       <Text variant="numberSm" style={{ color: on ? color.bg.base : color.text.primary }}>
                         {buy ? `$${p}` : p === 100 ? 'Max' : `${p}%`}

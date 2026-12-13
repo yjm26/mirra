@@ -11,7 +11,7 @@ import { money } from '@/features/tracker/copy';
 import { apiGet } from '@/shared/lib/api';
 import { formatPct, formatSignedPct, formatUsd } from '@/shared/lib/format';
 import { storage } from '@/shared/lib/storage';
-import { copyUsdFor, nameOf } from './actions';
+import { copyUsdFor, nameOf, sellShareFor } from './actions';
 import { type AlertData, inAppAlert } from './inApp';
 import { HELD_KEY, ownsCoin, SERVER_PUSH_KEY } from './owned';
 
@@ -88,6 +88,7 @@ export function tradeAlert(f: FeedItem): Alert {
       side: f.side,
       usd: f.totalUsd,
       mcUsd: f.mcUsd,
+      share: buy ? null : sellShareFor(f),
       line: `${money(f.totalUsd)}${f.mcUsd ? ` · ${money(f.mcUsd)} MC` : ''}`,
       cta: buy ? 'copy' : sellable ? 'sell' : 'open',
       ctaLabel: buy ? copy : sellable ? 'Sell' : 'View',

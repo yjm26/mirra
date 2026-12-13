@@ -30,7 +30,7 @@ import {
   TokenBadge,
   toast,
 } from '@/shared/ui'
-import { isSolAddress, judge, money, rulesSummary } from '../copy'
+import { isSolAddress, judge, money, rulesSummary, sellShare } from '../copy'
 import { DEFAULT_RULES, spentToday, useCopyRules, useTracker, useWalletLabel, type Copy } from '../store'
 
 type Tab = 'wallets' | 'copy' | 'lists' | 'insights'
@@ -641,6 +641,7 @@ function Signal({ item, rulesOn, index }: { item: FeedItem; rulesOn: typeof DEFA
   const nowMc = t?.supply && t.priceUsd ? t.supply * t.priceUsd : null
   const late = nowMc && item.mcUsd ? nowMc / item.mcUsd - 1 : null
   const tooLate = late !== null && rulesOn.maxLate !== null && late > rulesOn.maxLate
+  const share = buy ? null : sellShare(item, rulesOn)
   const go = () => {
     if (!v.ok) return
     if (buy)
@@ -650,7 +651,7 @@ function Signal({ item, rulesOn, index }: { item: FeedItem; rulesOn: typeof DEFA
         maxLate: rulesOn.maxLate,
         copyOf: item.wallet,
       })
-    else open(item.token, 'sell', null)
+    else open(item.token, 'sell', null, undefined, undefined, share)
   }
   return (
     <Animated.View entering={motion.enterUp(Math.min(index, 8))} style={[styles.signal, !v.ok && { opacity: 0.6 }]}>
@@ -705,7 +706,9 @@ function Signal({ item, rulesOn, index }: { item: FeedItem; rulesOn: typeof DEFA
                 ? `You buy ${money(v.usd)}`
                 : rulesOn.sells === 'all'
                   ? 'You sell all'
-                  : 'You sell the same share'
+                  : share !== null
+                    ? `You sell ${Math.max(1, Math.round(share * 100))}% too`
+                    : 'You pick how much to sell'
               : `Skipped · ${v.why}`}
           </Text>
           {tooLate ? (

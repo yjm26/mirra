@@ -4,7 +4,7 @@ import * as Haptics from 'expo-haptics';
 import { SlidersHorizontal } from 'lucide-react-native';
 import { evaluateSafety, type SafetyLevel } from '@mirra/core';
 import { SAFETY_PRESETS, useSession, type SafetyPrefs } from '@/features/session';
-import { formatCount, formatUsd } from '@/shared/lib/format';
+import { formatCount, formatPct, formatUsd } from '@/shared/lib/format';
 import { color, fontFamily, radius, space } from '@/shared/theme';
 import { Button, ErrorState, Sheet, Skeleton, Text } from '@/shared/ui';
 import { useTokenSafety, type SafetyFacts } from '../api';
@@ -90,12 +90,13 @@ export function SafetyCard({ address, market }: { address: string; market: Marke
         ? `Passes all ${passed} rules`
         : `${passed}/${checks.length} rules passed`;
 
+  const growth = f.holdersChange24hPct ?? null;
   const facts: { label: string; value: string; state: CheckState }[] = [
     { label: market?.capIsFdv ? 'FDV' : 'Market cap', value: market?.fdvUsd != null ? formatUsd(market.fdvUsd, true) : '—', state: 'off' },
     { label: 'Liquidity', value: formatUsd(f.liquidityUsd, true), state: liqState },
     { label: 'Volume 24h', value: market?.volume24hUsd != null ? formatUsd(market.volume24hUsd, true) : '—', state: 'off' },
     { label: 'Age', value: age(f.poolAgeHours), state: ageState },
-    { label: 'Holders', value: f.holdersCount !== null ? formatCount(f.holdersCount) : '—', state: 'off' },
+    { label: 'Holders', value: f.holdersCount !== null ? `${formatCount(f.holdersCount)}${growth !== null ? ` · ${growth >= 0 ? '+' : '−'}${formatPct(Math.abs(growth), Math.abs(growth) < 0.1 ? 1 : 0)} 24h` : ''}` : '—', state: 'off' },
     { label: 'Top 10 hold', value: `${f.top10HolderPct.toFixed(1)}%`, state: top10State },
     { label: 'Creator holds', value: f.devHoldingPct !== null ? `${f.devHoldingPct.toFixed(1)}%` : '—', state: devState },
     { label: 'Buys / sells 1h', value: f.buyersH1 !== null && f.sellersH1 !== null ? `${formatCount(f.buyersH1)} / ${formatCount(f.sellersH1)}` : '—', state: sellState },

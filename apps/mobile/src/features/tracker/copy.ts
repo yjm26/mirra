@@ -27,6 +27,14 @@ export function judge(item: FeedItem, r: CopyRules, spent: number): Verdict {
   return { ok: true, usd };
 }
 
+// Share of your coin to sell when they sell: all, or the share they sold (their trade over what they held before it).
+export function sellShare(item: FeedItem, r: CopyRules): number | null {
+  if (r.sells === 'all') return 1;
+  if (r.sells !== 'same' || !item.position) return null;
+  const before = item.totalUsd + item.position.valueUsd;
+  return before > 0 ? Math.min(1, item.totalUsd / before) : null;
+}
+
 // One line that says what the rules do.
 export function rulesSummary(r: CopyRules) {
   const size = r.mode === 'fixed' ? `${money(r.fixedUsd)} per buy` : `${Math.round(r.matchPct * 100)}% of their size, max ${money(r.maxUsd)}`;

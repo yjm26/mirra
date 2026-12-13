@@ -3,7 +3,7 @@ import { useSession } from '@/features/session';
 import type { FeedItem } from '@/features/following/api';
 import { useCoinSheet, useTradeDetail, useTradeSheet } from '@/features/token';
 import { DEFAULT_RULES, spentToday, useTracker } from '@/features/tracker/store';
-import { judge } from '@/features/tracker/copy';
+import { judge, sellShare } from '@/features/tracker/copy';
 import { shortAddress } from '@/shared/lib/format';
 import type { AlertData } from './inApp';
 
@@ -17,6 +17,9 @@ export function copyUsdFor(item: FeedItem) {
   return { usd: rules.on && v.ok && v.usd > 0 ? v.usd : useSession.getState().quickBuyUsd, rules };
 }
 
+// Share of your coin to sell when a tracked wallet sells, from your rules for it.
+export const sellShareFor = (item: FeedItem) => sellShare(item, useTracker.getState().rules[item.wallet] ?? DEFAULT_RULES);
+
 // What a tap or button does, from a notification or an in-app card.
 export function act(action: string, d: AlertData) {
   if (d.kind === 'more') return router.push('/alerts');
@@ -27,7 +30,7 @@ export function act(action: string, d: AlertData) {
     const { usd, rules } = copyUsdFor(item);
     useTradeSheet.getState().open(token, 'buy', null, usd, { who: nameOf(d.wallet), mcUsd: d.mcUsd ?? 0, maxLate: rules.maxLate, copyOf: d.wallet });
   } else if (action === 'copy' || action === 'buy') useTradeSheet.getState().open(token, 'buy', null, useSession.getState().quickBuyUsd);
-  else if (action === 'sell') useTradeSheet.getState().open(token, 'sell', null);
+  else if (action === 'sell') useTradeSheet.getState().open(token, 'sell', null, undefined, undefined, d.share ?? null);
   else if (d.wallet) useTradeDetail.getState().open(d.wallet, token);
   else useCoinSheet.getState().open(d.mint, token);
 }

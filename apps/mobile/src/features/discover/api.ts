@@ -22,6 +22,7 @@ export const RichToken = MarketToken.extend({
   mindsharePct: z.number().nullable(),
   smartWallets: z.number().nullable(),
   freshPct: z.number().nullable(),
+  searchRank: z.number().nullable().optional(), // rank among Solana pools most searched on CoinGecko
   win: z.object({ changePct: z.number().nullable(), volumeUsd: z.number().nullable(), tx: Tx.nullable() }),
 });
 export type RichToken = z.infer<typeof RichToken>;

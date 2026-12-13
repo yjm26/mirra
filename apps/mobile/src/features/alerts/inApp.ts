@@ -13,6 +13,7 @@ export type AlertData = {
   side?: string;
   usd?: number;
   mcUsd?: number | null;
+  share?: number | null; // sell share to fill, from your copy rules
   line?: string;
   cta?: AlertAction;
   ctaLabel?: string;

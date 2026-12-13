@@ -34,9 +34,16 @@ export function TrendingCard({ t, window, onPress }: { t: RichToken; window: str
       <View style={styles.top}>
         <TokenBadge symbol={t.token.symbol} imageUrl={t.token.imageUrl} />
         <View style={{ flex: 1, minWidth: 0 }}>
-          <Text variant="bodyStrong" numberOfLines={1}>
-            {t.token.symbol}
-          </Text>
+          <View style={styles.nameRow}>
+            <Text variant="bodyStrong" numberOfLines={1} style={{ flexShrink: 1 }}>
+              {t.token.symbol}
+            </Text>
+            {t.searchRank ? (
+              <Text variant="caption" tone="secondary" style={styles.searched} accessibilityLabel={`Number ${t.searchRank} most searched on CoinGecko`}>
+                #{t.searchRank} searched
+              </Text>
+            ) : null}
+          </View>
           <Text variant="caption" tone="muted" numberOfLines={1}>
             {t.token.name}
             {t.poolCreatedAt ? ` · ${ago(t.poolCreatedAt)}` : ''}
@@ -86,6 +93,8 @@ export function TrendingCard({ t, window, onPress }: { t: RichToken; window: str
 const styles = StyleSheet.create({
   card: { backgroundColor: color.bg.surface, padding: space[4], gap: space[3], borderRadius: radius.lg, overflow: 'hidden' },
   top: { flexDirection: 'row', alignItems: 'center', gap: space[3] },
+  nameRow: { flexDirection: 'row', alignItems: 'center', gap: space[2] },
+  searched: { backgroundColor: color.bg.raised, paddingHorizontal: 6, paddingVertical: 1, borderRadius: radius.sm, overflow: 'hidden' },
   mind: { flexDirection: 'row', alignItems: 'center', gap: space[2] },
   track: { flex: 1, height: 4, backgroundColor: color.border.hairline },
   fill: { height: 4, backgroundColor: color.text.primary },

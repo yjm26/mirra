@@ -348,7 +348,7 @@ export function AppearanceSettings() {
 const LEGAL = [
   ['Not financial advice', 'Public on-chain data only.'],
   ['Your keys', 'You sign in your wallet. We never hold funds or keys.'],
-  ['Data', 'Market data: CoinGecko. Wallet history: Helius.'],
+  ['Data', 'Market data and wallet trades: CoinGecko. Wallet age and launch buyers: Helius.'],
   ['xStocks', 'Not for US persons.'],
   ['What we store', 'Your push token, the wallets you track, a random app ID with your connected wallet, and trades you make in Mirra.'],
 ] as const;
