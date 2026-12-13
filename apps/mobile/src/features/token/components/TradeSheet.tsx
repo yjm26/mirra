@@ -10,7 +10,7 @@ import { apiPost } from '@/shared/lib/api';
 import { formatCount, formatPct, formatUsd } from '@/shared/lib/format';
 import { color, motion, space } from '@/shared/theme';
 import { Button, Sheet, Skeleton, Tappable, Text, TokenBadge, toast } from '@/shared/ui';
-import { useBalance, useTokenInfo, useTokenSafety } from '../api';
+import { useBalance, useMirraFee, useTokenInfo, useTokenSafety } from '../api';
 import { safetyOf } from './SafetyCard';
 import { useTradeSheet } from '../store';
 import { useTracker } from '@/features/tracker/store';
@@ -61,6 +61,7 @@ export function TradeSheet() {
   const safetyQ = useTokenSafety(token?.address ?? '');
   const risk = safetyQ.data ? safetyOf(safetyQ.data) : null;
   const needAck = buy && risk?.level === 'danger';
+  const feeBps = useMirraFee();
   const value = Number(input) || 0;
 
   // Buy: dollars in. Sell: token amount in.
@@ -233,7 +234,7 @@ export function TradeSheet() {
                 <Line label="Slippage" value={`${SLIPPAGE * 100}%`} />
                 <Line label="Network fee" value={`${FEE_SOL} SOL`} />
                 <Line label="Route" value="Jupiter" />
-                <Line label="Mirra fee" value="None" />
+                <Line label="Mirra fee" value={feeBps === null ? '—' : feeBps > 0 ? `${+(feeBps / 100).toFixed(2)}%${buy ? ` · ${formatUsd((value * feeBps) / 10_000)}` : ''}` : 'None'} />
                 {late !== null ? <Line label="vs their entry" value={`${late >= 0 ? '+' : '−'}${formatPct(Math.abs(late))}`} tone={late >= 0.25 ? 'down' : undefined} /> : null}
                 {risk ? <Line label="Safety" value={risk.level === 'safe' ? 'No red flags' : risk.level === 'caution' ? 'Be careful' : 'High risk'} tone={risk.level === 'safe' ? undefined : 'down'} /> : null}
               </View>

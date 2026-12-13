@@ -1,7 +1,8 @@
 import { queryOptions, useQuery } from '@tanstack/react-query';
 import { z } from 'zod';
 import { SolAddress } from '@mirra/core';
-import { apiGet } from '@/shared/lib/api';
+import { apiGet, LIVE_API } from '@/shared/lib/api';
+import { mockFetch } from '@/shared/lib/mock';
 import { ApiError } from '@/shared/lib/errors';
 import { MarketToken, TokenRefS } from '@/shared/market/schema';
 
@@ -136,3 +137,15 @@ export const safetyQuery = (address: string) =>
 export function useTokenSafety(address: string) {
   return useQuery(safetyQuery(address));
 }
+
+// Mirra fee in bps, set on the server (0 = none).
+const Config = z.object({ feeBps: z.number() });
+export function useMirraFee() {
+  const q = useQuery({
+    queryKey: ['config'],
+    queryFn: ({ signal }) => (LIVE_API ? apiGet('/config', Config, signal) : mockFetch({ feeBps: 50 })),
+    staleTime: 10 * 60_000,
+  });
+  return q.data?.feeBps ?? null;
+}
+export const feeText = (bps: number) => (bps > 0 ? `${+(bps / 100).toFixed(2)}% Mirra fee` : 'No Mirra fee');

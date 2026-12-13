@@ -4,13 +4,20 @@ import { mintDecimals, rawTokenBalance } from '../sources/helius.ts';
 import { token } from './market.ts';
 
 // Swaps through Jupiter Swap V2: /order builds the transaction for the user's wallet,
-// the wallet signs it on the phone, /execute lands it. Mirra adds no fee and never holds funds.
+// the wallet signs it on the phone, /execute lands it. Mirra never holds funds.
 const JUP = process.env.JUPITER_BASE_URL ?? 'https://api.jup.ag/swap/v2';
 const WSOL = 'So11111111111111111111111111111111111111112';
 const ADDRESS = /^[1-9A-HJ-NP-Za-km-z]{32,44}$/;
 const headers = (): Record<string, string> => ({ 'content-type': 'application/json', ...(process.env.JUPITER_API_KEY ? { 'x-api-key': process.env.JUPITER_API_KEY } : {}) });
 
-type Order = { transaction: string | null; requestId: string; inAmount: string; outAmount: string; priceImpact?: number; errorCode?: number; errorMessage?: string };
+// Mirra fee: Jupiter's referral fee (50–255 bps) taken inside the swap; Jupiter keeps 20% of it.
+const REFERRAL = process.env.JUPITER_REFERRAL_ACCOUNT ?? '';
+export function mirraFeeBps() {
+  const bps = Math.round(Number(process.env.MIRRA_FEE_BPS ?? 50));
+  return ADDRESS.test(REFERRAL) && bps >= 50 ? Math.min(255, bps) : 0;
+}
+
+type Order = { transaction: string | null; requestId: string; inAmount: string; outAmount: string; priceImpact?: number; feeBps?: number; feeMint?: string; errorCode?: number; errorMessage?: string };
 
 export async function swapOrder(body: unknown) {
   const b = (body ?? {}) as { side?: unknown; mint?: unknown; taker?: unknown; usd?: unknown; qty?: unknown; all?: unknown; slippageBps?: unknown };
@@ -46,16 +53,39 @@ export async function swapOrder(body: unknown) {
     taker: b.taker,
     ...(slippage ? { slippageBps: String(slippage) } : {}),
   });
-  const o = await getJson<Order>(`${JUP}/order?${q}`, { headers: headers() }, 2).catch((e: Error) => {
-    throw new HttpError(502, 'route_failed', `No route: ${e.message.slice(0, 120)}`);
-  });
+  const fee = mirraFeeBps();
+  let withFee = fee > 0;
+  const order = () => {
+    const p = new URLSearchParams(q);
+    if (withFee) {
+      p.set('referralAccount', REFERRAL);
+      p.set('referralFee', String(fee));
+    }
+    return getJson<Order>(`${JUP}/order?${p}`, { headers: headers() }, 2);
+  };
+  // A broken fee setup must never block a trade: Jupiter refuses an unknown referral account, so retry without it.
+  const o = await order()
+    .catch((e: Error) => {
+      if (!withFee || !/referral/i.test(e.message)) throw e;
+      console.warn('mirra fee skipped:', e.message.slice(0, 160));
+      withFee = false;
+      return order();
+    })
+    .catch((e: Error) => {
+      throw new HttpError(502, 'route_failed', `No route: ${e.message.slice(0, 120)}`);
+    });
   if (!o.transaction) throw new HttpError(422, 'no_route', o.errorMessage ?? 'No route for this trade');
+  // Jupiter charges its own fee instead when the fee mint has no referral token account.
+  const charged = withFee && o.feeBps === fee ? fee : 0;
+  if (withFee && !charged) console.warn(`mirra fee not charged: Jupiter fee ${o.feeBps ?? '?'} bps in ${o.feeMint ?? '?'} (no referral token account for it?)`);
   const outRaw = Number(o.outAmount);
   return {
     transaction: o.transaction,
     requestId: o.requestId,
     out: b.side === 'buy' ? outRaw / 10 ** decimalsOut : outRaw / 1e9,
     priceImpactPct: typeof o.priceImpact === 'number' ? o.priceImpact : null,
+    feeBps: typeof o.feeBps === 'number' ? o.feeBps : null,
+    mirraFeeBps: charged,
   };
 }
 

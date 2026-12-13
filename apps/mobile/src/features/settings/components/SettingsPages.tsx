@@ -6,6 +6,7 @@ import * as Haptics from 'expo-haptics';
 import { Copy, Zap } from 'lucide-react-native';
 import { useQueryClient } from '@tanstack/react-query';
 import { useConnectWallet, useSession } from '@/features/session';
+import { feeText, useMirraFee } from '@/features/token/api';
 import { DEV_STATES, useDevState } from '@/shared/lib/devState';
 import { shortAddress } from '@/shared/lib/format';
 import { APPEARANCE_KEY, appearance, color, fontFamily, space, type Appearance, radius } from '@/shared/theme';
@@ -110,6 +111,7 @@ const cleanNum = (s: string) => s.replace(/[^0-9.]/g, '').replace(/(\..*)\./g, '
 
 export function TradingSettings() {
   const { quickBuyUsd, setQuickBuyUsd, slippage, setSlippage } = useSession();
+  const feeBps = useMirraFee();
   const [usdText, setUsdText] = useState(String(quickBuyUsd));
   const [slipText, setSlipText] = useState(String(Number((slippage * 100).toFixed(2))));
 
@@ -228,7 +230,7 @@ export function TradingSettings() {
       </View>
 
       <Text variant="caption" tone="muted" align="center">
-        0% Mirra fee · Swaps routed via Jupiter Swap V2
+        {feeBps === null ? '' : `${feeText(feeBps)} · `}Swaps routed via Jupiter Swap V2
       </Text>
     </Screen>
   );

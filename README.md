@@ -17,7 +17,7 @@ Built for **Long Tail: Seeker Mobile Apps with CoinGecko Data** (Superteam Earn,
 - **Token page & Custom Safety Rules.** Interactive price/candle chart (`LIVE / 1H / 4H / ALL`) with native haptic scrubbing, token socials (website, X, Telegram), user-configurable safety rules (`Trench / Balanced / Strict` + per-indicator thresholds), and top 20 holders tagged as Sniper, Insider, Dev, Early, Whale, Exchange or Liquidity pool.
 - **Trader profile & Cluster Map.** Holdings, realized PnL over time, win rate, hold time, activity feed, and an interactive **Related Wallet Cluster Map** linking funders, side wallets (`Track all`), and transfer counterparties.
 - **Leaderboard & Brand Share Cards.** Period leaderboards (`24h / 7d / 30d`) and exportable Mirra PnL/trader share cards.
-- **Non-custodial Buy / Sell.** Custom Quick Zap (`⚡`) & slippage settings, real balance checks, Jupiter Swap V2 routing with 0% Mirra fee, and signing in Seeker / Mobile Wallet Adapter.
+- **Non-custodial Buy / Sell.** Custom Quick Zap (`⚡`) & slippage settings, real balance checks, Jupiter Swap V2 routing with a 0.5% Mirra fee (Jupiter referral fee, set on the server), and signing in Seeker / Mobile Wallet Adapter.
 
 ## How CoinGecko API is used
 

@@ -12,7 +12,7 @@ import { periodBoard } from './market/periodPnl.ts';
 import { richTrending } from './trend/trending.ts';
 import { stocks } from './market/markets.ts';
 import { registerDevice, startWatcher } from './alerts/push.ts';
-import { swapExecute, swapOrder } from './market/swap.ts';
+import { mirraFeeBps, swapExecute, swapOrder } from './market/swap.ts';
 import { multiFeed, walletFeed, walletProfile, walletToken } from './wallets/profile.ts';
 import { relatedWallets } from './wallets/related.ts';
 import { syncFresh, syncOrigin } from './wallets/sync.ts';
@@ -27,6 +27,8 @@ const address = (a: string | undefined) => {
 };
 
 get('/health', async () => ({ ok: true, at: Date.now() }));
+// What the app shows before a trade: the Mirra fee in bps (0 until the referral account is set).
+get('/config', async () => ({ feeBps: mirraFeeBps() }));
 get('/wallets/:address', async ({ params }) => walletProfile(db, address(params.address)));
 get('/wallets/:address/feed', async ({ params, query }) => walletFeed(db, address(params.address), Math.min(Number(query.get('limit') ?? 50), 100)));
 get('/wallets/:address/related', async ({ params }) => {

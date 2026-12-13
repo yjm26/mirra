@@ -10,7 +10,7 @@ import { TrackButton, useSession } from '@/features/session'
 import { useFeed, type FeedItem } from '@/features/following/api'
 import { usePeriodTraders } from '@/features/leaderboard/api'
 import { useCoinSheet, useTradeSheet } from '@/features/token'
-import { useTokenInfo } from '@/features/token/api'
+import { feeText, useMirraFee, useTokenInfo } from '@/features/token/api'
 import { useWalletProfile } from '@/features/wallet-profile'
 import { openWallet } from '@/features/wallet-profile/open'
 import { formatPct, formatSignedUsd, formatUsd, shortAddress, timeAgo } from '@/shared/lib/format'
@@ -521,6 +521,7 @@ function WalletRow({
 
 function CopyList({ copying, items, loading }: { copying: string[]; items: FeedItem[]; loading: boolean }) {
   const rules = useTracker((s) => s.rules)
+  const feeBps = useMirraFee()
   return (
     <View style={{ gap: space[3] }}>
       <View style={styles.summary}>
@@ -529,7 +530,7 @@ function CopyList({ copying, items, loading }: { copying: string[]; items: FeedI
         ))}
       </View>
       <Text variant="caption" tone="muted" align="center">
-        No Mirra fee. You sign each copy in your wallet.
+        {feeBps === null ? '' : `${feeText(feeBps)}. `}You sign each copy in your wallet.
       </Text>
       <YourCopies />
       <Text variant="label" tone="muted">
