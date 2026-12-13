@@ -4,7 +4,7 @@ import { config } from './config.ts';
 import { openDb } from './db/db.ts';
 import { createRouter, HttpError } from './http/router.ts';
 import { leaderboard, topTrades } from './market/leaderboard.ts';
-import { activeTraders, peekCache, search, seedCache, token, topTraders, trending } from './market/market.ts';
+import { activeTraders, newPools, peekCache, screenPools, search, seedCache, token, tokenSocials, topTraders, trending } from './market/market.ts';
 import { chart, type Tf } from './market/chart.ts';
 import { taggedHolders } from './market/holders.ts';
 import { safety } from './market/safety.ts';
@@ -31,11 +31,18 @@ get('/wallets/:address', async ({ params }) => walletProfile(db, address(params.
 get('/wallets/:address/feed', async ({ params, query }) => walletFeed(db, address(params.address), Math.min(Number(query.get('limit') ?? 50), 100)));
 get('/wallets/:address/related', async ({ params }) => {
   const a = address(params.address);
-  await Promise.all([syncFresh(db, a), syncOrigin(db, a)]);
+  const settled = await Promise.allSettled([syncFresh(db, a), syncOrigin(db, a)]);
+  for (const r of settled) if (r.status === 'rejected') console.warn('related sync', a.slice(0, 8), (r.reason as Error)?.message ?? r.reason);
   return relatedWallets(db, a);
 });
 
 get('/tokens/trending', async () => trending());
+get('/tokens/new', async () => newPools());
+get('/tokens/screen', async ({ query }) => {
+  const liq = Number(query.get('minLiq') ?? 0);
+  const age = Number(query.get('minAge') ?? 0);
+  return screenPools({ minLiqUsd: liq > 0 ? liq : null, minAgeHours: age > 0 ? age : null });
+});
 get('/tokens/trending/rich', async ({ query }) => {
   const d = query.get('d') ?? '24h';
   if (d !== '5m' && d !== '1h' && d !== '6h' && d !== '24h') throw new HttpError(400, 'bad_duration', 'd is 5m, 1h, 6h or 24h');
@@ -43,6 +50,7 @@ get('/tokens/trending/rich', async ({ query }) => {
 });
 get('/tokens/search', async ({ query }) => search(query.get('q') ?? ''));
 get('/tokens/:address', async ({ params }) => token(address(params.address)));
+get('/tokens/:address/socials', async ({ params }) => tokenSocials(address(params.address)));
 get('/tokens/:address/holders', async ({ params }) => taggedHolders(address(params.address)));
 get('/tokens/:address/safety', async ({ params }) => safety(address(params.address)));
 get('/tokens/:address/chart', async ({ params, query }) => {

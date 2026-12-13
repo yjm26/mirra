@@ -203,3 +203,81 @@ export function activeTraders(): Promise<string[]> {
       .map(([a]) => a);
   });
 }
+
+function parsePools(r: { data: Pool[]; included?: Tok[] }): MarketToken[] {
+  const toks = new Map((r.included ?? []).map((t) => [t.id, t.attributes]));
+  const seen = new Set<string>();
+  const out: MarketToken[] = [];
+  for (const p of r.data) {
+    const t = toks.get(p.relationships.base_token.data.id);
+    if (!t || QUOTES.has(t.address) || seen.has(t.address)) continue;
+    seen.add(t.address);
+    const a = p.attributes;
+    out.push({
+      pool: a.address,
+      token: ref(t),
+      priceUsd: num(a.base_token_price_usd),
+      change24hPct: num(a.price_change_percentage.h24) === null ? null : num(a.price_change_percentage.h24)! / 100,
+      volume24hUsd: num(a.volume_usd.h24),
+      fdvUsd: num(a.market_cap_usd) ?? num(a.fdv_usd),
+      liquidityUsd: num(a.reserve_in_usd),
+      poolCreatedAt: a.pool_created_at ? Date.parse(a.pool_created_at) : null,
+    });
+  }
+  return out;
+}
+
+// Freshly created Solana pools from CoinGecko on-chain data.
+export function newPools(): Promise<MarketToken[]> {
+  return cached('new_pools', 60_000, async () => {
+    const r = await cg<{ data: Pool[]; included?: Tok[] }>('/new_pools?include=base_token&page=1');
+    return parsePools(r);
+  });
+}
+
+// Pro-tier Megafilter: screen Solana pools directly against the user's liquidity & pool-age rules.
+export function screenPools(opts: { minLiqUsd?: number | null; minAgeHours?: number | null }): Promise<MarketToken[]> {
+  const minLiq = opts.minLiqUsd && opts.minLiqUsd > 0 ? Math.round(opts.minLiqUsd) : null;
+  const minAge = opts.minAgeHours && opts.minAgeHours > 0 ? Math.round(opts.minAgeHours) : null;
+  const key = `screen:${minLiq ?? 0}:${minAge ?? 0}`;
+  return cached(key, 90_000, async () => {
+    const q = new URLSearchParams({
+      networks: NET,
+      include: 'base_token',
+      sort: 'h24_volume_usd_desc',
+      checks: 'no_honeypot',
+      page: '1',
+    });
+    if (minLiq) q.set('reserve_in_usd_min', String(minLiq));
+    if (minAge) q.set('pool_created_hour_min', String(minAge));
+    const r = await getJson<{ data: Pool[]; included?: Tok[] }>(`${config.cgBase}/onchain/pools/megafilter?${q}`, { headers });
+    return parsePools(r);
+  });
+}
+
+export type TokenSocials = { website: string | null; twitter: string | null; telegram: string | null };
+
+// Token metadata & social links from CoinGecko on-chain /tokens/{address}/info.
+export function tokenSocials(mint: string): Promise<TokenSocials> {
+  return cached(`socials:${mint}`, 15 * 60_000, async () => {
+    type InfoRes = {
+      data?: {
+        attributes?: {
+          websites?: string[];
+          twitter_handle?: string | null;
+          telegram_handle?: string | null;
+        };
+      };
+    };
+    const r = await cg<InfoRes>(`/tokens/${mint}/info`).catch(() => ({ data: undefined }));
+    const a = r.data?.attributes;
+    const website = a?.websites?.find((u) => /^https?:\/\//.test(u)) ?? null;
+    const tw = a?.twitter_handle?.trim().replace(/^@/, '') || null;
+    const tg = a?.telegram_handle?.trim().replace(/^@/, '') || null;
+    return {
+      website,
+      twitter: tw ? (tw.startsWith('http') ? tw : `https://x.com/${tw}`) : null,
+      telegram: tg ? (tg.startsWith('http') ? tg : `https://t.me/${tg}`) : null,
+    };
+  });
+}

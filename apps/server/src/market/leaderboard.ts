@@ -1,4 +1,5 @@
 import { label } from '../wallets/labels.ts';
+import { tokensMulti } from '../sources/coingecko.ts';
 import { topTraders, trending, type TokenRef, type Trader } from './market.ts';
 import { periodBoard } from './periodPnl.ts';
 
@@ -41,14 +42,32 @@ export async function leaderboard(): Promise<BoardRow[]> {
     .slice(0, 50);
 }
 
-// Each active wallet's best closed trade in the last 24h, biggest first.
+// Each active wallet's best closed trade in the last 24h, biggest first (with real token logos).
 export async function topTrades(): Promise<TopTrade[]> {
+  const [board, trend] = await Promise.all([periodBoard('24h'), trending().catch(() => [])]);
+  const imgs = new Map<string, string>();
+  for (const m of trend) if (m.token.imageUrl) imgs.set(m.token.address, m.token.imageUrl);
+
   const rows: TopTrade[] = [];
-  for (const r of await periodBoard('24h')) {
+  for (const r of board) {
     const b = r.best;
     if (!b || b.pnlUsd < 1) continue;
     const name = r.label ?? `${r.address.slice(0, 4)}…${r.address.slice(-4)}`;
-    rows.push({ id: `${b.mint}:${r.address}`, trader: name, traderAddress: r.address, token: { address: b.mint, symbol: b.symbol, name: b.name, imageUrl: null }, open: false, pnlUsd: b.pnlUsd });
+    rows.push({
+      id: `${b.mint}:${r.address}`,
+      trader: name,
+      traderAddress: r.address,
+      token: { address: b.mint, symbol: b.symbol, name: b.name, imageUrl: imgs.get(b.mint) ?? null },
+      open: false,
+      pnlUsd: b.pnlUsd,
+    });
   }
-  return rows.sort((a, b) => b.pnlUsd - a.pnlUsd).slice(0, 8);
+  const top = rows.sort((a, b) => b.pnlUsd - a.pnlUsd).slice(0, 8);
+  const missing = [...new Set(top.filter((t) => !t.token.imageUrl).map((t) => t.token.address))];
+  if (missing.length) {
+    const meta = await tokensMulti(missing).catch(() => []);
+    for (const m of meta) if (m.image) imgs.set(m.mint, m.image);
+    for (const t of top) if (!t.token.imageUrl) t.token.imageUrl = imgs.get(t.token.address) ?? null;
+  }
+  return top;
 }
