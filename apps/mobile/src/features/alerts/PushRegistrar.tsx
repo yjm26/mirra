@@ -8,9 +8,11 @@ import { useFeed } from '@/features/following/api';
 import { useTracker } from '@/features/tracker/store';
 import { TokenInfo } from '@/features/token/api';
 import { apiGet, apiPost } from '@/shared/lib/api';
+import { storage } from '@/shared/lib/storage';
 import { act } from './actions';
 import { type AlertData, checkDumpAlerts, checkExits, checkPriceAlerts, freshTrades, show, syncBackgroundAlerts, tradeAlert } from './background';
 import { inAppFromPush } from './inApp';
+import { SERVER_PUSH_KEY } from './owned';
 
 const native = Platform.OS !== 'web';
 
@@ -105,10 +107,14 @@ export function PushRegistrar() {
       .then((token) => {
         if (!token || off) return;
         return apiPost('/devices', { token, wallets: followed, minUsd }, Registered).then(() => {
+          storage.setItem(SERVER_PUSH_KEY, '1');
           if (!off) setServer(true);
         });
       })
-      .catch((e: Error) => console.warn('push registration failed', e.message));
+      .catch((e: Error) => {
+        storage.removeItem(SERVER_PUSH_KEY);
+        console.warn('push registration failed', e.message);
+      });
     return () => {
       off = true;
     };
@@ -128,12 +134,13 @@ export function PushRegistrar() {
   useLocalAlerts(!server);
   useExitAlerts();
 
-  // Background check (about every 15 min) while the app is closed.
+  // Background check (about every 15 min) while the app is closed. Trades skip it when the server pushes them;
+  // price, take profit / stop loss and dump alerts always come from the phone.
   const copiesOpen = useTracker((s) => s.copies.some((c) => !c.alerted));
   const priceAlertsOpen = useSession((s) => (s.priceAlerts ?? []).some((a) => !a.triggered));
   const dumpsOpen = useSession((s) => s.dumpAlertsEnabled !== false && ((s.watchlist ?? []).length > 0 || !!s.walletAddress));
   useEffect(() => {
-    syncBackgroundAlerts(!server && (tracking || copiesOpen || priceAlertsOpen || dumpsOpen)).catch((e: Error) => console.warn('background alerts', e.message));
+    syncBackgroundAlerts((!server && tracking) || copiesOpen || priceAlertsOpen || dumpsOpen).catch((e: Error) => console.warn('background alerts', e.message));
   }, [server, tracking, copiesOpen, priceAlertsOpen, dumpsOpen]);
 
   useEffect(() => {
@@ -142,6 +149,8 @@ export function PushRegistrar() {
       if (!r) return;
       const id = r.actionIdentifier === Notifications.DEFAULT_ACTION_IDENTIFIER ? 'open' : r.actionIdentifier;
       act(id, r.notification.request.content.data as AlertData);
+      // Forget it, or the next normal launch would act on it again.
+      Notifications.clearLastNotificationResponseAsync().catch(() => {});
     };
     Notifications.getLastNotificationResponseAsync().then(handle).catch(() => {});
     const sub = Notifications.addNotificationResponseReceivedListener(handle);

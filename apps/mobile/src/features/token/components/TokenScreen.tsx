@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Linking, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import * as WebBrowser from 'expo-web-browser';
 import Animated from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
@@ -157,7 +158,7 @@ export function TokenScreen({ address }: { address: string }) {
               </Text>
             </Pressable>
           ) : null}
-          <Pressable style={styles.socialPill} onPress={() => void Linking.openURL(`https://solscan.io/token/${address}`).catch(() => {})}>
+          <Pressable style={styles.socialPill} onPress={() => void WebBrowser.openBrowserAsync(`https://solscan.io/token/${address}`).catch(() => {})}>
             <Text variant="caption" tone="secondary">
               Solscan
             </Text>

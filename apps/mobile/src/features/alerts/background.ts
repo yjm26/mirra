@@ -13,6 +13,7 @@ import { formatPct, formatSignedPct, formatUsd } from '@/shared/lib/format';
 import { storage } from '@/shared/lib/storage';
 import { copyUsdFor, nameOf } from './actions';
 import { type AlertData, inAppAlert } from './inApp';
+import { HELD_KEY, ownsCoin, SERVER_PUSH_KEY } from './owned';
 
 export type { AlertData } from './inApp';
 
@@ -21,7 +22,6 @@ export type { AlertData } from './inApp';
 export const ALERT_TASK = 'mirra-alerts';
 const SEEN_KEY = 'mirra.alerts.seen.v2';
 const SEEN_DUMPS_KEY = 'mirra.alerts.dumps.v1';
-const HELD_KEY = 'mirra.alerts.held.v1';
 const MAX_DUMP_COINS = 10;
 const DUMP_FRESH_MS = 60 * 60_000;
 // SOL, USDC, USDT: no dev or whale to dump.
@@ -73,11 +73,12 @@ export type Alert = { title: string; body: string; data: AlertData; category?: s
 
 export function tradeAlert(f: FeedItem): Alert {
   const buy = f.side === 'buy';
+  const sellable = !buy && ownsCoin(f.token.address);
   const copy = `Copy ${money(copyUsdFor(f).usd)}`;
   const size = `${money(f.totalUsd)}${f.mcUsd ? ` at ${money(f.mcUsd)} MC` : ''}`;
   return {
     title: `${nameOf(f.wallet)} ${buy ? 'bought' : 'sold'} ${f.token.symbol}`,
-    body: buy ? `${size}. ${copy}?` : `${size}.`,
+    body: buy ? `${size}. ${copy}?` : `${size}.${sellable ? ' You hold it.' : ''}`,
     data: {
       kind: 'trade',
       wallet: f.wallet,
@@ -88,10 +89,10 @@ export function tradeAlert(f: FeedItem): Alert {
       usd: f.totalUsd,
       mcUsd: f.mcUsd,
       line: `${money(f.totalUsd)}${f.mcUsd ? ` · ${money(f.mcUsd)} MC` : ''}`,
-      cta: buy ? 'copy' : 'sell',
-      ctaLabel: buy ? copy : 'Sell',
+      cta: buy ? 'copy' : sellable ? 'sell' : 'open',
+      ctaLabel: buy ? copy : sellable ? 'Sell' : 'View',
     },
-    category: buy ? `copy_${copy.replace(/[^0-9A-Za-z]/g, '')}` : 'trade_sell',
+    category: buy ? `copy_${copy.replace(/[^0-9A-Za-z]/g, '')}` : sellable ? 'trade_sell' : 'view_only',
   };
 }
 
@@ -235,7 +236,7 @@ export async function checkDumpAlerts() {
 async function run() {
   const s = useSession.getState();
   const wallets = s.followed.filter((w) => !s.muted.includes(w));
-  if (wallets.length) {
+  if (wallets.length && storage.getItem(SERVER_PUSH_KEY) !== '1') {
     const feed = await apiGet(`/feed?${new URLSearchParams({ wallets: wallets.join(','), top: '0' })}`, z.array(FeedItem));
     const fresh = freshTrades(wallets, feed).filter((f) => f.totalUsd >= s.minAlertUsd);
     for (const f of fresh.slice(0, 3)) await show(tradeAlert(f)).catch(() => {});

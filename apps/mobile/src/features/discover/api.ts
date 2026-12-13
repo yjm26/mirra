@@ -99,10 +99,22 @@ export function useNarratives(enabled = true) {
 }
 
 // Symbol or address. An address opens directly; a symbol asks CoinGecko search.
+const ResolvedS = z.object({ kind: z.enum(['token', 'wallet']), address: z.string() });
+export type Resolved = z.infer<typeof ResolvedS>;
+
+// Coin, pool (gives its coin) or wallet. Falls back to the guess when the server can't tell.
+export async function resolveAddress(address: string, guess: Resolved['kind'] = 'token'): Promise<Resolved> {
+  if (!LIVE_API) return { kind: tokens.some((t) => t.address === address) ? 'token' : 'wallet', address };
+  return apiGet(`/resolve/${address}`, ResolvedS).catch(() => ({ kind: guess, address }));
+}
+
 export async function findToken(query: string): Promise<TokenRef | undefined> {
   const q = query.trim();
   if (!q) return undefined;
-  if (SolAddress.safeParse(q).success) return { address: q, symbol: '', name: '', imageUrl: null };
+  if (SolAddress.safeParse(q).success) {
+    const r = await resolveAddress(q);
+    return r.kind === 'token' ? { address: r.address, symbol: '', name: '', imageUrl: null } : undefined;
+  }
   if (!LIVE_API) return tokens.find((t) => t.symbol.toLowerCase() === q.toLowerCase());
   const hits = await apiGet(`/tokens/search?q=${encodeURIComponent(q)}`, z.array(TokenRefS)).catch(() => []);
   const want = q.toLowerCase().replace(/^\$/, '');

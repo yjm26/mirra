@@ -5,7 +5,7 @@ import * as Clipboard from 'expo-clipboard'
 import * as Haptics from 'expo-haptics'
 import { ArrowUpRight, Bell, Copy, Star, X } from 'lucide-react-native'
 import { useSession } from '@/features/session'
-import { formatUsd, shortAddress, timeAgo } from '@/shared/lib/format'
+import { formatUsd, shortAddress } from '@/shared/lib/format'
 import { color, fontFamily, hitSlop, radius, space } from '@/shared/theme'
 import { Button, Sheet, Skeleton, Text, TokenBadge, toast } from '@/shared/ui'
 import { useTaggedHolders, useTokenInfo } from '../api'
@@ -63,7 +63,7 @@ function Body({
         ) : (
           <Skeleton width={44} height={44} round />
         )}
-        <View style={{ flex: 1, gap: 2 }}>
+        <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
           <View style={styles.titleRow}>
             <Text variant="heading" numberOfLines={1}>
               {ref?.symbol ?? '…'}
@@ -73,11 +73,9 @@ function Body({
             </Text>
           </View>
           <View style={styles.titleRow}>
-            {t?.poolCreatedAt ? (
-              <Text variant="caption" tone="secondary">
-                {timeAgo(t.poolCreatedAt).replace(' ago', '')} old
-              </Text>
-            ) : null}
+            <Text variant="caption" tone="secondary" style={styles.num}>
+              {mc ? `${formatUsd(mc, true)} MC` : '— MC'}
+            </Text>
             <Pressable
               hitSlop={hitSlop}
               style={styles.ca}
@@ -94,14 +92,6 @@ function Body({
               <Copy size={11} color={color.text.muted} strokeWidth={2} />
             </Pressable>
           </View>
-        </View>
-        <View style={{ alignItems: 'flex-end' }}>
-          <Text variant="bodyStrong" style={styles.num}>
-            {mc ? formatUsd(mc, true) : '—'}
-          </Text>
-          <Text variant="caption" tone="muted">
-            Market cap
-          </Text>
         </View>
         {ref ? (
           <>

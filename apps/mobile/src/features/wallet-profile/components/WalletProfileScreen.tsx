@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { Linking, Pressable, Share, StyleSheet, TextInput, View } from 'react-native';
+import { Pressable, Share, StyleSheet, TextInput, View } from 'react-native';
+import * as WebBrowser from 'expo-web-browser';
 import Animated from 'react-native-reanimated';
 import * as Clipboard from 'expo-clipboard';
 import * as Haptics from 'expo-haptics';
@@ -37,7 +38,7 @@ import {
   shortAddress,
   timeAgo,
 } from '@/shared/lib/format';
-import { color, hitSlop, motion, radius, space, surface } from '@/shared/theme';
+import { color, fontFamily, hitSlop, motion, radius, space, surface } from '@/shared/theme';
 import { useRelatedWallets, useWalletFeed, useWalletProfile } from '../api';
 import { knownName } from '../mock';
 import { useCopyRules, useTracker, useWalletLabel } from '@/features/tracker/store';
@@ -243,7 +244,7 @@ function Profile({ p, name }: { p: WalletProfile; name: string | null }) {
             </Text>
             <Pressable
               style={styles.addr}
-              onPress={() => void Linking.openURL(`https://solscan.io/account/${p.address}`).catch(() => {})}
+              onPress={() => void WebBrowser.openBrowserAsync(`https://solscan.io/account/${p.address}`).catch(() => {})}
               hitSlop={hitSlop}
               accessibilityRole="link"
               accessibilityLabel="View on Solscan"
@@ -1139,7 +1140,7 @@ const styles = StyleSheet.create({
   nameHeadRow: { flexDirection: 'row', alignItems: 'center', gap: space[2] },
   editBtn: { width: 26, height: 26, borderRadius: radius.pill, backgroundColor: color.bg.surface, borderWidth: 1, borderColor: color.border.hairline, alignItems: 'center', justifyContent: 'center' },
   renameRow: { flexDirection: 'row', alignItems: 'center', gap: space[2] },
-  renameInput: { flex: 1, height: 40, paddingHorizontal: space[3], borderRadius: radius.md, backgroundColor: color.bg.surface, borderWidth: 1, borderColor: color.border.strong, color: color.text.primary, fontSize: 15 },
+  renameInput: { flex: 1, height: 40, paddingHorizontal: space[3], borderRadius: radius.md, backgroundColor: color.bg.surface, borderWidth: 1, borderColor: color.border.strong, color: color.text.primary, fontFamily: fontFamily.medium, fontSize: 15 },
   renameSave: { width: 34, height: 34, borderRadius: radius.pill, backgroundColor: color.accent.fill, alignItems: 'center', justifyContent: 'center' },
   renameCancel: { width: 34, height: 34, borderRadius: radius.pill, backgroundColor: color.bg.surface, borderWidth: 1, borderColor: color.border.hairline, alignItems: 'center', justifyContent: 'center' },
   addrRow: { flexDirection: 'row', alignItems: 'center', gap: space[2], flexWrap: 'wrap' },

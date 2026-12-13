@@ -131,7 +131,7 @@ export function NotificationSettings() {
         </View>
         {activeAlerts.length === 0 ? (
           <Text variant="caption" tone="muted">
-            No active price targets. Tap the bell on any token to set one.
+            None yet.
           </Text>
         ) : (
           <View style={{ gap: space[2] }}>

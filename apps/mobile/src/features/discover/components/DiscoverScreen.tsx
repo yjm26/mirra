@@ -15,6 +15,7 @@ import { findToken, useNarratives, useNewPools, useScreenedPools, useTrendingTok
 import { TrendingCard } from './TrendingCard';
 import { TrendingInfo } from './TrendingInfo';
 import { QrScannerSheet } from './QrScannerSheet';
+import { openAddress } from '../openAddress';
 
 const WINDOWS = [
   { value: '5m', label: '5M' },
@@ -259,11 +260,9 @@ export function DiscoverScreen() {
       <QrScannerSheet
         open={scanning}
         onClose={() => setScanning(false)}
-        onAddress={async (addr) => {
+        onAddress={(addr) => {
           setQ(addr);
-          const hit = await findToken(addr);
-          if (hit) open(hit.address);
-          else openWallet(addr);
+          void openAddress(addr).then((r) => addRecent({ address: r.address, label: shortAddress(r.address), kind: r.kind }));
         }}
       />
     </Screen>

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { AppState, Platform, Pressable, StyleSheet, View } from 'react-native';
 import Animated, { FadeOutUp, SlideInUp } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -6,11 +6,15 @@ import * as Clipboard from 'expo-clipboard';
 import * as Haptics from 'expo-haptics';
 import { ClipboardCheck, X } from 'lucide-react-native';
 import { isSolAddress } from '@/features/tracker/copy';
-import { useCoinSheet } from '@/features/token';
+import { openAddress } from '@/features/discover/openAddress';
 import { openWallet } from '@/features/wallet-profile/open';
 import { shortAddress } from '@/shared/lib/format';
+import { storage } from '@/shared/lib/storage';
 import { color, fontFamily, radius, space } from '@/shared/theme';
 import { Text } from './Text';
+
+// Last address the banner offered, kept across launches so it shows once per copy.
+const SEEN_KEY = 'mirra.clipboard.seen';
 
 export function extractSolAddress(raw: string): string | null {
   const s = raw.trim();
@@ -19,6 +23,9 @@ export function extractSolAddress(raw: string): string | null {
   // Support solana:<address> URIs and explorer links (solscan, dexscreener, birdeye, pump.fun).
   const match = s.match(/(?:solana:|\/(?:token|account|address|coin|solana)\/)([1-9A-HJ-NP-Za-km-z]{32,44})/);
   if (match?.[1] && isSolAddress(match[1])) return match[1];
+  // pump.fun/<mint> and other links with the address as a bare path segment.
+  const seg = s.match(/\/([1-9A-HJ-NP-Za-km-z]{32,44})(?=[/?#]|$)/);
+  if (seg?.[1] && isSolAddress(seg[1])) return seg[1];
   return null;
 }
 
@@ -26,7 +33,6 @@ export function extractSolAddress(raw: string): string | null {
 export function ClipboardBanner() {
   const insets = useSafeAreaInsets();
   const [detected, setDetected] = useState<string | null>(null);
-  const dismissedRef = useRef<string | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -35,7 +41,8 @@ export function ClipboardBanner() {
         const text = await Clipboard.getStringAsync();
         if (!active || !text) return;
         const addr = extractSolAddress(text);
-        if (addr && addr !== dismissedRef.current) {
+        if (addr && addr !== storage.getItem(SEEN_KEY)) {
+          storage.setItem(SEEN_KEY, addr);
           setDetected(addr);
         }
       } catch {
@@ -60,16 +67,13 @@ export function ClipboardBanner() {
 
   if (!detected) return null;
 
-  const dismiss = () => {
-    dismissedRef.current = detected;
-    setDetected(null);
-  };
+  const dismiss = () => setDetected(null);
 
   const inspectToken = () => {
     Haptics.selectionAsync().catch(() => {});
     const addr = detected;
     dismiss();
-    useCoinSheet.getState().open(addr);
+    void openAddress(addr);
   };
 
   const inspectWallet = () => {

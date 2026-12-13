@@ -42,7 +42,7 @@ export function HomeScreen() {
   const followed = useSession((s) => s.followed);
   const hasPriceAlert = useSession((s) => (s.priceAlerts ?? []).some((a) => !a.triggered));
   const mine = useWalletProfile(wallet ?? '');
-  const refresh = usePullRefresh([['wallet'], ['trending'], ['top-trades'], ['market']]);
+  const refresh = usePullRefresh([['wallet'], ['trending'], ['top-trades'], ['markets']]);
 
   // Warm Leaderboard and Feed caches shortly after Home renders so tab switches feel instant.
   useEffect(() => {
@@ -427,7 +427,7 @@ const styles = StyleSheet.create({
     width: 6,
     height: 6,
     borderRadius: 3,
-    backgroundColor: color.pnl.up,
+    backgroundColor: color.text.primary,
   },
 
   balanceRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: space[1] },

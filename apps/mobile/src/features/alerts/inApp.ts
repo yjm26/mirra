@@ -1,5 +1,6 @@
 import { create } from 'zustand';
 import { money } from '@/features/tracker/copy';
+import { ownsCoin } from './owned';
 
 // Alerts while Mirra is open: a card at the top instead of a system banner. One shows at a time.
 export type AlertAction = 'copy' | 'buy' | 'sell' | 'open';
@@ -33,8 +34,9 @@ export function inAppAlert(title: string, body: string, data: AlertData) {
 export function inAppFromPush(c: { title: string | null; body: string | null; data?: Record<string, unknown> | null }) {
   const d = { ...((c.data ?? {}) as AlertData) };
   if (!d.cta && d.mint) {
-    d.cta = d.side === 'sell' ? 'sell' : 'copy';
-    d.ctaLabel = d.side === 'sell' ? 'Sell' : 'Copy';
+    const sell = d.side === 'sell';
+    d.cta = sell ? (ownsCoin(d.mint) ? 'sell' : 'open') : 'copy';
+    d.ctaLabel = d.cta === 'sell' ? 'Sell' : d.cta === 'open' ? 'View' : 'Copy';
   }
   if (!d.line && d.usd) d.line = `${money(d.usd)}${d.mcUsd ? ` · ${money(d.mcUsd)} MC` : ''}`;
   inAppAlert(c.title ?? 'Mirra', c.body ?? '', d);

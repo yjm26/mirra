@@ -23,11 +23,6 @@
       "predictiveBackGestureEnabled": false,
       "intentFilters": [
         {
-          "action": "SEND",
-          "category": ["DEFAULT"],
-          "data": [{ "mimeType": "text/plain" }]
-        },
-        {
           "action": "VIEW",
           "category": ["BROWSABLE", "DEFAULT"],
           "data": [
@@ -72,6 +67,13 @@
       "expo-image",
       "expo-web-browser",
       "expo-background-task",
+      [
+        "expo-share-intent",
+        {
+          "androidIntentFilters": ["text/*"],
+          "disableIOS": true
+        }
+      ],
       [
         "expo-camera",
         {

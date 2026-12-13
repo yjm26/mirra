@@ -47,7 +47,7 @@ export function AlertsScreen() {
           </View>
           {activeAlerts.map((a) => (
             <View key={a.id} style={styles.alertRow}>
-              <Pressable style={styles.alertMain} onPress={() => useCoinSheet.getState().open(a.mint)}>
+              <Pressable style={styles.alertMain} onPress={() => useCoinSheet.getState().open(a.mint)} accessibilityRole="button" accessibilityLabel={`Open ${a.symbol}`}>
                 <TokenBadge symbol={a.symbol} imageUrl={a.imageUrl} size={32} />
                 <View style={{ flex: 1, gap: 1 }}>
                   <Text style={styles.alertSym} numberOfLines={1}>

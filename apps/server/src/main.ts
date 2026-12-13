@@ -4,7 +4,7 @@ import { config } from './config.ts';
 import { openDb } from './db/db.ts';
 import { createRouter, HttpError } from './http/router.ts';
 import { leaderboard, topTrades } from './market/leaderboard.ts';
-import { activeTraders, newPools, peekCache, screenPools, search, seedCache, token, tokenDumps, tokenSocials, topTraders, trending } from './market/market.ts';
+import { activeTraders, newPools, peekCache, resolve, screenPools, search, seedCache, token, tokenDumps, tokenSocials, topTraders, trending } from './market/market.ts';
 import { chart, type Tf } from './market/chart.ts';
 import { taggedHolders } from './market/holders.ts';
 import { safety } from './market/safety.ts';
@@ -54,6 +54,7 @@ get('/tokens/trending/rich', async ({ query }) => {
   return richTrending(db, d);
 });
 get('/tokens/search', async ({ query }) => search(query.get('q') ?? ''));
+get('/resolve/:address', async ({ params }) => resolve(address(params.address)));
 get('/tokens/:address', async ({ params }) => token(address(params.address)));
 get('/tokens/:address/socials', async ({ params }) => tokenSocials(address(params.address)));
 get('/tokens/:address/dumps', async ({ params }) => tokenDumps(address(params.address)));

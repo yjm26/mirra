@@ -126,6 +126,30 @@ export function token(address: string): Promise<MarketToken & { supply: number |
   });
 }
 
+type PoolRel = { data: { relationships?: { base_token?: { data?: { id?: string } }; quote_token?: { data?: { id?: string } } } } };
+const notFound = (e: unknown) => (e instanceof HttpError && e.status === 404) || (e as Error).message?.startsWith('404');
+
+// What an address is: a coin, a pool (DexScreener links carry pools) or a wallet.
+export function resolve(address: string): Promise<{ kind: 'token' | 'wallet'; address: string }> {
+  return cached(`resolve:${address}`, 10 * 60_000, async () => {
+    const t = await token(address).catch((e) => {
+      if (notFound(e)) return null;
+      throw e;
+    });
+    if (t) return { kind: 'token' as const, address };
+    const p = await cg<PoolRel>(`/pools/${address}`).catch((e) => {
+      if (notFound(e)) return null;
+      throw e;
+    });
+    const mint = (rel?: { data?: { id?: string } }) => rel?.data?.id?.replace(/^solana_/, '') ?? null;
+    const base = mint(p?.data.relationships?.base_token);
+    const quote = mint(p?.data.relationships?.quote_token);
+    const coin = base && QUOTES.has(base) && quote && !QUOTES.has(quote) ? quote : base;
+    if (coin) return { kind: 'token' as const, address: coin };
+    return { kind: 'wallet' as const, address };
+  });
+}
+
 export async function search(q: string): Promise<TokenRef[]> {
   const query = q.trim();
   if (!query) return [];
