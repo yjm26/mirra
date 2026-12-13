@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import Animated from 'react-native-reanimated';
 import * as Haptics from 'expo-haptics';
-import { ScanLine, Search, Wallet } from 'lucide-react-native';
+import { Bot, Cpu, Flame, Landmark, ScanLine, Search, TrendingUp, Wallet } from 'lucide-react-native';
 import { SAFETY_PRESETS, useSession } from '@/features/session';
 import { useCoinSheet } from '@/features/token';
 import { openWallet } from '@/features/wallet-profile/open';
@@ -305,6 +305,14 @@ function PoolRow({ item, index, onPress }: { item: MarketToken; index: number; o
   );
 }
 
+const SECTOR_ICON = {
+  'ai-agents': Bot,
+  depin: Cpu,
+  memes: Flame,
+  defi: Landmark,
+  xstocks: TrendingUp,
+} as const;
+
 function SectorView({
   sectors,
   active,
@@ -318,10 +326,11 @@ function SectorView({
 }) {
   return (
     <View style={{ gap: space[3] }}>
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.sectorRail}>
+      <View style={styles.sectorGrid}>
         {sectors.map((s) => {
           const on = s.id === active.id;
           const pct = s.avgChange24hPct;
+          const Icon = SECTOR_ICON[s.id as keyof typeof SECTOR_ICON] ?? TrendingUp;
           return (
             <Pressable
               key={s.id}
@@ -330,24 +339,35 @@ function SectorView({
                 onSelect(s.id);
               }}
               style={[styles.sectorCard, on && styles.sectorCardOn]}
+              accessibilityRole="button"
+              accessibilityState={{ selected: on }}
             >
-              <Text style={[styles.sectorLabel, on && styles.sectorLabelOn]}>{s.label}</Text>
-              {pct !== null ? (
-                <Text style={[styles.sectorPct, { color: pct >= 0 ? color.pnl.up : color.pnl.down }]}>
-                  {formatPct(pct)}
+              <View style={styles.sectorTop}>
+                <View style={[styles.sectorIconWrap, on && styles.sectorIconWrapOn]}>
+                  <Icon size={13} color={on ? color.accent.on : color.text.secondary} strokeWidth={2} />
+                </View>
+                <Text style={[styles.sectorLabel, on && styles.sectorLabelOn]} numberOfLines={1}>
+                  {s.label}
                 </Text>
-              ) : (
-                <Text variant="caption" tone="muted">
-                  —
+              </View>
+              <View style={styles.sectorFoot}>
+                {pct !== null ? (
+                  <Text style={[styles.sectorPct, { color: pct >= 0 ? color.pnl.up : color.pnl.down }]}>
+                    {formatPct(pct)}
+                  </Text>
+                ) : (
+                  <Text variant="caption" tone="muted">
+                    —
+                  </Text>
+                )}
+                <Text variant="caption" tone="muted" numberOfLines={1}>
+                  {s.tokens.length} coins
                 </Text>
-              )}
-              <Text variant="caption" tone="muted" numberOfLines={1}>
-                {s.tokens.length} Solana tokens
-              </Text>
+              </View>
             </Pressable>
           );
         })}
-      </ScrollView>
+      </View>
 
       <Text variant="caption" tone="muted">
         {active.label} on Solana · ranked by market cap (CoinGecko)
@@ -418,24 +438,38 @@ const styles = StyleSheet.create({
   modeBtn: { paddingVertical: 4 },
   modeText: { fontFamily: fontFamily.medium, fontSize: 16.5, letterSpacing: -0.3, color: color.text.muted },
   modeTextOn: { fontFamily: fontFamily.display, color: color.text.primary },
-  sectorRail: { gap: space[2], paddingVertical: 2 },
+  sectorGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: space[2] },
   sectorCard: {
-    minWidth: 112,
+    minWidth: '30%',
+    flexGrow: 1,
     paddingHorizontal: space[3],
-    paddingVertical: space[3],
+    paddingVertical: space[2] + 2,
     borderRadius: radius.md,
     backgroundColor: color.bg.surface,
     borderWidth: 1,
     borderColor: color.border.hairline,
-    gap: 3,
+    gap: 6,
   },
   sectorCardOn: {
     borderColor: color.text.primary,
     backgroundColor: color.bg.raised,
   },
-  sectorLabel: { fontFamily: fontFamily.display, fontSize: 14, color: color.text.secondary },
+  sectorTop: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  sectorIconWrap: {
+    width: 22,
+    height: 22,
+    borderRadius: radius.pill,
+    backgroundColor: color.bg.raised,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  sectorIconWrapOn: {
+    backgroundColor: color.accent.fill,
+  },
+  sectorFoot: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', gap: 6 },
+  sectorLabel: { fontFamily: fontFamily.display, fontSize: 13.5, color: color.text.secondary, flexShrink: 1 },
   sectorLabelOn: { color: color.text.primary },
-  sectorPct: { fontFamily: fontFamily.display, fontSize: 13.5, fontVariant: ['tabular-nums'] },
+  sectorPct: { fontFamily: fontFamily.display, fontSize: 13, fontVariant: ['tabular-nums'] },
   poolList: { gap: space[2] },
   row: { flexDirection: 'row', alignItems: 'center', gap: space[3], paddingVertical: 10, borderRadius: radius.md },
   rowMid: { flex: 1, gap: 2, minWidth: 0 },
