@@ -1,12 +1,21 @@
 const usd = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 2 });
-const usdCompact = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', notation: 'compact', maximumFractionDigits: 1 });
-
 const usdTiny = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', maximumSignificantDigits: 3 });
+
+// Deterministic compact formatter (Hermes on Android ignores Intl currency compact notation).
+function compactUnit(abs: number): string {
+  const fmt = (n: number, suffix: string) => `${Number(n.toFixed(1))}${suffix}`;
+  if (abs >= 1e12) return fmt(abs / 1e12, 'T');
+  if (abs >= 1e9) return fmt(abs / 1e9, 'B');
+  if (abs >= 1e6) return fmt(abs / 1e6, 'M');
+  if (abs >= 1e3) return fmt(abs / 1e3, 'K');
+  return String(Math.round(abs * 10) / 10);
+}
 
 // Memecoin prices like $0.0000189 keep 3 significant digits.
 export const formatUsd = (v: number, compact = false) => {
   if (v !== 0 && Math.abs(v) < 1) return usdTiny.format(v);
-  return (compact && Math.abs(v) >= 1_000 ? usdCompact : usd).format(v);
+  if (compact && Math.abs(v) >= 1_000) return `${v < 0 ? '-' : ''}$${compactUnit(Math.abs(v))}`;
+  return usd.format(v);
 };
 
 export const formatSignedUsd = (v: number, compact = false) =>
@@ -24,8 +33,7 @@ export function timeAgo(ts: number, now = Date.now()) {
   return `${Math.round(s / 86400)}d ago`;
 }
 
-const num = new Intl.NumberFormat('en-US', { notation: 'compact', maximumFractionDigits: 1 });
-export const formatCount = (v: number) => (Math.abs(v) < 1000 ? String(Math.round(v * 10) / 10) : num.format(v));
+export const formatCount = (v: number) => (Math.abs(v) < 1000 ? String(Math.round(v * 10) / 10) : `${v < 0 ? '-' : ''}${compactUnit(Math.abs(v))}`);
 
 export const formatSignedPct = (v: number, digits = 1) => `${v > 0 ? '+' : v < 0 ? '−' : ''}${Math.abs(v * 100).toLocaleString('en-US', { maximumFractionDigits: digits })}%`;
 

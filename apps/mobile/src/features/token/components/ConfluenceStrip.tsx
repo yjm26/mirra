@@ -55,7 +55,11 @@ export function ConfluenceStrip({
             {headline}
           </Text>
           <Text variant="caption" tone="muted" numberOfLines={1}>
-            {avgEntryUsd !== null ? `Avg entry ${formatUsd(avgEntryUsd)}` : `Total bought ${formatUsd(data.totalBuyUsd)}`}
+            {avgEntryUsd !== null
+              ? `Avg entry ${formatUsd(avgEntryUsd)}`
+              : data.totalBuyUsd > 0
+                ? `Total bought ${formatUsd(data.totalBuyUsd)}`
+                : 'Active in last 30d · tap to inspect'}
             {movePct !== null ? ` · ${formatPct(movePct)} vs entry` : ''}
           </Text>
         </View>

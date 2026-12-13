@@ -157,6 +157,7 @@ export function ProfileScreen() {
       </View>
       {walletAddress ? <Button label="Full PnL breakdown" variant="secondary" onPress={() => openWallet(walletAddress)} /> : null}
       <CoinGeckoCredit />
+      <View style={{ height: space[6] }} />
     </Screen>
   );
 }
