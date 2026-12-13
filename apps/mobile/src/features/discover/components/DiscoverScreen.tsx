@@ -1,11 +1,19 @@
 import { useState } from 'react';
-import { StyleSheet, TextInput, View } from 'react-native';
+import { Pressable, StyleSheet, TextInput, View } from 'react-native';
 import Animated from 'react-native-reanimated';
+import * as Haptics from 'expo-haptics';
+import { Search, Wallet } from 'lucide-react-native';
+import { SAFETY_PRESETS, useSession } from '@/features/session';
 import { useCoinSheet } from '@/features/token';
-import { Search } from 'lucide-react-native';
-import { CoinGeckoCredit, QueryView, Screen, Segmented, Text } from '@/shared/ui';
+import { openWallet } from '@/features/wallet-profile/open';
+import { isSolAddress } from '@/features/tracker/copy';
+import { formatPct, formatUsd, timeAgo } from '@/shared/lib/format';
+import type { MarketToken } from '@/shared/market/schema';
 import { color, fontFamily, motion, radius, space } from '@/shared/theme';
-import { findToken, useTrendingTokens, type Duration } from '../api';
+import { Button, CoinGeckoCredit, ListSkeleton, QueryView, Screen, Segmented, Tappable, Text, TokenBadge } from '@/shared/ui';
+import { findToken, useNewPools, useScreenedPools, useTrendingTokens, type Duration } from '../api';
+import { TrendingCard } from './TrendingCard';
+import { TrendingInfo } from './TrendingInfo';
 
 const WINDOWS = [
   { value: '5m', label: '5M' },
@@ -13,26 +21,39 @@ const WINDOWS = [
   { value: '6h', label: '6H' },
   { value: '24h', label: '24H' },
 ] as const;
-import { TrendingCard } from './TrendingCard';
-import { TrendingInfo } from './TrendingInfo';
+
+type Mode = 'trending' | 'new' | 'screen';
 
 export function DiscoverScreen() {
   const [q, setQ] = useState('');
   const [miss, setMiss] = useState(false);
+  const [mode, setMode] = useState<Mode>('trending');
   const [win, setWin] = useState<Duration>('24h');
+  const prefs = useSession((s) => s.safetyPrefs ?? SAFETY_PRESETS.balanced);
+
   const trending = useTrendingTokens(win);
+  const newQ = useNewPools(mode === 'new');
+  const screenQ = useScreenedPools(prefs.minLiqUsd, prefs.minAgeHours, mode === 'screen');
+
+  const trimmed = q.trim();
+  const isAddr = isSolAddress(trimmed);
 
   async function submit() {
-    const query = q.trim();
-    if (!query) return;
+    if (!trimmed) return;
     setMiss(false);
-    // An address goes straight to the token page, which shows its own 404.
-    const hit = await findToken(query);
+    const hit = await findToken(trimmed);
     if (hit) return open(hit.address);
+    if (isAddr) return openWallet(trimmed);
     setMiss(true);
   }
 
   const open = (address: string) => useCoinSheet.getState().open(address);
+
+  const switchMode = (m: Mode) => {
+    if (m === mode) return;
+    Haptics.selectionAsync().catch(() => {});
+    setMode(m);
+  };
 
   return (
     <Screen keyboardShouldPersistTaps="handled">
@@ -45,60 +66,173 @@ export function DiscoverScreen() {
             setMiss(false);
           }}
           onSubmitEditing={submit}
-          placeholder="Symbol or token address"
+          placeholder="Token symbol, CA, or wallet address"
           placeholderTextColor={color.text.muted}
           autoCapitalize="none"
           autoCorrect={false}
           returnKeyType="search"
-          accessibilityLabel="Search tokens"
+          accessibilityLabel="Search tokens or wallets"
           style={styles.input}
         />
       </View>
+
+      {isAddr ? (
+        <Animated.View entering={motion.fadeIn} style={styles.addrActions}>
+          <Button
+            label="Open wallet"
+            size="sm"
+            icon={<Wallet size={14} color={color.accent.on} strokeWidth={2} />}
+            onPress={() => openWallet(trimmed)}
+            style={{ flex: 1 }}
+          />
+          <Button label="Open token" size="sm" variant="secondary" onPress={() => open(trimmed)} style={{ flex: 1 }} />
+        </Animated.View>
+      ) : null}
+
       {miss ? (
         <Animated.View entering={motion.fadeIn}>
           <Text variant="caption" tone="down">
-            No token called “{q.trim()}”. Try a symbol like WIF or paste an address.
+            No token called “{trimmed}”. Try a symbol like WIF or paste an address.
           </Text>
         </Animated.View>
       ) : null}
 
+      {/* Editorial mode tabs: Trending · New · Screener */}
       <View style={styles.head}>
-        <Text variant="label" tone="muted">
-          TRENDING
-        </Text>
-        <Segmented value={win} options={WINDOWS} onChange={setWin} />
+        <View style={styles.modeTabs} accessibilityRole="tablist">
+          {(
+            [
+              { id: 'trending', label: 'Trending' },
+              { id: 'new', label: 'New' },
+              { id: 'screen', label: 'Screener' },
+            ] as const
+          ).map((t) => {
+            const on = mode === t.id;
+            return (
+              <Pressable
+                key={t.id}
+                onPress={() => switchMode(t.id)}
+                style={styles.modeBtn}
+                accessibilityRole="tab"
+                accessibilityState={{ selected: on }}
+              >
+                <Text style={[styles.modeText, on && styles.modeTextOn]}>{t.label}</Text>
+              </Pressable>
+            );
+          })}
+        </View>
+        {mode === 'trending' ? <Segmented value={win} options={WINDOWS} onChange={setWin} /> : null}
       </View>
-      <QueryView query={trending}>
-        {(tokens) => (
-          <View style={{ gap: space[2] }}>
-            <TrendingInfo window={win} />
-            {tokens.map((t, i) => (
-              <Animated.View key={t.token.address} entering={motion.enterUp(i)}>
-                <TrendingCard t={t} window={win} onPress={() => open(t.token.address)} />
-              </Animated.View>
-            ))}
-          </View>
-        )}
-      </QueryView>
+
+      {mode === 'trending' ? (
+        <QueryView query={trending}>
+          {(tokens) => (
+            <View style={{ gap: space[2] }}>
+              <TrendingInfo window={win} />
+              {tokens.map((t, i) => (
+                <Animated.View key={t.token.address} entering={motion.enterUp(Math.min(i, 8))}>
+                  <TrendingCard t={t} window={win} onPress={() => open(t.token.address)} />
+                </Animated.View>
+              ))}
+            </View>
+          )}
+        </QueryView>
+      ) : mode === 'new' ? (
+        <QueryView query={newQ} loading={<ListSkeleton count={6} />}>
+          {(tokens) => (
+            <View style={styles.poolList}>
+              <Text variant="caption" tone="muted">
+                Fresh Solana DEX pools from CoinGecko
+              </Text>
+              {tokens.map((t, i) => (
+                <PoolRow key={t.token.address} item={t} index={i} onPress={() => open(t.token.address)} />
+              ))}
+            </View>
+          )}
+        </QueryView>
+      ) : (
+        <QueryView query={screenQ} loading={<ListSkeleton count={6} />}>
+          {(tokens) => (
+            <View style={styles.poolList}>
+              <Text variant="caption" tone="muted">
+                No honeypot
+                {prefs.minLiqUsd ? ` · Liq ≥ ${formatUsd(prefs.minLiqUsd, true)}` : ''}
+                {prefs.minAgeHours ? ` · Age ≥ ${prefs.minAgeHours}h` : ''}
+              </Text>
+              {tokens.map((t, i) => (
+                <PoolRow key={t.token.address} item={t} index={i} onPress={() => open(t.token.address)} />
+              ))}
+            </View>
+          )}
+        </QueryView>
+      )}
+
       <CoinGeckoCredit />
     </Screen>
   );
 }
 
+function PoolRow({ item, index, onPress }: { item: MarketToken; index: number; onPress: () => void }) {
+  const pct = item.change24hPct;
+  const age = item.poolCreatedAt ? timeAgo(item.poolCreatedAt).replace(' ago', '') : null;
+  const meta = [
+    item.fdvUsd != null ? `${formatUsd(item.fdvUsd, true)} MC` : null,
+    item.liquidityUsd != null ? `Liq ${formatUsd(item.liquidityUsd, true)}` : null,
+    age,
+  ]
+    .filter(Boolean)
+    .join(' · ');
+
+  return (
+    <Animated.View entering={motion.enterUp(Math.min(index, 8))}>
+      <Tappable style={styles.row} bleed={space[3]} hoverColor={color.bg.surface} onPress={onPress} accessibilityRole="link">
+        <TokenBadge symbol={item.token.symbol} imageUrl={item.token.imageUrl} size={40} />
+        <View style={styles.rowMid}>
+          <Text style={styles.rowSym} numberOfLines={1}>
+            {item.token.symbol}
+          </Text>
+          <Text variant="caption" tone="muted" numberOfLines={1}>
+            {meta || item.token.name}
+          </Text>
+        </View>
+        <View style={styles.rowRight}>
+          <Text style={styles.rowVal}>{item.priceUsd != null ? formatUsd(item.priceUsd) : '—'}</Text>
+          {pct !== null ? (
+            <Text style={[styles.rowPct, { color: pct >= 0 ? color.pnl.up : color.pnl.down }]}>
+              {pct >= 0 ? '▲' : '▼'} {formatPct(Math.abs(pct), Math.abs(pct) >= 1 ? 0 : 2)}
+            </Text>
+          ) : null}
+        </View>
+      </Tappable>
+    </Animated.View>
+  );
+}
+
 const styles = StyleSheet.create({
-  head: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: space[2] },
-  card: { backgroundColor: color.bg.surface, padding: space[4], borderRadius: radius.lg, overflow: 'hidden' },
   search: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: space[2],
-    backgroundColor: color.bg.surface,
-    borderRadius: radius.pill,
+    minHeight: 46,
     paddingHorizontal: space[4],
+    backgroundColor: color.bg.surface,
     borderWidth: 1,
     borderColor: color.border.hairline,
+    borderRadius: radius.pill,
   },
   searchMiss: { borderColor: color.pnl.down },
-  input: { flex: 1, minHeight: 48, color: color.text.primary, fontFamily: fontFamily.regular, fontSize: 15 },
-  row: { flexDirection: 'row', alignItems: 'center', gap: space[3], paddingVertical: space[3] },
+  input: { flex: 1, color: color.text.primary, fontFamily: fontFamily.regular, fontSize: 15 },
+  addrActions: { flexDirection: 'row', gap: space[2] },
+  head: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: space[1] },
+  modeTabs: { flexDirection: 'row', alignItems: 'center', gap: space[4] },
+  modeBtn: { paddingVertical: 4 },
+  modeText: { fontFamily: fontFamily.medium, fontSize: 17, letterSpacing: -0.3, color: color.text.muted },
+  modeTextOn: { fontFamily: fontFamily.display, color: color.text.primary },
+  poolList: { gap: space[2] },
+  row: { flexDirection: 'row', alignItems: 'center', gap: space[3], paddingVertical: 10, borderRadius: radius.md },
+  rowMid: { flex: 1, gap: 2, minWidth: 0 },
+  rowSym: { fontFamily: fontFamily.display, fontSize: 15, color: color.text.primary },
+  rowRight: { alignItems: 'flex-end', gap: 2, minWidth: 84 },
+  rowVal: { fontFamily: fontFamily.display, fontSize: 15, color: color.text.primary, fontVariant: ['tabular-nums'] },
+  rowPct: { fontFamily: fontFamily.medium, fontSize: 12, fontVariant: ['tabular-nums'] },
 });

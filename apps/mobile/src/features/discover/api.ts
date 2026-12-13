@@ -39,6 +39,34 @@ export function useTrendingTokens(duration: Duration = '24h') {
   });
 }
 
+// Newly launched Solana pools (/onchain/networks/solana/new_pools).
+export function useNewPools(enabled = true) {
+  return useQuery({
+    queryKey: ['tokens', 'new'],
+    queryFn: ({ signal }) => (LIVE_API ? apiGet('/tokens/new', z.array(MarketToken), signal) : mockFetch([] as MarketToken[], { emptyValue: [] })),
+    enabled,
+    staleTime: 60_000,
+    placeholderData: (prev) => prev,
+  });
+}
+
+// Megafilter pools matching the user's Settings rules (/onchain/pools/megafilter).
+export function useScreenedPools(minLiqUsd: number | null, minAgeHours: number | null, enabled = true) {
+  return useQuery({
+    queryKey: ['tokens', 'screen', minLiqUsd ?? 0, minAgeHours ?? 0],
+    queryFn: ({ signal }) => {
+      if (!LIVE_API) return mockFetch([] as MarketToken[], { emptyValue: [] });
+      const q = new URLSearchParams();
+      if (minLiqUsd) q.set('minLiq', String(minLiqUsd));
+      if (minAgeHours) q.set('minAge', String(minAgeHours));
+      return apiGet(`/tokens/screen?${q}`, z.array(MarketToken), signal);
+    },
+    enabled,
+    staleTime: 90_000,
+    placeholderData: (prev) => prev,
+  });
+}
+
 // Symbol or address. An address opens directly; a symbol asks CoinGecko search.
 export async function findToken(query: string): Promise<TokenRef | undefined> {
   const q = query.trim();
