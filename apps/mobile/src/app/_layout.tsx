@@ -9,6 +9,7 @@ import { Presence, useSessionHydrated } from '@/features/session';
 import { CoinSheet, ShareCardSheet, TradeDetailSheet, TradeSheet } from '@/features/token';
 import { PushRegistrar } from '@/features/alerts';
 import { LoadingScreen, OfflineBanner, StateView, Toaster } from '@/shared/ui';
+import { ClipboardBanner } from '@/shared/ui/ClipboardBanner';
 import { color, fontAssets, scheme } from '@/shared/theme';
 
 SplashScreen.preventAutoHideAsync().catch(() => {});
@@ -43,6 +44,7 @@ export default function RootLayout() {
           <TradeDetailSheet />
           <ShareCardSheet />
           <Toaster />
+          <ClipboardBanner />
           <PushRegistrar />
           <Presence />
           <OfflineBanner />

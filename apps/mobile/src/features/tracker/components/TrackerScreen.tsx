@@ -4,8 +4,9 @@ import Animated from 'react-native-reanimated'
 import { router, useLocalSearchParams } from 'expo-router'
 import * as Clipboard from 'expo-clipboard'
 import * as Haptics from 'expo-haptics'
-import { Plus, SlidersHorizontal } from 'lucide-react-native'
+import { Plus, ScanLine, SlidersHorizontal } from 'lucide-react-native'
 import type { TokenRef } from '@mirra/core'
+import { QrScannerSheet } from '@/features/discover/components/QrScannerSheet'
 import { TrackButton, useSession } from '@/features/session'
 import { useFeed, type FeedItem } from '@/features/following/api'
 import { usePeriodTraders } from '@/features/leaderboard/api'
@@ -732,6 +733,7 @@ function AddWalletSheet({ open, onClose }: { open: boolean; onClose: () => void 
   const setLabel = useTracker((s) => s.setLabel)
   const [address, setAddress] = useState('')
   const [name, setName] = useState('')
+  const [scanning, setScanning] = useState(false)
   const valid = isSolAddress(address)
   const already = valid && followed.includes(address.trim())
 
@@ -770,6 +772,17 @@ function AddWalletSheet({ open, onClose }: { open: boolean; onClose: () => void 
               if (t) setAddress(t.trim())
             }}
           />
+          <Pressable
+            onPress={() => {
+              Haptics.selectionAsync().catch(() => {})
+              setScanning(true)
+            }}
+            style={styles.iconBtn}
+            accessibilityRole="button"
+            accessibilityLabel="Scan wallet QR"
+          >
+            <ScanLine size={16} color={color.text.primary} strokeWidth={2} />
+          </Pressable>
         </View>
         <TextInput
           value={name}
@@ -791,6 +804,12 @@ function AddWalletSheet({ open, onClose }: { open: boolean; onClose: () => void 
         ) : null}
         <Button label="Track" full disabled={!valid || already} onPress={add} />
       </View>
+      <QrScannerSheet
+        open={scanning}
+        onClose={() => setScanning(false)}
+        title="Scan wallet QR"
+        onAddress={(addr) => setAddress(addr)}
+      />
     </Sheet>
   )
 }

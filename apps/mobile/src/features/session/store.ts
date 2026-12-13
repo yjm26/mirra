@@ -24,6 +24,17 @@ export const SAFETY_PRESETS = {
   strict: { minLiqUsd: 100_000, minAgeHours: 24, maxTop10Pct: 25, maxDevPct: 2, requireRevoked: true, checkSellPressure: true, minGtScore: 65 },
 } as const satisfies Record<string, SafetyPrefs>;
 
+export type PriceAlert = {
+  id: string;
+  mint: string;
+  symbol: string;
+  imageUrl: string | null;
+  direction: 'above' | 'below';
+  targetPriceUsd: number;
+  createdPriceUsd: number;
+  triggered?: boolean;
+};
+
 type SessionState = {
   onboarded: boolean;
   walletAddress: string | null;
@@ -31,6 +42,7 @@ type SessionState = {
   followed: string[];
   muted: string[];
   watchlist: TokenRef[];
+  priceAlerts: PriceAlert[];
   safetyPrefs: SafetyPrefs;
   minAlertUsd: number;
   quickBuyUsd: number;
@@ -43,6 +55,9 @@ type SessionState = {
   toggleFollow: (address: string) => void;
   toggleMute: (address: string) => void;
   toggleWatch: (token: TokenRef) => void;
+  addPriceAlert: (a: Omit<PriceAlert, 'id'>) => void;
+  removePriceAlert: (id: string) => void;
+  markPriceAlert: (id: string) => void;
   setSafetyPrefs: (patch: Partial<SafetyPrefs>) => void;
   setMinAlertUsd: (v: number) => void;
   setQuickBuyUsd: (v: number) => void;
@@ -50,7 +65,7 @@ type SessionState = {
   reset: () => void;
 };
 
-const initial = { onboarded: false, walletAddress: null, username: null as string | null, followed: [] as string[], muted: [] as string[], watchlist: [] as TokenRef[], safetyPrefs: { ...SAFETY_PRESETS.balanced } as SafetyPrefs, minAlertUsd: 1000, quickBuyUsd: 50, slippage: 0.01, joinedAt: null as number | null };
+const initial = { onboarded: false, walletAddress: null, username: null as string | null, followed: [] as string[], muted: [] as string[], watchlist: [] as TokenRef[], priceAlerts: [] as PriceAlert[], safetyPrefs: { ...SAFETY_PRESETS.balanced } as SafetyPrefs, minAlertUsd: 1000, quickBuyUsd: 50, slippage: 0.01, joinedAt: null as number | null };
 
 const toggle = (list: string[], v: string) => (list.includes(v) ? list.filter((x) => x !== v) : [...list, v]);
 
@@ -84,6 +99,17 @@ export const useSession = create<SessionState>()(
         if (exists) toast.ok(`Removed ${token.symbol}`, 'Removed from watchlist');
         else toast.ok(`Added ${token.symbol}`, 'Added to watchlist');
       },
+      addPriceAlert: (a) => {
+        const id = `${a.mint}:${Date.now()}`;
+        set((s) => ({ priceAlerts: [{ ...a, id }, ...(s.priceAlerts ?? [])].slice(0, 30) }));
+        toast.ok(`Alert set for ${a.symbol}`, `${a.direction === 'above' ? 'Above' : 'Below'} target`);
+      },
+      removePriceAlert: (id) => {
+        set((s) => ({ priceAlerts: (s.priceAlerts ?? []).filter((x) => x.id !== id) }));
+        toast.ok('Alert removed');
+      },
+      markPriceAlert: (id) =>
+        set((s) => ({ priceAlerts: (s.priceAlerts ?? []).map((x) => (x.id === id ? { ...x, triggered: true } : x)) })),
       setSafetyPrefs: (patch) => set((s) => ({ safetyPrefs: { ...(s.safetyPrefs ?? SAFETY_PRESETS.balanced), ...patch } })),
       setMinAlertUsd: (minAlertUsd) => set({ minAlertUsd }),
       setQuickBuyUsd: (quickBuyUsd) => set({ quickBuyUsd }),

@@ -1,8 +1,9 @@
+import { useState } from 'react'
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native'
 import { router } from 'expo-router'
 import * as Clipboard from 'expo-clipboard'
 import * as Haptics from 'expo-haptics'
-import { ArrowUpRight, Copy, Star, X } from 'lucide-react-native'
+import { ArrowUpRight, Bell, Copy, Star, X } from 'lucide-react-native'
 import { useSession } from '@/features/session'
 import { formatUsd, shortAddress, timeAgo } from '@/shared/lib/format'
 import { color, fontFamily, hitSlop, radius, space } from '@/shared/theme'
@@ -10,6 +11,7 @@ import { Button, Sheet, Skeleton, Text, TokenBadge, toast } from '@/shared/ui'
 import { useTaggedHolders, useTokenInfo } from '../api'
 import { useCoinSheet, useTradeSheet } from '../store'
 import { PriceChart } from './PriceChart'
+import { PriceAlertSheet } from './PriceAlertSheet'
 import { SafetyCard } from './SafetyCard'
 
 const QUICK = [25, 50, 100, 250] as const
@@ -38,7 +40,9 @@ function Body({
   const ref = t?.token ?? seed
   const mc = t ? (t.supply && t.priceUsd ? t.supply * t.priceUsd : t.fdvUsd) : null
   const starred = useSession((s) => (s.watchlist ?? []).some((x) => x.address === address))
+  const hasAlert = useSession((s) => (s.priceAlerts ?? []).some((a) => a.mint === address && !a.triggered))
   const toggleWatch = useSession((s) => s.toggleWatch)
+  const [alertOpen, setAlertOpen] = useState(false)
 
   const trade = (side: 'buy' | 'sell', usd?: number) => {
     if (!ref) return
@@ -99,24 +103,43 @@ function Body({
           </Text>
         </View>
         {ref ? (
-          <Pressable
-            hitSlop={hitSlop}
-            onPress={() => {
-              Haptics.selectionAsync().catch(() => {})
-              toggleWatch(ref)
-            }}
-            style={styles.close}
-            accessibilityRole="button"
-            accessibilityState={{ selected: starred }}
-            accessibilityLabel={starred ? `Unstar ${ref.symbol}` : `Star ${ref.symbol}`}
-          >
-            <Star
-              size={15}
-              color={starred ? color.text.primary : color.text.secondary}
-              fill={starred ? color.text.primary : 'none'}
-              strokeWidth={2}
-            />
-          </Pressable>
+          <>
+            <Pressable
+              hitSlop={hitSlop}
+              onPress={() => {
+                Haptics.selectionAsync().catch(() => {})
+                setAlertOpen(true)
+              }}
+              style={styles.close}
+              accessibilityRole="button"
+              accessibilityLabel={`Price alert for ${ref.symbol}`}
+            >
+              <Bell
+                size={14}
+                color={hasAlert ? color.text.primary : color.text.secondary}
+                fill={hasAlert ? color.text.primary : 'none'}
+                strokeWidth={2}
+              />
+            </Pressable>
+            <Pressable
+              hitSlop={hitSlop}
+              onPress={() => {
+                Haptics.selectionAsync().catch(() => {})
+                toggleWatch(ref)
+              }}
+              style={styles.close}
+              accessibilityRole="button"
+              accessibilityState={{ selected: starred }}
+              accessibilityLabel={starred ? `Unstar ${ref.symbol}` : `Star ${ref.symbol}`}
+            >
+              <Star
+                size={15}
+                color={starred ? color.text.primary : color.text.secondary}
+                fill={starred ? color.text.primary : 'none'}
+                strokeWidth={2}
+              />
+            </Pressable>
+          </>
         ) : null}
         <Pressable
           hitSlop={hitSlop}
@@ -169,6 +192,7 @@ function Body({
           <ArrowUpRight size={13} color={color.text.secondary} strokeWidth={2} />
         </Pressable>
       </View>
+      {ref ? <PriceAlertSheet open={alertOpen} onClose={() => setAlertOpen(false)} token={ref} priceUsd={t?.priceUsd ?? null} /> : null}
     </View>
   )
 }

@@ -4,7 +4,7 @@ import Animated from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
 import * as Haptics from 'expo-haptics';
-import { ChevronLeft, Globe, Send, Star } from 'lucide-react-native';
+import { Bell, ChevronLeft, Globe, Send, Star } from 'lucide-react-native';
 import { TrackButton, useSession } from '@/features/session';
 import { shortAddress } from '@/shared/lib/format';
 import { color, motion, screenTop, space, radius } from '@/shared/theme';
@@ -12,6 +12,7 @@ import { CoinGeckoCredit, Button, EmptyState, ErrorState, Header, PnlText, Segme
 import { useTaggedHolders, useTokenInfo, useTokenSocials } from '../api';
 import { HolderNote, TagChip } from './HolderTags';
 import { PriceChart } from './PriceChart';
+import { PriceAlertSheet } from './PriceAlertSheet';
 import { SafetyCard } from './SafetyCard';
 import { TRADE_BAR_SPACE, TradeBar } from './TradeBar';
 import { openWallet } from '@/features/wallet-profile/open';
@@ -49,8 +50,10 @@ export function TokenScreen({ address }: { address: string }) {
   const refresh = usePullRefresh([['token', address]]);
   const t = info.data;
   const starred = useSession((s) => (s.watchlist ?? []).some((x) => x.address === address));
+  const hasAlert = useSession((s) => (s.priceAlerts ?? []).some((a) => a.mint === address && !a.triggered));
   const toggleWatch = useSession((s) => s.toggleWatch);
   const [group, setGroup] = useState<Group>('top10');
+  const [alertOpen, setAlertOpen] = useState(false);
   const list = holders.data?.holders ?? [];
   const shown = group === 'top10' ? list.slice(0, 10) : list.filter((h) => h.tags.some((x) => x.id === TAG[group]));
 
@@ -79,6 +82,23 @@ export function TokenScreen({ address }: { address: string }) {
                 {t.token.name} · {shortAddress(address)}
               </Text>
             </View>
+            <Tappable
+              style={styles.starBtn}
+              hoverColor={color.bg.raised}
+              accessibilityRole="button"
+              accessibilityLabel={`Set price alert for ${t.token.symbol}`}
+              onPress={() => {
+                Haptics.selectionAsync().catch(() => {});
+                setAlertOpen(true);
+              }}
+            >
+              <Bell
+                size={17}
+                color={hasAlert ? color.text.primary : color.text.secondary}
+                fill={hasAlert ? color.text.primary : 'none'}
+                strokeWidth={2}
+              />
+            </Tappable>
             <Tappable
               style={styles.starBtn}
               hoverColor={color.bg.raised}
@@ -220,6 +240,7 @@ export function TokenScreen({ address }: { address: string }) {
         <CoinGeckoCredit />
       </ScrollView>
       {t ? <TradeBar token={t.token} priceUsd={t.priceUsd} /> : null}
+      {t ? <PriceAlertSheet open={alertOpen} onClose={() => setAlertOpen(false)} token={t.token} priceUsd={t.priceUsd} /> : null}
     </View>
   );
 }

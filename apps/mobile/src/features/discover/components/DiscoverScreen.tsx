@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Pressable, StyleSheet, TextInput, View } from 'react-native';
 import Animated from 'react-native-reanimated';
 import * as Haptics from 'expo-haptics';
-import { Search, Wallet } from 'lucide-react-native';
+import { ScanLine, Search, Wallet } from 'lucide-react-native';
 import { SAFETY_PRESETS, useSession } from '@/features/session';
 import { useCoinSheet } from '@/features/token';
 import { openWallet } from '@/features/wallet-profile/open';
@@ -14,6 +14,7 @@ import { Button, CoinGeckoCredit, ListSkeleton, QueryView, Screen, Segmented, Ta
 import { findToken, useNewPools, useScreenedPools, useTrendingTokens, type Duration } from '../api';
 import { TrendingCard } from './TrendingCard';
 import { TrendingInfo } from './TrendingInfo';
+import { QrScannerSheet } from './QrScannerSheet';
 
 const WINDOWS = [
   { value: '5m', label: '5M' },
@@ -27,6 +28,7 @@ type Mode = 'trending' | 'new' | 'screen';
 export function DiscoverScreen() {
   const [q, setQ] = useState('');
   const [miss, setMiss] = useState(false);
+  const [scanning, setScanning] = useState(false);
   const [mode, setMode] = useState<Mode>('trending');
   const [win, setWin] = useState<Duration>('24h');
   const prefs = useSession((s) => s.safetyPrefs ?? SAFETY_PRESETS.balanced);
@@ -74,6 +76,18 @@ export function DiscoverScreen() {
           accessibilityLabel="Search tokens or wallets"
           style={styles.input}
         />
+        <Pressable
+          onPress={() => {
+            Haptics.selectionAsync().catch(() => {});
+            setScanning(true);
+          }}
+          hitSlop={8}
+          style={styles.scanBtn}
+          accessibilityRole="button"
+          accessibilityLabel="Scan QR code"
+        >
+          <ScanLine size={18} color={color.text.primary} strokeWidth={1.9} />
+        </Pressable>
       </View>
 
       {isAddr ? (
@@ -168,6 +182,16 @@ export function DiscoverScreen() {
       )}
 
       <CoinGeckoCredit />
+      <QrScannerSheet
+        open={scanning}
+        onClose={() => setScanning(false)}
+        onAddress={async (addr) => {
+          setQ(addr);
+          const hit = await findToken(addr);
+          if (hit) open(hit.address);
+          else openWallet(addr);
+        }}
+      />
     </Screen>
   );
 }
@@ -222,6 +246,7 @@ const styles = StyleSheet.create({
   },
   searchMiss: { borderColor: color.pnl.down },
   input: { flex: 1, color: color.text.primary, fontFamily: fontFamily.regular, fontSize: 15 },
+  scanBtn: { width: 32, height: 32, borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center' },
   addrActions: { flexDirection: 'row', gap: space[2] },
   head: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: space[1] },
   modeTabs: { flexDirection: 'row', alignItems: 'center', gap: space[4] },

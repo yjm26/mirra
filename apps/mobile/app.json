@@ -56,6 +56,12 @@
       "expo-web-browser",
       "expo-background-task",
       [
+        "expo-camera",
+        {
+          "cameraPermission": "Allow Mirra to scan Solana token and wallet QR codes."
+        }
+      ],
+      [
         "expo-build-properties",
         {
           "android": {

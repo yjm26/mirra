@@ -9,7 +9,7 @@ import { TokenInfo } from '@/features/token/api';
 import { DEFAULT_RULES, spentToday, useTracker } from '@/features/tracker/store';
 import { judge, money } from '@/features/tracker/copy';
 import { apiGet } from '@/shared/lib/api';
-import { shortAddress } from '@/shared/lib/format';
+import { formatUsd, shortAddress } from '@/shared/lib/format';
 import { storage } from '@/shared/lib/storage';
 
 // Alerts while Mirra is closed, without a push server: Android wakes the app about every
@@ -84,6 +84,25 @@ export async function checkExits(price: (mint: string) => Promise<number | null>
   }
 }
 
+// User-configured token price target alerts; marks each so it fires once.
+export async function checkPriceAlerts(price: (mint: string) => Promise<number | null>) {
+  const s = useSession.getState();
+  const active = (s.priceAlerts ?? []).filter((a) => !a.triggered).slice(0, 12);
+  for (const a of active) {
+    const p = await price(a.mint).catch(() => null);
+    if (!p) continue;
+    const hit = a.direction === 'above' ? p >= a.targetPriceUsd : p <= a.targetPriceUsd;
+    if (!hit) continue;
+    s.markPriceAlert(a.id);
+    await show({
+      title: `${a.symbol} ${a.direction === 'above' ? 'above' : 'below'} ${formatUsd(a.targetPriceUsd)}`,
+      body: `Now ${formatUsd(p)}. Tap Buy to swap on Solana.`,
+      data: { mint: a.mint, symbol: a.symbol, imageUrl: a.imageUrl, side: 'buy' },
+      category: 'trade_buy',
+    }).catch(() => {});
+  }
+}
+
 async function run() {
   const s = useSession.getState();
   const wallets = s.followed.filter((w) => !s.muted.includes(w));
@@ -95,7 +114,9 @@ async function run() {
       await show({ title: `${fresh.length - 3} more trades`, body: 'From wallets you track. Open Mirra to see them.', data: {}, category: 'trade_buy' }).catch(() => {});
     }
   }
-  await checkExits(async (mint) => (await apiGet(`/tokens/${mint}`, TokenInfo)).priceUsd);
+  const fetchPrice = async (mint: string) => (await apiGet(`/tokens/${mint}`, TokenInfo)).priceUsd;
+  await checkExits(fetchPrice);
+  await checkPriceAlerts(fetchPrice);
 }
 
 if (Platform.OS !== 'web') {

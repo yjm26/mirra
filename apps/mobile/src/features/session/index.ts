@@ -1,4 +1,4 @@
-export { SAFETY_PRESETS, useSession, useSessionHydrated, type SafetyPrefs } from './store';
+export { SAFETY_PRESETS, useSession, useSessionHydrated, type PriceAlert, type SafetyPrefs } from './store';
 export { useConnectWallet, type ConnectStatus } from './useConnectWallet';
 export { TrackButton } from './TrackButton';
 export { Presence } from './Presence';

@@ -18,6 +18,7 @@ Built for **Long Tail: Seeker Mobile Apps with CoinGecko Data** (Superteam Earn,
 - **Trader profile & Cluster Map.** Holdings, realized PnL over time, win rate, hold time, activity feed, and an interactive **Related Wallet Cluster Map** linking funders, side wallets (`Track all`), and transfer counterparties.
 - **Leaderboard & Brand Share Cards.** Period leaderboards (`24h / 7d / 30d`) and exportable Mirra PnL/trader share cards.
 - **Non-custodial Buy / Sell.** Custom Quick Zap (`⚡`) & slippage settings, real balance checks, Jupiter Swap V2 routing with 0% Mirra fee (a 0.5% fee via Jupiter's referral program is built in and switched on from the server), and signing in Seeker / Mobile Wallet Adapter.
+- **Seeker Mobile-Native Utilities.** Automatic **Clipboard Smart Paste** banner when copying any Solana CA, wallet, or explorer URL from Telegram/X; in-app **QR Camera Scanner** (`expo-camera`) in Discover & Tracker for Solana Pay/token/wallet QR codes; and **Token Price Target Alerts** (`−20% / −10% / +20% / +50% / 2x` or custom USD) checked in foreground and background.
 
 ## How CoinGecko API is used
 
