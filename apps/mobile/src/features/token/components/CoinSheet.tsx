@@ -7,7 +7,7 @@ import { ArrowUpRight, Bell, Copy, Star, X } from 'lucide-react-native'
 import { useSession } from '@/features/session'
 import { formatUsd, shortAddress } from '@/shared/lib/format'
 import { color, fontFamily, hitSlop, radius, space } from '@/shared/theme'
-import { Button, Sheet, Skeleton, Text, TokenBadge, toast } from '@/shared/ui'
+import { Button, CoinGeckoCredit, Sheet, Skeleton, Text, TokenBadge, toast } from '@/shared/ui'
 import { useTaggedHolders, useTokenInfo } from '../api'
 import { useCoinSheet, useTradeSheet } from '../store'
 import { PriceChart } from './PriceChart'
@@ -160,6 +160,8 @@ function Body({
           </Text>
           <SafetyCard address={address} market={t} />
         </View>
+
+        <CoinGeckoCredit />
       </ScrollView>
 
       <View style={styles.foot}>

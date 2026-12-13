@@ -5,7 +5,7 @@ import { router } from 'expo-router';
 import * as Clipboard from 'expo-clipboard';
 import { totalPnl } from '@mirra/core';
 import { useSession } from '@/features/session';
-import { Button, Card, Divider, EmptyState, Header, PnlText, QueryView, Screen, Skeleton, Text, TokenBadge } from '@/shared/ui';
+import { Button, Card, CoinGeckoCredit, Divider, EmptyState, Header, PnlText, QueryView, Screen, Skeleton, Text, TokenBadge } from '@/shared/ui';
 import { formatUsd } from '@/shared/lib/format';
 import { motion, space } from '@/shared/theme';
 import { usePnlReport } from '../api';
@@ -115,8 +115,9 @@ export function ReportScreen() {
                 </Animated.View>
               ))}
               <Text variant="caption" tone="muted" align="center">
-                Not tax advice. Prices: CoinGecko.
+                Not tax advice.
               </Text>
+              <CoinGeckoCredit />
             </Animated.View>
           );
         }}

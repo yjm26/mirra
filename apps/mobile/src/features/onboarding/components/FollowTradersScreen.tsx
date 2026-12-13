@@ -7,7 +7,7 @@ import * as Haptics from 'expo-haptics';
 import { UserCheck, UserPlus } from 'lucide-react-native';
 import { useSession } from '@/features/session';
 import { usePeriodTraders, type TopTrader } from '@/features/leaderboard';
-import { Avatar, Button, ListSkeleton, PnlText, QueryView, Text } from '@/shared/ui';
+import { Avatar, Button, CoinGeckoCredit, ListSkeleton, PnlText, QueryView, Text } from '@/shared/ui';
 import { color, motion, radius, space, screenTop } from '@/shared/theme';
 import { StepHeader } from './StepHeader';
 
@@ -66,6 +66,7 @@ export function FollowTradersScreen() {
             </View>
           )}
         </QueryView>
+        <CoinGeckoCredit />
       </ScrollView>
       <View style={styles.pad}>
         <Button label={picked.length ? `Continue · ${picked.length} followed` : 'Continue'} full onPress={() => finish(true)} />

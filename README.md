@@ -8,6 +8,12 @@ Built for **Long Tail: Seeker Mobile Apps with CoinGecko Data** (Superteam Earn,
 | --- | --- | --- | --- |
 | ![Home](docs/screens/home.png) | ![Feed](docs/screens/feed.png) | ![Token](docs/screens/token.png) | ![Trader](docs/screens/profile.png) |
 
+## Try it
+
+- Download the APK from [Releases](https://github.com/yjm26/mirra/releases) and install it on any Android phone or emulator.
+- The release APK uses the hosted server at `https://api.usemirra.xyz`, so there is nothing to set up.
+- No Seeker? Install the Fake Wallet from [Solana Mobile's MWA repo](https://github.com/solana-mobile/mobile-wallet-adapter) to try connect and signing.
+
 ## What it does
 
 - **Home & Watchlist.** Portfolio balance, top closed trades in the last 24h, live trending Solana tokens (`24h / 6h / 1h / 5m`), tokenized stocks (`xStocks`), and a persisted token watchlist.
@@ -49,13 +55,16 @@ All CoinGecko calls go through `apps/server`, so the API key never ships in the 
 - **Whale:** holds 2% or more of supply.
 - **Liquidity pool:** the address is one of the token's pools.
 
-Data is attributed to CoinGecko on every screen that shows it.
+Every screen with CoinGecko data shows "Powered by CoinGecko API", linked to CoinGecko.
 
 ## How Solana Mobile is used
 
 - The app is scaffolded from the official template: `npx solana-mobile@latest create -t expo-kit-minimal` (see the first commit). The UI written from 1 Dec was moved onto it on 12 Dec.
-- Wallet connect and signing go through the template's `SeekerWalletProvider` (`apps/mobile/src/components/seeker-wallet-provider.tsx`), which uses Seeker Connect and Mobile Wallet Adapter.
-- Wallet history and balances come from Solana mainnet RPC (Helius) via the server.
+- **Sign in with your wallet.** Connect opens the wallet app through Seeker Connect (Mobile Wallet Adapter) and signs one message (Sign-In With Solana). No transaction, no cost. Code: `apps/mobile/src/features/session/wallet.ts`.
+- **Buy and sell.** The server gets an unsigned Jupiter swap for your wallet, the wallet app signs it over Mobile Wallet Adapter, and Jupiter lands it on mainnet. Mirra never holds keys.
+- The template's `SeekerWalletProvider` stays mounted around the app (`apps/mobile/src/components/app-providers.tsx`).
+- Works with any MWA wallet: the Seeker wallet, Phantom, Solflare, or the Fake Wallet for testing.
+- Holdings come from public Solana mainnet RPC via the server; trade history and PnL from CoinGecko.
 
 ## Run it
 
@@ -64,14 +73,14 @@ Requirements: Node 24, pnpm 10, Android Studio or a device with the [Fake Wallet
 ```bash
 pnpm install
 
-# Server: CoinGecko + Helius proxy
+# Server: CoinGecko proxy (or skip it and use the hosted server)
 cp apps/server/.env.example apps/server/.env   # add your keys
 pnpm server
 
 # App
 cd apps/mobile
 pnpm fonts                                      # downloads Switzer from Fontshare (not redistributable)
-echo "EXPO_PUBLIC_API_URL=http://<your-ip>:4500" > .env
+echo "EXPO_PUBLIC_API_URL=https://api.usemirra.xyz" > .env   # or http://<your-ip>:4500 for your own server
 pnpm android
 ```
 
@@ -83,7 +92,7 @@ Admin page: `http://<server>:4500/admin`. Sign in with a wallet listed in `ADMIN
 
 ```
 apps/mobile    Expo app (Solana Mobile template, Expo Router, React Query)
-apps/server    Node 24 server: CoinGecko + Helius proxy, PnL engine, SQLite cache
+apps/server    Node 24 server: CoinGecko proxy, PnL engine, alerts, SQLite cache (no npm dependencies)
 packages/core  Shared PnL math and schemas
 ```
 
