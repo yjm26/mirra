@@ -6,9 +6,21 @@ Built for **Long Tail: Seeker Mobile Apps with CoinGecko Data** (Superteam Earn,
 
 **[Download the APK](https://github.com/yjm26/mirra/releases/latest)** · [Docs](https://docs.usemirra.xyz) · [usemirra.xyz](https://usemirra.xyz)
 
-| Home | Feed | Token | Trader |
+| Home | Top traders | Feed | Token |
 | --- | --- | --- | --- |
-| ![Home](docs/screens/home.png) | ![Feed](docs/screens/feed.png) | ![Token](docs/screens/token.png) | ![Trader](docs/screens/profile.png) |
+| ![Home](docs/screens/home.png) | ![Top traders](docs/screens/top.png) | ![Feed](docs/screens/feed.png) | ![Token](docs/screens/token.png) |
+
+## At a glance
+
+- **Push alerts with buttons.** When a wallet you track trades, your phone gets a push with Copy, Sell or View. Our server sends it, so it arrives with the app closed.
+- **Exit and dump alerts.** A push when a wallet you copied sells, and when a dev or top whale sells a coin you hold, with a Sell button.
+- **Copy with one signature.** Copy from the push or the feed. You sign the Jupiter swap in your own wallet over Mobile Wallet Adapter.
+- **Top traders from CoinGecko.** Wallets ranked by realized PnL (24h / 7d / 30d), with win rate, hold time and a copy score.
+- **Safety check before you buy.** Mint and freeze authority, top 10 share, creator share, GeckoTerminal score and pool age on every token.
+- **Camera.** Scan a QR code to open a token or wallet.
+- **Works with your other apps.** Share a link from X, Telegram, DexScreener or pump.fun to Mirra, or copy an address and Mirra offers to open it. `usemirra.xyz/wallet` links open straight in the app.
+- **Haptics** on taps, the swipe to buy and confirmations.
+- **Seeker extras.** Seeker Connect sign-in, a Seeker badge for wallets holding the Seeker Genesis Token, an SKR card with one-tap buy, and a release APK signed with our own key, ready for the dApp Store.
 
 ## Try it
 
