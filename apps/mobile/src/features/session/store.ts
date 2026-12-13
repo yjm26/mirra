@@ -1,11 +1,28 @@
 import { useEffect, useState } from 'react';
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
+import type { TokenRef } from '@mirra/core';
 import { storage } from '@/shared/lib/storage';
 import { shortAddress } from '@/shared/lib/format';
 import { toast } from '@/shared/ui/Toast';
 import { knownName } from '@/features/wallet-profile/mock';
 import { useTracker } from '@/features/tracker/store';
+
+export type SafetyPrefs = {
+  minLiqUsd: number | null;
+  minAgeHours: number | null;
+  maxTop10Pct: number | null;
+  maxDevPct: number | null;
+  requireRevoked: boolean;
+  checkSellPressure: boolean;
+  minGtScore: number | null;
+};
+
+export const SAFETY_PRESETS = {
+  trench: { minLiqUsd: 10_000, minAgeHours: null, maxTop10Pct: 35, maxDevPct: 5, requireRevoked: true, checkSellPressure: true, minGtScore: null },
+  balanced: { minLiqUsd: 25_000, minAgeHours: 6, maxTop10Pct: 30, maxDevPct: 5, requireRevoked: true, checkSellPressure: true, minGtScore: 50 },
+  strict: { minLiqUsd: 100_000, minAgeHours: 24, maxTop10Pct: 25, maxDevPct: 2, requireRevoked: true, checkSellPressure: true, minGtScore: 65 },
+} as const satisfies Record<string, SafetyPrefs>;
 
 type SessionState = {
   onboarded: boolean;
@@ -13,6 +30,8 @@ type SessionState = {
   username: string | null;
   followed: string[];
   muted: string[];
+  watchlist: TokenRef[];
+  safetyPrefs: SafetyPrefs;
   minAlertUsd: number;
   quickBuyUsd: number;
   slippage: number;
@@ -23,13 +42,15 @@ type SessionState = {
   followMany: (addresses: string[]) => void;
   toggleFollow: (address: string) => void;
   toggleMute: (address: string) => void;
+  toggleWatch: (token: TokenRef) => void;
+  setSafetyPrefs: (patch: Partial<SafetyPrefs>) => void;
   setMinAlertUsd: (v: number) => void;
   setQuickBuyUsd: (v: number) => void;
   setSlippage: (v: number) => void;
   reset: () => void;
 };
 
-const initial = { onboarded: false, walletAddress: null, username: null as string | null, followed: [] as string[], muted: [] as string[], minAlertUsd: 1000, quickBuyUsd: 50, slippage: 0.01, joinedAt: null as number | null };
+const initial = { onboarded: false, walletAddress: null, username: null as string | null, followed: [] as string[], muted: [] as string[], watchlist: [] as TokenRef[], safetyPrefs: { ...SAFETY_PRESETS.balanced } as SafetyPrefs, minAlertUsd: 1000, quickBuyUsd: 50, slippage: 0.01, joinedAt: null as number | null };
 
 const toggle = (list: string[], v: string) => (list.includes(v) ? list.filter((x) => x !== v) : [...list, v]);
 
@@ -49,7 +70,21 @@ export const useSession = create<SessionState>()(
         if (on) toast.ok(`Tracking ${name}`, 'Added to your Tracker');
         else toast.ok(`Stopped tracking ${name}`);
       },
-      toggleMute: (a) => set((s) => ({ muted: toggle(s.muted, a) })),
+      toggleMute: (a) => {
+        const willMute = !get().muted.includes(a);
+        set((s) => ({ muted: toggle(s.muted, a) }));
+        const name = useTracker.getState().labels[a] ?? knownName(a) ?? shortAddress(a);
+        if (willMute) toast.ok('Alerts muted', name);
+        else toast.ok('Alerts enabled', name);
+      },
+      toggleWatch: (token) => {
+        const list = get().watchlist ?? [];
+        const exists = list.some((t) => t.address === token.address);
+        set({ watchlist: exists ? list.filter((t) => t.address !== token.address) : [token, ...list] });
+        if (exists) toast.ok(`Removed ${token.symbol}`, 'Removed from watchlist');
+        else toast.ok(`Added ${token.symbol}`, 'Added to watchlist');
+      },
+      setSafetyPrefs: (patch) => set((s) => ({ safetyPrefs: { ...(s.safetyPrefs ?? SAFETY_PRESETS.balanced), ...patch } })),
       setMinAlertUsd: (minAlertUsd) => set({ minAlertUsd }),
       setQuickBuyUsd: (quickBuyUsd) => set({ quickBuyUsd }),
       setSlippage: (slippage) => set({ slippage }),
