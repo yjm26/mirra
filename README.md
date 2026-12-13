@@ -33,25 +33,30 @@ All CoinGecko calls go through `apps/server`, so the API key never ships in the 
 | Feature | Endpoint |
 | --- | --- |
 | Trending tokens, Home and Discover | `/onchain/networks/solana/trending_pools` |
+| "#N searched" label on trending coins | `/onchain/pools/trending_search` |
 | Newly launched Solana DEX pools | `/onchain/networks/solana/new_pools` |
 | Custom-rule pool screener (no honeypot, min liq/age) | `/onchain/pools/megafilter` |
 | Token page header and stats | `/onchain/networks/solana/tokens/{address}?include=top_pools` |
-| Token socials (website, X, Telegram) | `/onchain/networks/solana/tokens/{address}/info` |
+| Token socials, mint/freeze authority, GT score, creator address and share (safety check, Dev tag) | `/onchain/networks/solana/tokens/{address}/info` |
+| Holder count change over 24h | `/onchain/networks/solana/tokens/{address}/holders_chart` |
 | Token price chart | `/onchain/networks/solana/pools/{pool}/ohlcv/{timeframe}` |
 | Token search | `/onchain/search/pools` |
 | Top holders with PnL, holder tags | `/onchain/networks/solana/tokens/{address}/top_holders` |
 | Leaderboard, top trades | `/onchain/networks/solana/tokens/{address}/top_traders` |
-| Active traders for the For You feed | `/onchain/networks/solana/pools/{pool}/trades` |
+| Active traders for the For You feed, buy/sell pressure | `/onchain/networks/solana/pools/{pool}/trades` |
+| Whale and dev dump alerts (all pools of a coin) | `/onchain/networks/solana/tokens/{address}/trades` |
 | Wallet DEX trade history | `/onchain/networks/solana/wallets/{wallet}/trades` |
 | Wallet all-time PnL per token | `/onchain/wallets/{wallet}/pnl` |
 | Token prices, logos and supply for PnL | `/onchain/networks/solana/tokens/multi/{addresses}` |
 | SOL price history for PnL in USD | `/coins/solana/market_chart` |
+| Sectors and tokenized stocks | `/coins/markets?category=...`, `/coins/list?include_platform=true` |
 
 **Holder tags** combine CoinGecko's top holders (share of supply, average buy price) with the token's first trades read from Solana:
 
 - **Early:** average entry at 10% of today's market cap or less (from CoinGecko's average buy price × supply).
 - **Sniper:** first buy within 2 minutes of launch.
 - **Insider:** bought in the launch block, or received tokens straight from the creator.
+- **Dev:** the token's creator, from CoinGecko's creator address (or the launch trades).
 - **Whale:** holds 2% or more of supply.
 - **Liquidity pool:** the address is one of the token's pools.
 
@@ -64,7 +69,8 @@ Every screen with CoinGecko data shows "Powered by CoinGecko API", linked to Coi
 - **Buy and sell.** The server gets an unsigned Jupiter swap for your wallet, the wallet app signs it over Mobile Wallet Adapter, and Jupiter lands it on mainnet. Mirra never holds keys.
 - The template's `SeekerWalletProvider` stays mounted around the app (`apps/mobile/src/components/app-providers.tsx`).
 - Works with any MWA wallet: the Seeker wallet, Phantom, Solflare, or the Fake Wallet for testing.
-- Holdings come from public Solana mainnet RPC via the server; trade history and PnL from CoinGecko.
+- Holdings come from Solana mainnet RPC via the server; trade history and PnL from CoinGecko.
+- **Onchain reads.** Launch buyers (Sniper, Insider tags), wallet age (Fresh %), a wallet's first funder and its SOL transfers (Related tab) are read from Solana history through Helius, with Alchemy and public RPC as backups.
 
 ## Run it
 
