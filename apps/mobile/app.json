@@ -31,6 +31,12 @@
             { "scheme": "https", "host": "birdeye.so", "pathPrefix": "/token" },
             { "scheme": "https", "host": "solscan.io" }
           ]
+        },
+        {
+          "action": "VIEW",
+          "autoVerify": true,
+          "category": ["BROWSABLE", "DEFAULT"],
+          "data": [{ "scheme": "https", "host": "usemirra.xyz", "pathPrefix": "/wallet" }]
         }
       ]
     },

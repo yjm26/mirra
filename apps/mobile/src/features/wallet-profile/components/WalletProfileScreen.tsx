@@ -86,13 +86,17 @@ export function WalletProfileScreen({ address }: { address: string }) {
 }
 
 function TopBar({ address, name, profile }: { address: string; name: string | null; profile?: WalletProfile }) {
-  const { muted, toggleMute } = useSession();
+  const { muted, toggleMute, walletAddress } = useSession();
   const openShare = useShareCard((s) => s.open);
   const quiet = muted.includes(address);
+  const mine = walletAddress === address;
 
+  // Your own wallet shares a PnL card; anyone else's shares a wallet card with a link.
   const shareProfile = () => {
     const st = profile?.stats['30d'];
-    if (st) {
+    if (st && !mine) {
+      openShare({ kind: 'wallet', wallet: address, token: null, title: name ?? undefined, pnlUsd: st.realizedUsd, roi: st.roi, sub: '' });
+    } else if (st) {
       openShare({
         wallet: address,
         token: null,
@@ -103,8 +107,8 @@ function TopBar({ address, name, profile }: { address: string; name: string | nu
         range: '30d',
       });
     } else {
-      void Share.share({ message: `${name ?? shortAddress(address)} on Mirra: ${address}` }).catch(() => {});
-      void Clipboard.setStringAsync(address).catch(() => {});
+      void Share.share({ message: `${name ?? shortAddress(address)} on Mirra: https://usemirra.xyz/wallet/${address}` }).catch(() => {});
+      void Clipboard.setStringAsync(`https://usemirra.xyz/wallet/${address}`).catch(() => {});
       toast.ok('Wallet link copied');
     }
   };
@@ -140,6 +144,7 @@ function Profile({ p, name }: { p: WalletProfile; name: string | null }) {
   const setLabel = useTracker((x) => x.setLabel);
   const s = p.stats[range] ?? p.stats['30d'];
   const share = useShareCard((x) => x.open);
+  const mine = useSession((x) => x.walletAddress) === p.address;
   const copyOn = useCopyRules(p.address).on;
   // While the chart is scrubbed, the big number follows the marked point.
   const pt = at !== null ? s.series[at] : undefined;
@@ -322,23 +327,25 @@ function Profile({ p, name }: { p: WalletProfile; name: string | null }) {
           </Text>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[2] }}>
             <Segmented value={range} onChange={(r) => (setAt(null), setRange(r))} options={p.stats.all ? RANGES : RANGES.slice(0, 3)} inverse />
-            <IconButton
-              inverse
-              label="Share PnL card"
-              onPress={() =>
-                share({
-                  wallet: p.address,
-                  token: null,
-                  title: name ?? undefined,
-                  pnlUsd: s.realizedUsd,
-                  roi: s.roi,
-                  sub: `Realized · ${range === 'all' ? 'all time' : range} · ${s.tokens} tokens${s.winRate !== null ? ` · ${formatPct(s.winRate, 0)} win rate` : ''}`,
-                  range,
-                })
-              }
-            >
-              <ShareIcon size={18} color={color.onInverse.primary} strokeWidth={1.75} />
-            </IconButton>
+            {mine ? (
+              <IconButton
+                inverse
+                label="Share PnL card"
+                onPress={() =>
+                  share({
+                    wallet: p.address,
+                    token: null,
+                    title: name ?? undefined,
+                    pnlUsd: s.realizedUsd,
+                    roi: s.roi,
+                    sub: `Realized · ${range === 'all' ? 'all time' : range} · ${s.tokens} tokens${s.winRate !== null ? ` · ${formatPct(s.winRate, 0)} win rate` : ''}`,
+                    range,
+                  })
+                }
+              >
+                <ShareIcon size={18} color={color.onInverse.primary} strokeWidth={1.75} />
+              </IconButton>
+            ) : null}
           </View>
         </View>
         <Text

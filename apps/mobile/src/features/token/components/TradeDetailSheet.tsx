@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { router } from 'expo-router';
 import { ChevronDown, ChevronUp } from 'lucide-react-native';
-import { TrackButton } from '@/features/session';
+import { TrackButton, useSession } from '@/features/session';
 import { formatCount, formatSignedPct, formatUsd, shortAddress, timeAgo } from '@/shared/lib/format';
 import { color, space, surface, radius } from '@/shared/theme';
 import { CoinGeckoCredit, Avatar, ErrorState, PnlText, Sheet, Skeleton, Tappable, Text, TokenBadge } from '@/shared/ui';
@@ -36,6 +36,8 @@ function Body({ wallet, mint, onLeave }: { wallet: string; mint: string; onLeave
   const walletLabel = useWalletLabel(wallet);
   const [showAll, setShowAll] = useState(false);
   const share = useShareCard((s) => s.open);
+  // PnL cards are only for your own trades.
+  const mine = useSession((s) => s.walletAddress) === wallet;
   const d = q.data;
   const p = d?.position;
   const go = (href: Parameters<typeof router.push>[0]) => {
@@ -104,20 +106,22 @@ function Body({ wallet, mint, onLeave }: { wallet: string; mint: string; onLeave
                 Avg. entry <Text variant="caption">{p.avgEntryUsd ? formatUsd(p.avgEntryUsd) : '—'}</Text>
               </Text>
             </View>
-            <Tappable
-              style={styles.share}
-              hoverColor={color.bg.raised}
-              accessibilityRole="button"
-              onPress={() => {
-                onLeave();
-                setTimeout(
-                  () => share({ wallet, token: d.token, pnlUsd: p.pnlUsd, roi: p.roi, sub: `Invested ${formatUsd(p.investedUsd)} · ${p.open ? 'still holding' : 'closed'}` }),
-                  260,
-                );
-              }}
-            >
-              <Text variant="bodyStrong">Share PnL card</Text>
-            </Tappable>
+            {mine ? (
+              <Tappable
+                style={styles.share}
+                hoverColor={color.bg.raised}
+                accessibilityRole="button"
+                onPress={() => {
+                  onLeave();
+                  setTimeout(
+                    () => share({ wallet, token: d.token, pnlUsd: p.pnlUsd, roi: p.roi, sub: `Invested ${formatUsd(p.investedUsd)} · ${p.open ? 'still holding' : 'closed'}` }),
+                    260,
+                  );
+                }}
+              >
+                <Text variant="bodyStrong">Share PnL card</Text>
+              </Tappable>
+            ) : null}
           </View>
         ) : (
           <Text tone="muted">No trades in 30 days.</Text>

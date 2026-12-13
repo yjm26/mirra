@@ -208,6 +208,62 @@ export function ProfileShareCard({ wallet, title, profile, range, tone, at }: { 
   );
 }
 
+// ---------- Wallet card: someone else's wallet to watch, with a link to open it in Mirra.
+
+export function WalletShareCard({ wallet, title, profile, tone, at }: { wallet: string; title?: string; profile: WalletProfile; tone: CardTone; at: number }) {
+  const c = TONES[tone];
+  const head = TONES.black;
+  const s = profile.stats['30d'];
+  const tags = profile.tags.filter((t) => t.id !== 'bot').slice(0, 3).map((t) => t.label);
+  const facts: { k: string; v: string; tint?: string }[] = [
+    { k: 'Realized · 30d', v: signed(s.realizedUsd), tint: s.realizedUsd > 0 ? c.up : s.realizedUsd < 0 ? c.down : undefined },
+    { k: 'Win rate', v: s.winRate !== null ? `${Math.round(s.winRate * 100)}%` : '—' },
+    { k: 'Trades · 30d', v: s.trades.toLocaleString('en-US') },
+    { k: 'Copy score', v: profile.copyScore !== null ? String(Math.round(profile.copyScore)) : '—' },
+  ];
+  return (
+    <View style={[styles.card, { backgroundColor: tone === 'white' ? c.card : LIST_BLACK, borderColor: c.hair }]}>
+      <View style={[styles.pad, styles.walletHead, { backgroundColor: head.card }]}>
+        <View style={styles.row}>
+          <T style={[styles.kicker, { color: head.muted }]}>Wallet to watch</T>
+          <Lockup size={14} fill={head.ink} />
+        </View>
+        <View style={[styles.tok, { gap: 14 }]}>
+          <Avatar seed={wallet} size={56} bg={head.raised} fg={head.ink} />
+          <View style={{ flexShrink: 1 }}>
+            <T style={[styles.walletName, { color: head.ink }]} numberOfLines={1}>
+              {title ?? shortAddress(wallet)}
+            </T>
+            <T style={[styles.lbl, { color: head.muted }]} numberOfLines={1}>
+              {tags.length ? tags.join(' · ') : 'Solana wallet'}
+            </T>
+          </View>
+        </View>
+      </View>
+
+      <View style={[styles.pad, styles.walletBody]}>
+        <View style={styles.grid}>
+          {facts.map((f, i) => (
+            <View key={f.k} style={[styles.cell, { borderColor: c.hair }, i % 2 === 1 && styles.cellRight, i >= 2 && styles.cellLow]}>
+              <T style={[styles.lbl, { color: c.muted }]}>{f.k}</T>
+              <T style={[styles.cellVal, { color: f.tint ?? c.ink }]} numberOfLines={1} adjustsFontSizeToFit>
+                {f.v}
+              </T>
+            </View>
+          ))}
+        </View>
+        <View style={[styles.foot, { borderTopColor: c.hair, gap: 4 }]}>
+          <View style={styles.row}>
+            <T style={[styles.addr, { color: c.ink }]}>Open in Mirra</T>
+            <T style={[styles.addr, { color: c.sec }]}>usemirra.xyz/wallet</T>
+          </View>
+          <Credit ts={at} c={c} />
+        </View>
+      </View>
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
   card: { width: '100%', aspectRatio: 4 / 5, borderRadius: 28, overflow: 'hidden', borderWidth: 1 },
   pad: { padding: 24 },
@@ -228,4 +284,13 @@ const styles = StyleSheet.create({
   profList: { flex: 62, justifyContent: 'space-between', paddingTop: 16 },
   bestRow: { paddingVertical: 8 },
   bestSym: { fontFamily: fontFamily.display, fontSize: 15, lineHeight: 20, fontVariant: ['tabular-nums'] },
+  kicker: { fontFamily: fontFamily.medium, fontSize: 12, lineHeight: 16, letterSpacing: 0.8, textTransform: 'uppercase' },
+  walletHead: { flex: 40, justifyContent: 'space-between' },
+  walletName: { fontFamily: fontFamily.display, fontSize: 24, lineHeight: 30, letterSpacing: -0.4 },
+  walletBody: { flex: 60, justifyContent: 'space-between', paddingTop: 12 },
+  grid: { flexDirection: 'row', flexWrap: 'wrap' },
+  cell: { width: '50%', paddingVertical: 12, gap: 2 },
+  cellRight: { borderLeftWidth: 1, paddingLeft: 16 },
+  cellLow: { borderTopWidth: 1 },
+  cellVal: { fontFamily: fontFamily.display, fontSize: 24, lineHeight: 30, letterSpacing: -0.5, fontVariant: ['tabular-nums'] },
 });

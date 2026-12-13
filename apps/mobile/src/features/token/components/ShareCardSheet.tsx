@@ -11,7 +11,7 @@ import { color, space } from '@/shared/theme';
 import { Button, Segmented, Sheet, Text, toast } from '@/shared/ui';
 import { useWalletToken } from '../api';
 import { useShareCard, type ShareData } from '../store';
-import { ProfileShareCard, TradeShareCard, type CardTone } from './ShareCards';
+import { ProfileShareCard, TradeShareCard, WalletShareCard, type CardTone } from './ShareCards';
 
 const TONE_KEY = 'mirra-share-tone';
 const TONE_OPTIONS = [
@@ -65,6 +65,10 @@ export function ShareCardSheet() {
     if (!data) return;
     Haptics.selectionAsync().catch(() => {});
     const what = data.token ? `$${data.token.symbol}` : (data.title ?? shortAddress(data.wallet));
+    if (data.kind === 'wallet') {
+      await Clipboard.setStringAsync(`${what} on Mirra: https://usemirra.xyz/wallet/${data.wallet}`).catch(() => {});
+      return toast.ok('Link copied');
+    }
     const roi = data.roi !== null ? ` (${formatSignedPct(data.roi)})` : '';
     await Clipboard.setStringAsync(`${what}: ${formatSignedUsd(data.pnlUsd)}${roi} · ${data.sub} · tracked on Mirra`).catch(() => {});
     toast.ok('Copied');
@@ -78,10 +82,16 @@ export function ShareCardSheet() {
             <Segmented value={tone} options={TONE_OPTIONS} onChange={pickTone} />
           </View>
           <View ref={card} collapsable={false}>
-            {data.token ? <TradeCard data={data} tokenAddress={data.token.address} tone={tone} at={at} /> : <ProfileCard data={data} tone={tone} at={at} />}
+            {data.token ? (
+              <TradeCard data={data} tokenAddress={data.token.address} tone={tone} at={at} />
+            ) : data.kind === 'wallet' ? (
+              <WalletCard data={data} tone={tone} at={at} />
+            ) : (
+              <ProfileCard data={data} tone={tone} at={at} />
+            )}
           </View>
           <View style={styles.actions}>
-            <Button label="Copy" variant="secondary" onPress={copyText} style={{ flex: 1 }} />
+            <Button label={data.kind === 'wallet' ? 'Copy link' : 'Copy'} variant="secondary" onPress={copyText} style={{ flex: 1 }} />
             <Button label={Platform.OS === 'web' ? 'Save PNG' : 'Share card'} loading={busy} onPress={shareImage} style={{ flex: 2 }} />
           </View>
         </View>
@@ -100,6 +110,12 @@ function ProfileCard({ data, tone, at }: { data: ShareData; tone: CardTone; at: 
   const q = useWalletProfile(data.wallet);
   if (!q.data) return <Placeholder failed={q.isError} />;
   return <ProfileShareCard wallet={data.wallet} title={data.title} profile={q.data} range={data.range ?? '7d'} tone={tone} at={at} />;
+}
+
+function WalletCard({ data, tone, at }: { data: ShareData; tone: CardTone; at: number }) {
+  const q = useWalletProfile(data.wallet);
+  if (!q.data) return <Placeholder failed={q.isError} />;
+  return <WalletShareCard wallet={data.wallet} title={data.title} profile={q.data} tone={tone} at={at} />;
 }
 
 function Placeholder({ failed }: { failed: boolean }) {
