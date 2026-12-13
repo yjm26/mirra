@@ -6,8 +6,8 @@
     "version": "0.1.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
-    "userInterfaceStyle": "light",
-    "backgroundColor": "#FFFFFF",
+    "userInterfaceStyle": "dark",
+    "backgroundColor": "#0A0B0D",
     "ios": {
       "supportsTablet": false,
       "bundleIdentifier": "app.mirra.mobile"
@@ -24,7 +24,7 @@
     },
     "web": {
       "favicon": "./assets/favicon.png",
-      "backgroundColor": "#FFFFFF"
+      "backgroundColor": "#0A0B0D"
     },
     "plugins": [
       [
@@ -41,7 +41,7 @@
       [
         "expo-splash-screen",
         {
-          "backgroundColor": "#FFFFFF",
+          "backgroundColor": "#0A0B0D",
           "image": "./assets/splash-icon.png",
           "imageWidth": 120
         }

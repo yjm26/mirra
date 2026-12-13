@@ -2,12 +2,12 @@ import { Appearance as RNAppearance } from 'react-native';
 import { storage } from '../lib/storage';
 import { PALETTES, type PaletteName } from './palettes';
 
-// Light by default; Settings > Appearance can pick Dark or System. Read once at launch.
+// Dark obsidian by default; Settings > Appearance can pick Light or System. Read once at launch.
 export type Appearance = 'system' | 'light' | 'dark';
 export const APPEARANCE_KEY = 'mirra-appearance';
 export const appearance: Appearance = (() => {
   const v = storage.getItem(APPEARANCE_KEY);
-  return v === 'system' || v === 'dark' ? v : 'light';
+  return v === 'system' || v === 'light' ? v : 'dark';
 })();
 const systemDark = RNAppearance.getColorScheme() === 'dark';
 const BRAND: PaletteName = (appearance === 'system' ? systemDark : appearance === 'dark') ? 'monoDark' : 'mono';
