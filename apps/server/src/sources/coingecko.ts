@@ -49,3 +49,35 @@ export function priceAt(series: [number, number][], tsMs: number) {
   }
   return series[lo]![1];
 }
+
+// A wallet's DEX trades from CoinGecko on-chain data, newest first, 300 a page.
+export type CgTrade = {
+  attributes: {
+    tx_hash: string;
+    block_timestamp: string;
+    kind: 'buy' | 'sell';
+    pool_dex: string | null;
+    from_token_address: string;
+    to_token_address: string;
+    from_token_amount: string;
+    to_token_amount: string;
+    volume_in_usd: string;
+    is_anomalous?: boolean;
+  };
+};
+
+const minute = (ms: number) => new Date(ms).toISOString().slice(0, 16);
+
+export async function walletTrades(wallet: string, fromMs: number, toMs: number, maxPages: number) {
+  const out: CgTrade[] = [];
+  let cursor: string | null = null;
+  for (let i = 0; i < maxPages; i++) {
+    const q = new URLSearchParams({ from: minute(fromMs), to: minute(Math.min(toMs, Date.now())), per_page: '300' });
+    if (cursor) q.set('cursor', cursor);
+    const r: { data: CgTrade[]; meta?: { next_cursor?: string | null } } = await getJson(`${config.cgBase}/onchain/networks/solana/wallets/${wallet}/trades?${q}`, { headers: headers() });
+    out.push(...r.data);
+    cursor = r.meta?.next_cursor ?? null;
+    if (!cursor) return { trades: out, more: false };
+  }
+  return { trades: out, more: true };
+}

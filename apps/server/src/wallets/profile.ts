@@ -1,6 +1,6 @@
 import type { Db } from '../db/db.ts';
-import { assetsByOwner } from '../sources/helius.ts';
-import type { Swap } from './parse.ts';
+import { assetsByOwner, heliusOut, tokenAccounts } from '../sources/helius.ts';
+import { SOL, type Swap } from './parse.ts';
 import { buildPositions, usableValue } from './positions.ts';
 import { rangeStats } from './stats.ts';
 import { analyzeWallet } from './tags.ts';
@@ -24,14 +24,26 @@ export const loadSwaps = (db: Db, wallet: string, since: number): Swap[] =>
 
 const tokenOut = (mint: string, t: { symbol: string | null; name: string | null; image: string | null } | undefined) => ({ address: mint, symbol: t?.symbol ?? mint.slice(0, 4), name: t?.name ?? 'Unknown token', imageUrl: t?.image ?? null });
 
-async function holdingsOf(wallet: string) {
+type Held = { mint: string; amount: number; valueUsd: number | null; supplyRaw: number | null; balanceRaw: number; symbol: string | null };
+
+// What the wallet holds now: Helius DAS when it has credits, else token accounts from standard RPC
+// (priced with CoinGecko below).
+async function holdingsOf(wallet: string): Promise<{ sol: number | null; solUsd: number | null; items: Held[] }> {
   try {
-    const r = await assetsByOwner(wallet);
-    const sol = (r.nativeBalance?.lamports ?? 0) / 1e9;
-    const items = r.items
-      .filter((a) => (a.token_info?.balance ?? 0) > 0)
-      .map((a) => ({ mint: a.id, amount: (a.token_info!.balance ?? 0) / 10 ** (a.token_info!.decimals ?? 0), valueUsd: a.token_info!.price_info?.total_price ?? null, supplyRaw: a.token_info!.supply ?? null, balanceRaw: a.token_info!.balance ?? 0, symbol: a.token_info!.symbol ?? a.content?.metadata?.symbol ?? null }));
-    return { sol, solUsd: r.nativeBalance?.total_price ?? null, items };
+    if (!heliusOut()) {
+      const r = await assetsByOwner(wallet);
+      const sol = (r.nativeBalance?.lamports ?? 0) / 1e9;
+      const items = r.items
+        .filter((a) => (a.token_info?.balance ?? 0) > 0)
+        .map((a) => ({ mint: a.id, amount: (a.token_info!.balance ?? 0) / 10 ** (a.token_info!.decimals ?? 0), valueUsd: a.token_info!.price_info?.total_price ?? null, supplyRaw: a.token_info!.supply ?? null, balanceRaw: a.token_info!.balance ?? 0, symbol: a.token_info!.symbol ?? a.content?.metadata?.symbol ?? null }));
+      return { sol, solUsd: r.nativeBalance?.total_price ?? null, items };
+    }
+  } catch (e) {
+    if ((e as Error).message !== 'helius_out') console.warn('holdings (helius) failed', (e as Error).message);
+  }
+  try {
+    const r = await tokenAccounts(wallet);
+    return { sol: r.sol, solUsd: null, items: r.tokens.map((t) => ({ mint: t.mint, amount: t.amount, valueUsd: null, supplyRaw: null, balanceRaw: t.raw, symbol: null })) };
   } catch (e) {
     console.warn('holdings failed', (e as Error).message);
     return { sol: null, solUsd: null, items: [] };
@@ -40,18 +52,21 @@ async function holdingsOf(wallet: string) {
 
 // Everything the profile screen shows, computed from the synced history.
 export async function walletProfile(db: Db, wallet: string, now = Date.now()) {
-  const [, , held] = await Promise.all([syncFresh(db, wallet), syncOrigin(db, wallet).catch((e: Error) => console.warn('origin failed', e.message)), holdingsOf(wallet)]);
+  // Origin (who funded it) is slow and optional: it fills in on a later visit.
+  syncOrigin(db, wallet).catch((e: Error) => e.message !== 'helius_out' && console.warn('origin failed', e.message));
+  const [, held] = await Promise.all([syncFresh(db, wallet), holdingsOf(wallet)]);
   const st = syncState(db, wallet);
   const swaps = loadSwaps(db, wallet, now - 30 * 86_400_000);
   // Helius prices only the bigger tokens; CoinGecko fills in memecoins (first 60 held).
-  const tokens = await getTokens(db, [...swaps.map((s) => s.mint), ...held.items.slice(0, 60).map((h) => h.mint)]);
+  const tokens = await getTokens(db, [SOL, ...swaps.map((s) => s.mint), ...held.items.slice(0, 60).map((h) => h.mint)]);
+  const solUsd = held.solUsd ?? (held.sol !== null && tokens.get(SOL)?.priceUsd ? held.sol * tokens.get(SOL)!.priceUsd! : null);
   const priced = held.items
     .map((h) => ({ ...h, valueUsd: tokens.has(h.mint) ? usableValue(tokens.get(h.mint), h.amount) : (h.valueUsd ?? 0) }))
     .filter((h) => h.valueUsd >= 1)
     .sort((a, b) => b.valueUsd - a.valueUsd);
   const positions = buildPositions(swaps, tokens, now);
   const byMint = new Map(positions.map((p) => [p.mint, p]));
-  const portfolioUsd = (held.solUsd ?? 0) + priced.reduce((a, h) => a + h.valueUsd, 0);
+  const portfolioUsd = (solUsd ?? 0) + priced.reduce((a, h) => a + h.valueUsd, 0);
   const { tags, copyScore, medHoldMins } = analyzeWallet(positions, swaps, portfolioUsd, now, st?.tx_count ?? 0);
 
   const topTokens = positions
@@ -65,7 +80,7 @@ export async function walletProfile(db: Db, wallet: string, now = Date.now()) {
     firstSeen: st?.first_seen ?? null,
     coverage: { from: st?.oldest_ts ?? null, complete: !!st?.complete, transactions: st?.tx_count ?? 0, syncedAt: st?.synced_at ?? null },
     sol: held.sol,
-    solUsd: held.solUsd,
+    solUsd,
     portfolioUsd,
     tags,
     copyScore,
@@ -83,7 +98,7 @@ export async function walletProfile(db: Db, wallet: string, now = Date.now()) {
         token: tokenOut(h.mint, t ?? { symbol: h.symbol, name: null, image: null }),
         amount: h.amount,
         valueUsd: h.valueUsd,
-        supplyPct: h.supplyRaw ? h.balanceRaw / h.supplyRaw : null,
+        supplyPct: h.supplyRaw ? h.balanceRaw / h.supplyRaw : supply ? h.amount / supply : null,
         costUsd,
         pnlUsd: costUsd !== null ? h.valueUsd - costUsd : null,
         avgEntryMcUsd: known && supply ? (p.costLeft / p.qty) * supply : null,

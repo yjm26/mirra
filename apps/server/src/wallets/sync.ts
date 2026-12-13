@@ -1,8 +1,9 @@
 import { config } from '../config.ts';
 import type { Db } from '../db/db.ts';
-import { parseTxs, signatures, txPage, type HeliusTx } from '../sources/helius.ts';
-import { priceAt, solUsdSeries } from '../sources/coingecko.ts';
-import { parseTx, SOL } from './parse.ts';
+import { parseTxs, signatures } from '../sources/helius.ts';
+import { walletTrades, type CgTrade } from '../sources/coingecko.ts';
+import { SOL } from './parse.ts';
+import { tradeSwaps } from './cgswaps.ts';
 
 type SyncRow = { wallet: string; newest_sig: string | null; oldest_sig: string | null; oldest_ts: number | null; complete: number; tx_count: number; synced_at: number; first_seen: number | null; funder: string | null; funder_amount: number | null; origin_checked_at: number | null };
 
@@ -37,38 +38,27 @@ export function syncWallet(db: Db, wallet: string, force = false) {
   return p;
 }
 
-function store(db: Db, wallet: string, txs: HeliusTx[], series: [number, number][]) {
-  const insSwap = db.prepare('INSERT OR IGNORE INTO swaps VALUES (?,?,?,?,?,?,?,?,?,?)');
-  const insTransfer = db.prepare('INSERT OR IGNORE INTO transfers VALUES (?,?,?,?,?,?,?)');
+function store(db: Db, wallet: string, trades: CgTrade[]) {
+  const ins = db.prepare('INSERT OR IGNORE INTO swaps VALUES (?,?,?,?,?,?,?,?,?,?)');
   db.exec('BEGIN');
-  for (const tx of txs) {
-    const { swaps, transfers } = parseTx(tx, wallet, priceAt(series, tx.timestamp * 1000));
-    for (const s of swaps) insSwap.run(wallet, s.signature, s.ts, s.mint, s.side, s.amount, s.quote, s.quoteAmount, s.usd, s.venue);
-    for (const t of transfers) insTransfer.run(wallet, t.signature, t.ts, t.direction, t.counterparty, t.mint, t.amount);
-  }
+  for (const t of trades) for (const s of tradeSwaps(t)) ins.run(wallet, s.signature, s.ts, s.mint, s.side, s.amount, s.quote, s.quoteAmount, s.usd, s.venue);
   db.exec('COMMIT');
 }
 
 const backfilling = new Set<string>();
 
-// Busy wallets: keep reading older pages in the background until the 30-day window is covered.
+// Very busy wallets: keep reading older pages in the background until the 30-day window is covered.
 async function backfill(db: Db, wallet: string) {
   if (backfilling.has(wallet)) return;
   backfilling.add(wallet);
   try {
-    const series = await solUsdSeries();
     const cutoff = Date.now() - config.windowDays * 86_400_000;
-    let st = syncState(db, wallet);
-    for (let page = 0; page < config.backfillPages && st?.oldest_sig && !st.complete; page++) {
-      const txs = await txPage(wallet, { before: st.oldest_sig, priority: 'low' });
-      const last = txs.at(-1);
-      if (txs.length) store(db, wallet, txs, series);
-      const done = !last || txs.length < 100 || last.timestamp * 1000 < cutoff;
-      db.prepare('UPDATE wallet_sync SET oldest_sig = ?, oldest_ts = ?, complete = ?, tx_count = tx_count + ? WHERE wallet = ?').run(
-        last?.signature ?? st.oldest_sig, last ? last.timestamp * 1000 : st.oldest_ts, done ? 1 : 0, txs.length, wallet,
-      );
-      st = syncState(db, wallet);
-    }
+    const st = syncState(db, wallet);
+    if (!st?.oldest_ts || st.complete) return;
+    const { trades, more } = await walletTrades(wallet, cutoff, st.oldest_ts, config.backfillPages);
+    store(db, wallet, trades);
+    const oldest = trades.length ? Date.parse(trades.at(-1)!.attributes.block_timestamp) : st.oldest_ts;
+    db.prepare('UPDATE wallet_sync SET oldest_ts = ?, complete = ?, tx_count = tx_count + ? WHERE wallet = ?').run(more ? oldest : cutoff, more ? 0 : 1, trades.length, wallet);
   } catch (e) {
     console.warn('backfill stopped', wallet.slice(0, 6), (e as Error).message);
   } finally {
@@ -76,48 +66,24 @@ async function backfill(db: Db, wallet: string) {
   }
 }
 
+// Trades come from CoinGecko on-chain data: the last 30 days the first time, then only newer ones.
 async function doSync(db: Db, wallet: string, st: SyncRow | undefined) {
-  const series = await solUsdSeries();
-  const cutoff = Date.now() - config.windowDays * 86_400_000;
-
+  const now = Date.now();
+  const cutoff = now - config.windowDays * 86_400_000;
   const fresh = !st?.newest_sig;
-  let before: string | undefined;
-  let newest = st?.newest_sig ?? null;
-  let oldest = st?.oldest_ts ?? null;
-  let oldestSig = st?.oldest_sig ?? null;
-  let complete = st?.complete ?? 0;
-  let count = 0;
+  const newestTs = fresh ? null : (db.prepare('SELECT MAX(ts) AS ts FROM swaps WHERE wallet = ?').get(wallet) as { ts: number | null }).ts;
+  const from = fresh ? cutoff : Math.max(cutoff, (newestTs ?? st!.synced_at) - 10 * 60_000);
+  const { trades, more } = await walletTrades(wallet, from, now, fresh ? config.maxPages : 3);
+  store(db, wallet, trades);
 
-  for (let page = 0; page < config.maxPages; page++) {
-    const txs: HeliusTx[] = await txPage(wallet, { before, until: st?.newest_sig ?? undefined });
-    if (!txs.length) {
-      if (fresh) complete = 1;
-      break;
-    }
-    if (page === 0) newest = txs[0]!.signature;
-    store(db, wallet, txs, series);
-    count += txs.length;
-    const last = txs.at(-1)!;
-    if (fresh) {
-      oldest = last.timestamp * 1000;
-      oldestSig = last.signature;
-    }
-    before = last.signature;
-    if (fresh && last.timestamp * 1000 < cutoff) {
-      complete = 1;
-      break;
-    }
-    if (txs.length < 100) {
-      if (fresh) complete = 1;
-      break;
-    }
-  }
-
+  const newest = trades[0]?.attributes.tx_hash ?? st?.newest_sig ?? 'none';
+  const oldestTs = fresh ? (more && trades.length ? Date.parse(trades.at(-1)!.attributes.block_timestamp) : cutoff) : (st?.oldest_ts ?? cutoff);
+  const complete = fresh ? (more ? 0 : 1) : (st?.complete ?? 1);
   db.prepare(
     `INSERT INTO wallet_sync (wallet, newest_sig, oldest_sig, oldest_ts, complete, tx_count, synced_at) VALUES (?,?,?,?,?,?,?)
-     ON CONFLICT(wallet) DO UPDATE SET newest_sig = excluded.newest_sig, oldest_sig = excluded.oldest_sig, oldest_ts = excluded.oldest_ts,
+     ON CONFLICT(wallet) DO UPDATE SET newest_sig = excluded.newest_sig, oldest_ts = excluded.oldest_ts,
        complete = excluded.complete, tx_count = wallet_sync.tx_count + excluded.tx_count, synced_at = excluded.synced_at`,
-  ).run(wallet, newest, oldestSig, oldest, complete, count, Date.now());
+  ).run(wallet, newest, st?.oldest_sig ?? null, oldestTs, complete, trades.length, now);
 }
 
 // Wallet origin: walks signatures back to the first one (up to 10k), then reads who sent the first SOL.

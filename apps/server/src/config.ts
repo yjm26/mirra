@@ -15,8 +15,8 @@ export const config = {
   origins: (process.env.ALLOWED_ORIGINS ?? '').split(',').map((s) => s.trim()).filter(Boolean),
   // History window and paging caps per wallet sync.
   windowDays: 30,
-  maxPages: 5, // first answer fast; backfill reads the rest
+  maxPages: 3, // CoinGecko pages of 300 trades; first answer fast, backfill reads the rest
   // background pages for busy wallets, after the first answer
-  backfillPages: 60,
+  backfillPages: 10,
   syncTtlMs: 120_000,
 };

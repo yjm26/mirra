@@ -18,6 +18,31 @@ export type HeliusTx = {
 
 const API = 'https://api.helius.xyz/v0';
 
+// Out of plan credits ("max usage reached"): stop calling Helius for a while and fail at once.
+let outUntil = 0;
+export const heliusOut = () => !config.heliusKey || Date.now() < outUntil;
+const OUT = () => new Error('helius_out');
+
+async function hjson<T>(url: string, init: RequestInit = {}): Promise<T> {
+  for (let i = 0; ; i++) {
+    if (heliusOut()) throw OUT();
+    const res = await fetch(url, { ...init, signal: AbortSignal.timeout(15_000) }).catch((e: Error) => e);
+    if (res instanceof Error) {
+      if (i >= 2) throw res;
+    } else {
+      if (res.ok) return (await res.json()) as T;
+      const text = await res.text().catch(() => '');
+      if (res.status === 429 && /max usage/i.test(text)) {
+        outUntil = Date.now() + 10 * 60_000;
+        console.warn('helius credits used up; using CoinGecko and public RPC for 10 min');
+        throw OUT();
+      }
+      if ((res.status !== 429 && res.status < 500) || i >= 3) throw new Error(`${res.status} ${new URL(url).pathname}: ${text.slice(0, 120)}`);
+    }
+    await new Promise((r) => setTimeout(r, 500 * 2 ** i));
+  }
+}
+
 // Helius allows only a few parsed-history calls a second, so calls go through a paced queue.
 // Screen requests jump ahead of background backfill; RPC calls have their own, faster lane.
 type Job = () => void;
@@ -33,10 +58,11 @@ function lane(gapMs: number) {
   };
   return <T>(fn: () => Promise<T>, priority: 'high' | 'low' = 'high') =>
     new Promise<T>((resolve, reject) => {
+      if (heliusOut()) return reject(OUT());
       (priority === 'high' ? high : low).push(() =>
-        fn()
+        (heliusOut() ? Promise.reject(OUT()) : fn())
           .then(resolve, reject)
-          .finally(() => setTimeout(next, gapMs)),
+          .finally(() => setTimeout(next, heliusOut() ? 0 : gapMs)),
       );
       if (!busy) next();
     });
@@ -45,6 +71,7 @@ const parsedLane = lane(Number(process.env.HELIUS_GAP_MS ?? 450));
 const rpcLane = lane(120);
 
 const RPC = () => `https://mainnet.helius-rpc.com/?api-key=${config.heliusKey}`;
+const PUBLIC_RPC = process.env.SOLANA_RPC_URL || 'https://api.mainnet-beta.solana.com';
 
 export function txPage(address: string, opts: { before?: string; until?: string; after?: string; asc?: boolean; limit?: number; priority?: 'high' | 'low' } = {}) {
   const q = new URLSearchParams({ 'api-key': config.heliusKey, limit: String(opts.limit ?? 100) });
@@ -52,27 +79,62 @@ export function txPage(address: string, opts: { before?: string; until?: string;
   if (opts.until) q.set('until', opts.until);
   if (opts.asc) q.set('sort-order', 'asc');
   if (opts.after) q.set('after-signature', opts.after);
-  return parsedLane(() => getJson<HeliusTx[]>(`${API}/addresses/${address}/transactions?${q}`, {}, 5), opts.priority);
+  return parsedLane(() => hjson<HeliusTx[]>(`${API}/addresses/${address}/transactions?${q}`), opts.priority);
 }
 
 export function parseTxs(signatures: string[]) {
   return parsedLane(() =>
-    getJson<HeliusTx[]>(`${API}/transactions?api-key=${config.heliusKey}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ transactions: signatures }) }, 5),
+    hjson<HeliusTx[]>(`${API}/transactions?api-key=${config.heliusKey}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ transactions: signatures }) }),
   );
 }
 
+type RpcRes<T> = { result?: T; error?: { message: string } };
+const rpcBody = (method: string, params: unknown) => ({
+  method: 'POST',
+  headers: { 'content-type': 'application/json' },
+  body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params }),
+});
+
+// Standard Solana RPC: Helius first, the public endpoint when Helius is out.
 async function rpc<T>(method: string, params: unknown): Promise<T> {
-  const r = await rpcLane(() => getJson<{ result?: T; error?: { message: string } }>(RPC(), {
-    method: 'POST',
-    headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params }),
-  }, 5));
+  let r: RpcRes<T>;
+  try {
+    r = await rpcLane(() => hjson<RpcRes<T>>(RPC(), rpcBody(method, params)));
+  } catch (e) {
+    if ((e as Error).message !== 'helius_out') throw e;
+    r = await getJson<RpcRes<T>>(PUBLIC_RPC, rpcBody(method, params), 3);
+  }
   if (r.error) throw new Error(`rpc ${method}: ${r.error.message}`);
   return r.result as T;
 }
 
+// Helius-only methods (DAS): no public fallback.
+async function heliusRpc<T>(method: string, params: unknown): Promise<T> {
+  const r = await rpcLane(() => hjson<RpcRes<T>>(RPC(), rpcBody(method, params)));
+  if (r.error) throw new Error(`rpc ${method}: ${r.error.message}`);
+  return r.result as T;
+}
+
+const TOKEN_PROGRAMS = ['TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA', 'TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb'];
+
+// Every token a wallet holds, with standard RPC (both token programs) plus its SOL.
+export async function tokenAccounts(owner: string) {
+  type Acc = { value: { account: { data: { parsed: { info: { mint: string; tokenAmount: { amount: string; decimals: number; uiAmount: number | null } } } } } }[] };
+  const [sol, ...lists] = await Promise.all([rpc<{ value: number }>('getBalance', [owner]), ...TOKEN_PROGRAMS.map((programId) => rpc<Acc>('getTokenAccountsByOwner', [owner, { programId }, { encoding: 'jsonParsed' }]))]);
+  const by = new Map<string, { amount: number; raw: number; decimals: number }>();
+  for (const l of lists)
+    for (const a of l.value) {
+      const i = a.account.data.parsed.info;
+      const cur = by.get(i.mint) ?? { amount: 0, raw: 0, decimals: i.tokenAmount.decimals };
+      cur.amount += i.tokenAmount.uiAmount ?? 0;
+      cur.raw += Number(i.tokenAmount.amount);
+      by.set(i.mint, cur);
+    }
+  return { sol: sol.value / 1e9, tokens: [...by].filter(([, v]) => v.raw > 0).map(([mint, v]) => ({ mint, ...v })) };
+}
+
 export const signatures = (address: string, before?: string) =>
-  rpc<{ signature: string; blockTime: number | null; err: unknown }[]>('getSignaturesForAddress', [address, { limit: 1000, ...(before ? { before } : {}) }]);
+  heliusRpc<{ signature: string; blockTime: number | null; err: unknown }[]>('getSignaturesForAddress', [address, { limit: 1000, ...(before ? { before } : {}) }]);
 
 export type Asset = {
   id: string;
@@ -81,7 +143,7 @@ export type Asset = {
 };
 
 export const assetsByOwner = (owner: string) =>
-  rpc<{ items: Asset[]; nativeBalance?: { lamports: number; price_per_sol?: number; total_price?: number } }>('getAssetsByOwner', {
+  heliusRpc<{ items: Asset[]; nativeBalance?: { lamports: number; price_per_sol?: number; total_price?: number } }>('getAssetsByOwner', {
     ownerAddress: owner,
     page: 1,
     limit: 1000,

@@ -3,7 +3,7 @@ import { tagHolder, type HolderTag } from './holderTags.ts';
 import { holders, token } from './market.ts';
 import { tokenInfo } from './safety.ts';
 
-const LAUNCH_WAIT_MS = 6000; // answer without launch tags if the scan takes longer
+const LAUNCH_WAIT_MS = 2500; // answer without launch tags if the scan takes longer; the app polls while pending
 const LAUNCH_MAX_AGE_MS = 30 * 86_400_000; // sniper and insider tags only matter on young tokens
 
 export async function taggedHolders(mint: string) {
