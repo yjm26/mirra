@@ -74,7 +74,7 @@ function Body({
               {ref?.symbol ?? '…'}
             </Text>
             <Text variant="caption" tone="muted" numberOfLines={1} style={{ flexShrink: 1 }}>
-              {ref?.name ?? ''}
+              {ref?.name && ref.name.toLowerCase() !== ref.symbol?.toLowerCase() ? ref.name : ''}
             </Text>
           </View>
           <View style={styles.titleRow}>

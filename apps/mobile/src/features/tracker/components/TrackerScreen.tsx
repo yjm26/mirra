@@ -386,7 +386,7 @@ function InsightsTab({ stats, trackedCount, onExplore }: { stats: ReturnType<typ
                 <View style={{ flex: 1, gap: 2 }}>
                   <Text variant="bodyStrong">{c.token.symbol}</Text>
                   <Text variant="caption" tone="muted">
-                    {c.wallets.size} wallet{c.wallets.size > 1 ? 's' : ''}
+                    {c.wallets.size} wallet{c.wallets.size > 1 ? 's' : ''} bought
                     {c.sellUsd > 0 ? ` · ${formatUsd(c.sellUsd, true)} sold` : ''}
                   </Text>
                 </View>

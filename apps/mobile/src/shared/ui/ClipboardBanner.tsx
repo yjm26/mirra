@@ -10,6 +10,7 @@ import { openAddress } from '@/features/discover/openAddress';
 import { openWallet } from '@/features/wallet-profile/open';
 import { shortAddress } from '@/shared/lib/format';
 import { storage } from '@/shared/lib/storage';
+import { useSession } from '@/features/session/store';
 import { color, fontFamily, radius, space } from '@/shared/theme';
 import { Text } from './Text';
 
@@ -29,12 +30,23 @@ export function extractSolAddress(raw: string): string | null {
   return null;
 }
 
+// What a copied link points at, when the link says so.
+export function addressKind(raw: string): 'wallet' | 'token' | null {
+  if (/\/(wallet|account|address)\//.test(raw)) return 'wallet';
+  if (/\/(token|coin|solana)\/|pump\.fun\//.test(raw)) return 'token';
+  return null;
+}
+
 // Smart Paste banner: detects a Solana address in the clipboard on app resume and offers 1-tap Token or Wallet inspect.
 export function ClipboardBanner() {
   const insets = useSafeAreaInsets();
+  const ready = useSession((s) => s.onboarded && !!s.walletAddress);
   const [detected, setDetected] = useState<string | null>(null);
+  const [kind, setKind] = useState<'wallet' | 'token' | null>(null);
 
   useEffect(() => {
+    // Wait until signed in, so it never covers the intro or connect screens.
+    if (!ready) return;
     let active = true;
     const check = async () => {
       try {
@@ -43,6 +55,7 @@ export function ClipboardBanner() {
         const addr = extractSolAddress(text);
         if (addr && addr !== storage.getItem(SEEN_KEY)) {
           storage.setItem(SEEN_KEY, addr);
+          setKind(addressKind(text));
           setDetected(addr);
         }
       } catch {
@@ -63,7 +76,7 @@ export function ClipboardBanner() {
     return () => {
       active = false;
     };
-  }, []);
+  }, [ready]);
 
   if (!detected) return null;
 
@@ -96,12 +109,16 @@ export function ClipboardBanner() {
             Copied {shortAddress(detected)}
           </Text>
         </View>
-        <Pressable onPress={inspectToken} style={styles.btnPrimary} accessibilityRole="button">
-          <Text style={styles.btnPrimaryText}>Token</Text>
-        </Pressable>
-        <Pressable onPress={inspectWallet} style={styles.btnSec} accessibilityRole="button">
-          <Text style={styles.btnSecText}>Wallet</Text>
-        </Pressable>
+        {kind !== 'wallet' ? (
+          <Pressable onPress={inspectToken} style={styles.btnPrimary} accessibilityRole="button">
+            <Text style={styles.btnPrimaryText}>Token</Text>
+          </Pressable>
+        ) : null}
+        {kind !== 'token' ? (
+          <Pressable onPress={inspectWallet} style={kind === 'wallet' ? styles.btnPrimary : styles.btnSec} accessibilityRole="button">
+            <Text style={kind === 'wallet' ? styles.btnPrimaryText : styles.btnSecText}>Wallet</Text>
+          </Pressable>
+        ) : null}
         <Pressable onPress={dismiss} hitSlop={8} style={styles.close} accessibilityRole="button" accessibilityLabel="Dismiss">
           <X size={14} color={color.text.muted} strokeWidth={2} />
         </Pressable>

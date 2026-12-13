@@ -34,14 +34,14 @@ export function ProfileScreen() {
   const [whole, cents] = formatUsd(value).split('.');
   const pt = at !== null && s ? s.series[at] : undefined;
   const openShare = useShareCard((x) => x.open);
-  const displayName = walletAddress ? shortAddress(walletAddress) : 'Your wallet';
+  const displayName = username ? `@${username}` : walletAddress ? shortAddress(walletAddress) : 'Your wallet';
 
   const shareMe = () => {
     if (walletAddress && s) {
       openShare({
         wallet: walletAddress,
         token: null,
-        title: shortAddress(walletAddress),
+        title: username ? `@${username}` : shortAddress(walletAddress),
         pnlUsd: s.realizedUsd,
         roi: s.roi,
         sub: `${range === 'all' ? 'All-time' : range} realized${s.winRate !== null ? ` · ${formatPct(s.winRate)} win` : ''}`,

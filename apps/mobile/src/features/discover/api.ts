@@ -122,6 +122,16 @@ export async function findToken(query: string): Promise<TokenRef | undefined> {
   return hits.find((t) => t.symbol.toLowerCase().replace(/^\$/, '') === want) ?? hits[0];
 }
 
+// Live matches while typing in search.
+export function useTokenSearch(q: string) {
+  return useQuery({
+    queryKey: ['tokens', 'search', q],
+    enabled: LIVE_API && q.length >= 2,
+    staleTime: 60_000,
+    queryFn: ({ signal }) => apiGet(`/tokens/search?q=${encodeURIComponent(q)}`, z.array(TokenRefS), signal),
+  });
+}
+
 export function useToken(address: string) {
   return useQuery({
     queryKey: ['token', address],

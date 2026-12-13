@@ -54,10 +54,11 @@ export function HomeScreen() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  const username = useSession((s) => s.username);
   const sharePnl = () => {
     const st = wallet ? (mine.data?.stats['7d'] ?? mine.data?.stats['30d']) : undefined;
     if (!wallet || !st) return router.push('/connect');
-    share({ wallet, token: null, pnlUsd: st.realizedUsd, roi: st.roi, sub: 'Realized · 7d', range: mine.data?.stats['7d'] ? '7d' : '30d' });
+    share({ wallet, token: null, title: username ? `@${username}` : undefined, pnlUsd: st.realizedUsd, roi: st.roi, sub: 'Realized · 7d', range: mine.data?.stats['7d'] ? '7d' : '30d' });
   };
 
   return (

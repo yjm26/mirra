@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
-import { Platform, StyleSheet, View } from 'react-native';
+import { PermissionsAndroid, Platform, StyleSheet, View } from 'react-native';
 import * as Haptics from 'expo-haptics';
 import { CameraView, useCameraPermissions } from 'expo-camera';
 import { ScanLine } from 'lucide-react-native';
 import { color, fontFamily, radius, space } from '@/shared/theme';
 import { Button, Sheet, Text, toast } from '@/shared/ui';
 import { extractSolAddress } from '@/shared/ui/ClipboardBanner';
+import { askOrSettings } from '@/shared/lib/permissions';
 
 // QR Camera Scanner for Solana tokens, Solana Pay URIs, and wallet addresses.
 export function QrScannerSheet({
@@ -19,7 +20,7 @@ export function QrScannerSheet({
   onAddress: (address: string) => void;
   title?: string;
 }) {
-  const [perm, requestPerm] = useCameraPermissions();
+  const [perm, requestPerm, getPerm] = useCameraPermissions();
   const [note, setNote] = useState<string | null>(null);
   const handledRef = useRef(false);
 
@@ -81,7 +82,8 @@ export function QrScannerSheet({
               label="Allow camera"
               size="sm"
               onPress={async () => {
-                const res = await requestPerm();
+                if (Platform.OS === 'android') await askOrSettings(PermissionsAndroid.PERMISSIONS.CAMERA);
+                const res = Platform.OS === 'android' ? await getPerm() : await requestPerm();
                 if (!res.granted) toast.error('Camera permission denied');
               }}
             />

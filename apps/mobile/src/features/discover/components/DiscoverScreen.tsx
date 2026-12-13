@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import Animated from 'react-native-reanimated';
 import * as Haptics from 'expo-haptics';
@@ -11,7 +11,7 @@ import { formatPct, formatUsd, shortAddress, timeAgo } from '@/shared/lib/format
 import type { MarketToken } from '@/shared/market/schema';
 import { color, fontFamily, motion, radius, space } from '@/shared/theme';
 import { Button, CoinGeckoCredit, ListSkeleton, QueryView, Screen, Segmented, Tappable, Text, TokenBadge, usePullRefresh } from '@/shared/ui';
-import { findToken, useNarratives, useNewPools, useScreenedPools, useTrendingTokens, type Duration, type NarrativeSector } from '../api';
+import { findToken, useTokenSearch, useNarratives, useNewPools, useScreenedPools, useTrendingTokens, type Duration, type NarrativeSector } from '../api';
 import { TrendingCard } from './TrendingCard';
 import { TrendingInfo } from './TrendingInfo';
 import { QrScannerSheet } from './QrScannerSheet';
@@ -46,6 +46,14 @@ export function DiscoverScreen() {
 
   const trimmed = q.trim();
   const isAddr = isSolAddress(trimmed);
+  // Wait for a pause in typing before searching.
+  const [typed, setTyped] = useState('');
+  useEffect(() => {
+    const t = setTimeout(() => setTyped(isAddr ? '' : trimmed), 300);
+    return () => clearTimeout(t);
+  }, [trimmed, isAddr]);
+  const live = useTokenSearch(trimmed ? typed : '');
+  const matches = trimmed && !isAddr ? (live.data ?? []).slice(0, 6) : [];
 
   async function submit() {
     if (!trimmed) return;
@@ -158,6 +166,38 @@ export function DiscoverScreen() {
             </Text>
           </Pressable>
         </ScrollView>
+      ) : null}
+
+      {matches.length > 0 ? (
+        <Animated.View entering={motion.fadeIn} style={styles.matches}>
+          {matches.map((t, i) => (
+            <Tappable
+              key={t.address}
+              style={[styles.matchRow, i > 0 && styles.matchDivide]}
+              hoverColor={color.bg.raised}
+              accessibilityLabel={`Open ${t.symbol}`}
+              onPress={() => {
+                addRecent({ address: t.address, label: t.symbol || shortAddress(t.address), kind: 'token' });
+                open(t.address, t);
+              }}
+            >
+              <TokenBadge symbol={t.symbol} imageUrl={t.imageUrl} size={34} />
+              <View style={{ flex: 1, minWidth: 0 }}>
+                <Text variant="bodyStrong" numberOfLines={1}>
+                  {t.symbol}
+                </Text>
+                {t.name && t.name.toLowerCase() !== t.symbol.toLowerCase() ? (
+                  <Text variant="caption" tone="muted" numberOfLines={1}>
+                    {t.name}
+                  </Text>
+                ) : null}
+              </View>
+              <Text variant="caption" tone="muted">
+                {shortAddress(t.address)}
+              </Text>
+            </Tappable>
+          ))}
+        </Animated.View>
       ) : null}
 
       {miss ? (
@@ -429,6 +469,9 @@ const styles = StyleSheet.create({
   input: { flex: 1, color: color.text.primary, fontFamily: fontFamily.regular, fontSize: 15 },
   scanBtn: { width: 32, height: 32, borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center' },
   addrActions: { flexDirection: 'row', gap: space[2] },
+  matches: { backgroundColor: color.bg.surface, borderRadius: radius.lg, borderWidth: 1, borderColor: color.border.hairline, overflow: 'hidden' },
+  matchRow: { flexDirection: 'row', alignItems: 'center', gap: space[3], paddingHorizontal: space[4], paddingVertical: space[3] },
+  matchDivide: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: color.border.hairline },
   recentRail: { gap: space[2], alignItems: 'center' },
   recentChip: { paddingHorizontal: 11, paddingVertical: 6, borderRadius: radius.pill, backgroundColor: color.bg.surface, borderWidth: 1, borderColor: color.border.hairline },
   recentText: { fontFamily: fontFamily.medium, fontSize: 12.5, color: color.text.secondary },

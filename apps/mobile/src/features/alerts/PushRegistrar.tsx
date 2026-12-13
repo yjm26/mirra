@@ -9,6 +9,7 @@ import { useTracker } from '@/features/tracker/store';
 import { TokenInfo } from '@/features/token/api';
 import { apiGet, apiPost } from '@/shared/lib/api';
 import { storage } from '@/shared/lib/storage';
+import { onNotificationsGranted, requestNotifications } from '@/shared/lib/permissions';
 import { act } from './actions';
 import { type AlertData, checkDumpAlerts, checkExits, checkPriceAlerts, freshTrades, show, syncBackgroundAlerts, tradeAlert } from './background';
 import { inAppFromPush } from './inApp';
@@ -100,6 +101,18 @@ export function PushRegistrar() {
   const followed = useSession((s) => s.followed);
   const minUsd = useSession((s) => s.minAlertUsd);
   const [server, setServer] = useState(false);
+  const [granted, setGranted] = useState(0);
+  useEffect(() => onNotificationsGranted(() => setGranted((n) => n + 1)), []);
+  // Allowed in system settings while Mirra was in the background: register on return.
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', (s) => {
+      if (s !== 'active' || server) return;
+      Notifications.getPermissionsAsync()
+        .then((p) => p.granted && setGranted((n) => n + 1))
+        .catch(() => {});
+    });
+    return () => sub.remove();
+  }, [server]);
 
   useEffect(() => {
     let off = false;
@@ -118,7 +131,7 @@ export function PushRegistrar() {
     return () => {
       off = true;
     };
-  }, [followed, minUsd]);
+  }, [followed, minUsd, granted]);
 
   // Ask for notifications the first time a wallet is tracked, when the reason is obvious.
   const tracking = followed.length > 0;
@@ -127,7 +140,7 @@ export function PushRegistrar() {
     channel().catch(() => {});
     if (!tracking) return;
     Notifications.getPermissionsAsync()
-      .then((p) => (p.status === 'undetermined' && p.canAskAgain ? Notifications.requestPermissionsAsync() : null))
+      .then((p) => (p.status === 'undetermined' && p.canAskAgain ? requestNotifications() : null))
       .catch(() => {});
   }, [tracking]);
 

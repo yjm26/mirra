@@ -98,9 +98,9 @@ export function ConfluenceStrip({
                     </View>
                   </View>
                   <Text variant="caption" tone="muted">
-                    {formatUsd(h.totalBuyUsd)} in
-                    {h.avgEntryUsd !== null ? ` · avg ${formatUsd(h.avgEntryUsd)}` : ''}
-                    {h.lastAt ? ` · ${timeAgo(h.lastAt)}` : ''}
+                    {[h.totalBuyUsd > 0 ? `${formatUsd(h.totalBuyUsd)} in` : null, h.avgEntryUsd ? `avg ${formatUsd(h.avgEntryUsd)}` : null, h.lastAt ? timeAgo(h.lastAt) : null]
+                      .filter(Boolean)
+                      .join(' · ')}
                   </Text>
                 </View>
                 {h.roi !== null ? (

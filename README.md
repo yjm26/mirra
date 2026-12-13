@@ -1,8 +1,10 @@
 # Mirra
 
-Follow the Solana wallets that win, see what they trade the moment they trade it, and check who holds a token before you buy. A native Android app for Seeker, built on CoinGecko on-chain data.
+Copy the Solana wallets that win. Mirra finds wallets with real profit, tells you the moment they trade, and lets you copy the trade with one signature from your Seeker. The numbers come from CoinGecko on-chain data.
 
 Built for **Long Tail: Seeker Mobile Apps with CoinGecko Data** (Superteam Earn, December 2026).
+
+**[Download the APK](https://github.com/yjm26/mirra/releases/latest)** · [Docs](https://docs.usemirra.xyz) · [usemirra.xyz](https://usemirra.xyz)
 
 | Home | Feed | Token | Trader |
 | --- | --- | --- | --- |
@@ -10,21 +12,41 @@ Built for **Long Tail: Seeker Mobile Apps with CoinGecko Data** (Superteam Earn,
 
 ## Try it
 
-- Download the APK from [Releases](https://github.com/yjm26/mirra/releases) and install it on any Android phone or emulator.
-- The release APK uses the hosted server at `https://api.usemirra.xyz`, so there is nothing to set up.
-- No Seeker? Install the Fake Wallet from [Solana Mobile's MWA repo](https://github.com/solana-mobile/mobile-wallet-adapter) to try connect and signing.
+1. Install the APK from [Releases](https://github.com/yjm26/mirra/releases/latest) on an Android phone or emulator.
+2. No Seeker? Install the Fake Wallet from [Solana Mobile's MWA repo](https://github.com/solana-mobile/mobile-wallet-adapter) to connect and sign.
+3. Open Mirra, connect your wallet and sign one message. There is nothing to set up: the APK uses the hosted server at `https://api.usemirra.xyz`.
 
 ## What it does
 
-- **Home & Watchlist.** Portfolio balance, top closed trades in the last 24h, live trending Solana tokens (`24h / 6h / 1h / 5m`), tokenized stocks (`xStocks`), and a persisted token watchlist.
-- **Tracker & 1-Tap Copy Trading.** Four-tab command center (**Wallets · Copy · Lists · Insights**) with curated smart-money lists, overlap buy detection (`2+ tracked wallets`), configurable copy-trade presets (`Safe / Balanced / Degen`), exit mirroring (`Mirror % / Exit all / Hold`), TP/SL alerts, and actionable Android push notifications (`Copy / Sell / View`).
-- **Feed.** Live trades from wallets you follow or the most active traders on trending pools, with trade size, entry market cap, live position PnL, and copy-aware quick buy.
-- **Discover & Sector Radar.** Search tokens by symbol/CA or jump straight to any Solana wallet, browse **Trending**, **New** DEX launches (`new_pools`), run the **Screener** (`megafilter`) matched to your own safety rules, or track Solana **Sectors** (`AI Agents`, `DePIN`, `Memes`, `DeFi`, `xStocks`) ranked by 24h CoinGecko performance.
-- **Token page, Confluence & Custom Safety Rules.** Interactive price/candle chart (`LIVE / 1H / 4H / ALL`) with native haptic scrubbing, **Tracked Wallets Confluence** card (shows when your tracked wallets hold/traded the token with avg entry & ROI), token socials (website, X, Telegram), user-configurable safety rules (`Trench / Balanced / Strict` + per-indicator thresholds), and top 20 holders tagged as Sniper, Insider, Dev, Early, Whale, Exchange or Liquidity pool.
-- **Trader profile & Cluster Map.** Holdings, realized PnL over time, win rate, hold time, activity feed, and an interactive **Related Wallet Cluster Map** linking funders, side wallets (`Track all`), and transfer counterparties.
-- **Leaderboard & Brand Share Cards.** Period leaderboards (`24h / 7d / 30d`) and exportable Mirra PnL/trader share cards.
-- **Non-custodial Buy / Sell.** Custom Quick Zap (`⚡`) & slippage settings, real balance checks, Jupiter Swap V2 routing with 0% Mirra fee (a 0.5% fee via Jupiter's referral program is built in and switched on from the server), and signing in Seeker / Mobile Wallet Adapter.
-- **Seeker Mobile-Native Utilities & Pocket Protection.** Automatic **Clipboard Smart Paste** banner when copying any Solana CA, wallet, or explorer URL; **Android Share Sheet (`ACTION_SEND`) & Deep Link** receiver ("Share to Mirra" from Telegram/X/DexScreener/Pump.fun); in-app **QR Camera Scanner** (`expo-camera`) in Discover & Tracker; **Token Price Target Alerts** (`−20% / −10% / +20% / +50% / 2x` or custom USD); and **Whale & Dev Dump Alerts** with 1-tap Sell notifications when a dev or top-10 whale sells $2K+ of a watched/copied token.
+### Find wallets that win
+- Leaderboard of top traders (24h / 7d / 30d) and the biggest closed trades of the day on Home.
+- Wallet profile: realized PnL, win rate, hold time, holdings, trade history, tags (Sniper, Bot, Whale, Seeker…) and a copy score.
+- Related wallets: who funded a wallet, its side wallets and where its SOL went.
+
+### Know the moment they move
+- Feed of live trades from the wallets you track, with size, entry market cap and their PnL on the position.
+- Push alerts with Copy, Sell and View buttons, a minimum trade size, and exit alerts when a wallet you copied sells.
+- Insights: the coins your tracked wallets buy most, and when two or more of them buy the same coin.
+
+### Copy with one signature
+- Copy rules per wallet: presets (Safe, Balanced, Degen), a fixed size or a share of their buy, mirror exits (sell the same share they sell), take profit and stop loss.
+- Every trade is signed in your own wallet over Mobile Wallet Adapter. Mirra never holds keys. Swaps go through Jupiter.
+- Mirra takes no fee today. A 0.5% fee through Jupiter's referral program is built in and can be switched on from the server.
+
+### Check a token before you buy
+- Price and candle chart, market cap, liquidity, volume, holders and their 24h change, buys and sells.
+- Safety check against your own rules: mint and freeze authority, top 10 share, creator share, GeckoTerminal score, pool age.
+- Top 20 holders with their PnL, tagged Sniper, Insider, Dev, Early, Whale, Exchange or Liquidity pool.
+- Which of your tracked wallets hold it, and at what entry.
+- Discover: live search, Trending, New pools, a Screener that uses your safety rules, and Sectors (AI Agents, DePIN, Memes, DeFi, xStocks).
+
+### Share
+- A PnL card for your own wallet, in white or black.
+- A wallet card for anyone else's wallet, with a link. `usemirra.xyz/wallet/<address>` opens the wallet in Mirra, or a web page with its numbers when the app isn't installed.
+
+### Made for the phone
+- Copy an address or an explorer link and Mirra offers to open it. Share links to Mirra from X, Telegram, DexScreener or pump.fun. Scan a QR code.
+- Price alerts, and alerts when a dev or a top 10 holder sells a coin you watch.
 
 ## How CoinGecko API is used
 
@@ -69,10 +91,11 @@ Every screen with CoinGecko data shows "Powered by CoinGecko API", linked to Coi
 - **Buy and sell.** The server gets an unsigned Jupiter swap for your wallet, the wallet app signs it over Mobile Wallet Adapter, and Jupiter lands it on mainnet. Mirra never holds keys.
 - The template's `SeekerWalletProvider` stays mounted around the app (`apps/mobile/src/components/app-providers.tsx`).
 - Works with any MWA wallet: the Seeker wallet, Phantom, Solflare, or the Fake Wallet for testing.
-- Holdings come from Solana mainnet RPC via the server; trade history and PnL from CoinGecko.
 - **Seeker Genesis Token.** When a wallet holds one (one per Seeker phone), its profile shows a Seeker badge with the token number, and the wallet gets a Seeker tag. Checked onchain with the same rule as `@solana-mobile/skr-genesis-token`: a Token-2022 mint whose group and metadata pointer are the Genesis Token group. Code: `seekerMember` in `apps/server/src/sources/helius.ts`.
 - **SKR.** Home shows Seeker's token with its CoinGecko price, 24h change, your SKR balance and a Buy button that signs through your wallet.
-- **Onchain reads.** Launch buyers (Sniper, Insider tags), wallet age (Fresh %), a wallet's first funder and its SOL transfers (Related tab) are read from Solana history through Helius, with Alchemy and public RPC as backups.
+- **App identity.** The wallet sees Mirra as `https://usemirra.xyz`. The domain publishes a Digital Asset Links file for the app's signing key, and Android verifies it, so `usemirra.xyz/wallet` links open straight in Mirra.
+- **Release build.** The APK is signed with Mirra's own release key, not a debug key, as the Solana dApp Store requires.
+- **Onchain reads.** Holdings come from Solana mainnet RPC. Launch buyers (Sniper, Insider tags), wallet age (Fresh %), a wallet's first funder and its SOL transfers (Related tab) are read from Solana history through Helius, with Alchemy and public RPC as backups.
 
 ## Run it
 
