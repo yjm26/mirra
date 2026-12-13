@@ -5,7 +5,7 @@ import Animated, { FadeOutUp, SlideInUp } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Check, X } from 'lucide-react-native';
 import { create } from 'zustand';
-import { color, space } from '@/shared/theme';
+import { color, radius, space } from '@/shared/theme';
 import { Text } from './Text';
 
 type Toast = { id: number; title: string; body?: string; tone: 'ok' | 'error' };
@@ -68,9 +68,16 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: space[3],
-    padding: space[4],
-    backgroundColor: color.bg.base,
+    paddingHorizontal: space[4],
+    paddingVertical: space[3] + 2,
+    borderRadius: radius.lg,
+    backgroundColor: color.bg.surface,
     borderWidth: 1,
-    borderColor: color.border.hairline,
+    borderColor: color.border.strong,
+    shadowColor: '#000',
+    shadowOpacity: color.dark ? 0.35 : 0.1,
+    shadowRadius: 14,
+    shadowOffset: { width: 0, height: 6 },
+    elevation: 8,
   },
 });

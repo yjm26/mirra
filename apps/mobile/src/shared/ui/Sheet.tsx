@@ -5,6 +5,7 @@ import { scheduleOnRN } from 'react-native-worklets';
 import { GestureDetector, GestureHandlerRootView, usePanGesture } from 'react-native-gesture-handler';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { color, motion, radius, space } from '../theme';
+import { Toaster } from './Toast';
 
 type Props = { open: boolean; onClose: () => void; children: React.ReactNode; label?: string; tall?: boolean };
 
@@ -76,6 +77,7 @@ export function Sheet({ open, onClose, children, label = 'Sheet', tall }: Props)
           </GestureDetector>
           {children}
         </Animated.View>
+        <Toaster />
       </GestureHandlerRootView>
     </Modal>
   );

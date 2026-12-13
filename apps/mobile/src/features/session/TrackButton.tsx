@@ -12,16 +12,28 @@ export function TrackButton({ address, size = 'sm', style }: { address: string; 
   const md = size === 'md';
   return (
     <Tappable
-      style={[styles.base, md ? styles.md : styles.sm, { backgroundColor: on ? (md ? color.bg.surface : color.bg.base) : color.bg.raised }, style]}
-      hoverColor={on ? color.bg.raised : color.border.strong}
+      style={[
+        styles.base,
+        md ? styles.md : styles.sm,
+        on ? styles.tracked : md ? styles.untrackedMd : styles.untrackedSm,
+        style,
+      ]}
+      hoverColor={color.bg.raised}
       hitSlop={6}
       accessibilityRole="button"
       accessibilityState={{ selected: on }}
       accessibilityLabel={on ? 'Stop tracking' : 'Track'}
       onPress={() => toggle(address)}
     >
-      {on ? <Check size={md ? 16 : 12} color={color.text.muted} strokeWidth={2.25} /> : null}
-      <Text variant={md ? 'bodyStrong' : 'caption'} style={{ color: on ? color.text.muted : color.text.primary, fontFamily: md ? undefined : fontFamily.medium }}>
+      {on ? <Check size={md ? 16 : 11} color={color.text.muted} strokeWidth={2.25} /> : null}
+      <Text
+        variant={md ? 'bodyStrong' : 'caption'}
+        style={{
+          color: on ? color.text.muted : md ? color.accent.on : color.text.primary,
+          fontFamily: fontFamily.medium,
+          fontSize: md ? 15 : 11,
+        }}
+      >
         {on ? 'Tracking' : 'Track'}
       </Text>
     </Tappable>
@@ -30,6 +42,9 @@ export function TrackButton({ address, size = 'sm', style }: { address: string; 
 
 const styles = StyleSheet.create({
   base: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 4, borderRadius: radius.pill },
-  sm: { minHeight: 26, paddingHorizontal: 10 },
-  md: { minHeight: 50, paddingHorizontal: space[5] },
+  sm: { minHeight: 22, paddingHorizontal: 9 },
+  md: { minHeight: 46, paddingHorizontal: space[5] },
+  untrackedSm: { backgroundColor: color.bg.raised, borderWidth: 1, borderColor: color.border.hairline },
+  untrackedMd: { backgroundColor: color.accent.fill },
+  tracked: { backgroundColor: color.bg.surface, borderWidth: 1, borderColor: color.border.hairline },
 });
