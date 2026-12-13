@@ -3,6 +3,7 @@ import { Pressable, Share, StyleSheet, View } from 'react-native';
 import Animated from 'react-native-reanimated';
 import * as Clipboard from 'expo-clipboard';
 import { router } from 'expo-router';
+import Svg, { Circle, G, Line, Text as SvgText } from 'react-native-svg';
 import { ArrowLeftRight, Bell, BellOff, CalendarDays, ChevronLeft, Clock, Copy, Share as ShareIcon } from 'lucide-react-native';
 import { TrackButton, useSession } from '@/features/session';
 import { useShareCard } from '@/features/token';
@@ -22,6 +23,7 @@ import { CoinGeckoCredit,
   Text,
   TokenBadge,
   Tappable,
+  toast,
   usePullRefresh,
 } from '@/shared/ui';
 import {
@@ -48,8 +50,8 @@ const RANGES = [
   { value: 'all', label: 'All' },
 ] as const;
 const LISTS = [
-  { value: 'tokens', label: 'Tokens' },
   { value: 'holdings', label: 'Holdings' },
+  { value: 'tokens', label: 'PnL' },
   { value: 'feed', label: 'Feed' },
   { value: 'related', label: 'Related' },
 ] as const;
@@ -65,7 +67,7 @@ export function WalletProfileScreen({ address }: { address: string }) {
 
   return (
     <Screen refreshControl={refresh}>
-      <TopBar address={address} name={name} />
+      <TopBar address={address} name={name} profile={q.data} />
       {q.isError ? (
         <>
           <ErrorState error={q.error} onRetry={() => q.refetch()} />
@@ -81,23 +83,36 @@ export function WalletProfileScreen({ address }: { address: string }) {
   );
 }
 
-function TopBar({ address, name }: { address: string; name: string | null }) {
+function TopBar({ address, name, profile }: { address: string; name: string | null; profile?: WalletProfile }) {
   const { muted, toggleMute } = useSession();
+  const openShare = useShareCard((s) => s.open);
   const quiet = muted.includes(address);
+
+  const shareProfile = () => {
+    const st = profile?.stats['30d'];
+    if (st) {
+      openShare({
+        wallet: address,
+        token: null,
+        title: name ?? shortAddress(address),
+        pnlUsd: st.realizedUsd,
+        roi: st.roi,
+        sub: `30d realized · ${st.winRate !== null ? `${formatPct(st.winRate)} win` : `${st.trades} trades`}`,
+      });
+    } else {
+      void Share.share({ message: `${name ?? shortAddress(address)} on Mirra: ${address}` }).catch(() => {});
+      void Clipboard.setStringAsync(address).catch(() => {});
+      toast.ok('Wallet link copied');
+    }
+  };
+
   return (
     <View style={styles.topBar}>
       <IconButton label="Go back" onPress={() => (router.canGoBack() ? router.back() : router.replace('/home'))}>
         <ChevronLeft size={22} color={color.text.primary} strokeWidth={1.75} />
       </IconButton>
       <View style={styles.topRight}>
-        <IconButton
-          label="Share wallet"
-          onPress={() =>
-            Share.share({
-              message: `${name ?? shortAddress(address)} on Mirra: ${address}`,
-            }).catch(() => {})
-          }
-        >
+        <IconButton label="Share wallet card" onPress={shareProfile}>
           <ShareIcon size={18} color={color.text.primary} strokeWidth={1.75} />
         </IconButton>
         <IconButton label={quiet ? 'Turn alerts on' : 'Mute alerts'} onPress={() => toggleMute(address)}>
@@ -114,7 +129,7 @@ function TopBar({ address, name }: { address: string; name: string | null }) {
 
 function Profile({ p, name }: { p: WalletProfile; name: string | null }) {
   const [range, setRange] = useState<ProfileRange>('30d');
-  const [list, setList] = useState<List>('tokens');
+  const [list, setList] = useState<List>('holdings');
   const [tag, setTag] = useState<string | null>(null);
   const [at, setAt] = useState<number | null>(null);
   const s = p.stats[range] ?? p.stats['30d'];
@@ -146,7 +161,10 @@ function Profile({ p, name }: { p: WalletProfile; name: string | null }) {
           </Text>
           <Pressable
             style={styles.addr}
-            onPress={() => Clipboard.setStringAsync(p.address)}
+            onPress={() => {
+              void Clipboard.setStringAsync(p.address).catch(() => {});
+              toast.ok('Address copied');
+            }}
             hitSlop={hitSlop}
             accessibilityRole="button"
             accessibilityLabel="Copy wallet address"
@@ -476,9 +494,10 @@ function TradeRow({ a, i }: { a: WalletTrade; i: number }) {
 
 function RelatedList({ address }: { address: string }) {
   const q = useRelatedWallets(address);
+  const name = useWalletLabel(address);
   return (
     <QueryView query={q} loading={<ListSkeleton count={4} />}>
-      {(r) => <RelatedBody r={r} />}
+      {(r) => <RelatedBody address={address} name={name} r={r} />}
     </QueryView>
   );
 }
@@ -491,47 +510,239 @@ const RELATION: Record<RelatedWallets['counterparties'][number]['relation'], str
   same_funder: 'Same funder',
 };
 
-function RelatedBody({ r }: { r: RelatedWallets }) {
+// Interactive on-chain wallet cluster graph: center wallet linked to funder, side wallets, and transfer partners.
+function RelatedGraph({ address, name, r }: { address: string; name: string | null; r: RelatedWallets }) {
+  const [width, setWidth] = useState(0);
+  const H = 224;
+  const cx = width / 2;
+  const cy = H / 2 + 4;
+
+  type Node = {
+    address: string;
+    label: string;
+    kind: 'funder' | 'side' | 'partner';
+    x: number;
+    y: number;
+    linkable: boolean;
+    weight: number;
+  };
+
+  const nodes: Node[] = [];
+  if (width > 0) {
+    const rx = Math.min(width * 0.36, 134);
+    const ry = 76;
+
+    if (r.funder) {
+      nodes.push({
+        address: r.funder.address,
+        label: r.funder.label ?? shortAddress(r.funder.address),
+        kind: 'funder',
+        x: cx,
+        y: cy - ry,
+        linkable: !r.funder.label,
+        weight: 2,
+      });
+    }
+
+    const sides = r.sameFunder.slice(0, 3);
+    sides.forEach((w, i) => {
+      const spread = sides.length === 1 ? [Math.PI] : sides.length === 2 ? [Math.PI * 0.78, Math.PI * 1.22] : [Math.PI * 0.72, Math.PI, Math.PI * 1.28];
+      const a = spread[i]!;
+      nodes.push({
+        address: w.address,
+        label: knownName(w.address) ?? shortAddress(w.address),
+        kind: 'side',
+        x: cx + Math.cos(a) * rx,
+        y: cy + Math.sin(a) * ry,
+        linkable: true,
+        weight: 1.5,
+      });
+    });
+
+    const partners = r.counterparties.slice(0, 3);
+    partners.forEach((c, i) => {
+      const spread = partners.length === 1 ? [0] : partners.length === 2 ? [-Math.PI * 0.22, Math.PI * 0.22] : [-Math.PI * 0.28, 0, Math.PI * 0.28];
+      const a = spread[i]!;
+      nodes.push({
+        address: c.address,
+        label: c.label ?? knownName(c.address) ?? shortAddress(c.address),
+        kind: 'partner',
+        x: cx + Math.cos(a) * rx,
+        y: cy + Math.sin(a) * ry,
+        linkable: !c.label,
+        weight: Math.min(3, 1 + c.transfers * 0.35),
+      });
+    });
+  }
+
+  const nodeColor = (kind: Node['kind']) =>
+    kind === 'funder' ? '#F5A623' : kind === 'side' ? color.pnl.up : '#8E96A8';
+
+  const centerLabel = (name ?? shortAddress(address)).slice(0, 10);
+
+  return (
+    <View style={styles.graphCard} onLayout={(e) => setWidth(e.nativeEvent.layout.width)}>
+      <View style={styles.graphHead}>
+        <Text variant="label" tone="muted">
+          CLUSTER MAP
+        </Text>
+        <Text variant="caption" tone="muted" style={{ fontSize: 11 }}>
+          Tap any node
+        </Text>
+      </View>
+
+      <View style={{ height: H }}>
+        {width > 0 ? (
+          <>
+            <Svg width={width} height={H}>
+              {/* Subtle orbital guide */}
+              <Circle cx={cx} cy={cy} r={Math.min(width * 0.35, 118)} stroke={color.border.hairline} strokeWidth={1} strokeDasharray="3 5" fill="none" />
+
+              {/* Edges */}
+              {nodes.map((n) => (
+                <Line
+                  key={`e-${n.kind}-${n.address}`}
+                  x1={cx}
+                  y1={cy}
+                  x2={n.x}
+                  y2={n.y}
+                  stroke={nodeColor(n.kind)}
+                  strokeOpacity={0.45}
+                  strokeWidth={n.weight}
+                  strokeDasharray={n.kind === 'side' ? '4 4' : undefined}
+                />
+              ))}
+
+              {/* Center wallet node */}
+              <Circle cx={cx} cy={cy} r={24} fill={color.accent.fill} opacity={0.12} />
+              <Circle cx={cx} cy={cy} r={16} fill={color.accent.fill} />
+              <SvgText x={cx} y={cy + 30} fill={color.text.primary} fontSize={11} fontWeight="600" textAnchor="middle">
+                {centerLabel}
+              </SvgText>
+
+              {/* Linked nodes */}
+              {nodes.map((n) => {
+                const c = nodeColor(n.kind);
+                const lbl = n.label.length > 10 ? `${n.label.slice(0, 9)}…` : n.label;
+                return (
+                  <G key={`n-${n.kind}-${n.address}`}>
+                    <Circle cx={n.x} cy={n.y} r={14} fill={c} opacity={0.16} />
+                    <Circle cx={n.x} cy={n.y} r={8} fill={color.bg.surface} stroke={c} strokeWidth={2.2} />
+                    <SvgText x={n.x} y={n.y + 22} fill={color.text.secondary} fontSize={10} fontWeight="500" textAnchor="middle">
+                      {lbl}
+                    </SvgText>
+                  </G>
+                );
+              })}
+            </Svg>
+
+            {/* Invisible tap targets over linkable nodes */}
+            {nodes
+              .filter((n) => n.linkable)
+              .map((n) => (
+                <Pressable
+                  key={`hit-${n.kind}-${n.address}`}
+                  onPress={() => openWallet(n.address)}
+                  accessibilityRole="link"
+                  accessibilityLabel={`Open ${n.label}`}
+                  style={[styles.nodeHit, { left: n.x - 22, top: n.y - 22 }]}
+                />
+              ))}
+          </>
+        ) : null}
+      </View>
+
+      <View style={styles.graphLegend}>
+        <View style={styles.legendItem}>
+          <View style={[styles.graphDot, { backgroundColor: '#F5A623' }]} />
+          <Text variant="caption" tone="muted" style={{ fontSize: 11 }}>
+            Funder
+          </Text>
+        </View>
+        <View style={styles.legendItem}>
+          <View style={[styles.graphDot, { backgroundColor: color.pnl.up }]} />
+          <Text variant="caption" tone="muted" style={{ fontSize: 11 }}>
+            Side wallet
+          </Text>
+        </View>
+        <View style={styles.legendItem}>
+          <View style={[styles.graphDot, { backgroundColor: '#8E96A8' }]} />
+          <Text variant="caption" tone="muted" style={{ fontSize: 11 }}>
+            Transfers
+          </Text>
+        </View>
+      </View>
+    </View>
+  );
+}
+
+function RelatedBody({ address, name, r }: { address: string; name: string | null; r: RelatedWallets }) {
+  const followMany = useSession((s) => s.followMany);
+  const followed = useSession((s) => s.followed);
   if (!r.funder && !r.sameFunder.length && !r.counterparties.length)
-    return <EmptyState title="No linked wallets" body="No linked wallets found." />;
+    return <EmptyState title="No linked wallets" body="No funding or transfer links found for this wallet." />;
+
+  const sideAddrs = r.sameFunder.map((w) => w.address);
+  const allSidesTracked = sideAddrs.length > 0 && sideAddrs.every((a) => followed.includes(a));
+
   return (
     <View style={{ gap: space[4], paddingTop: space[2] }}>
+      <RelatedGraph address={address} name={name} r={r} />
       {r.funder ? (
-        <Section title="Funded by">
+        <Section title="FUNDED BY" hint="Initial SOL source">
           <WalletLine
             address={r.funder.address}
             label={r.funder.label}
+            badge={r.funder.label ? 'Exchange' : 'Funder'}
             detail={[
-              r.funder.sol ? `First ${formatCount(r.funder.sol)} SOL` : null,
+              r.funder.sol ? `${formatCount(r.funder.sol)} SOL` : null,
               r.funder.firstSeen ? timeAgo(r.funder.firstSeen) : null,
             ]
               .filter(Boolean)
               .join(' · ')}
             link={!r.funder.label}
+            last
           />
         </Section>
       ) : null}
+
       {r.sameFunder.length ? (
-        <Section title="Same funder" hint="Funded by the same wallet">
-          {r.sameFunder.map((w) => (
+        <Section
+          title={`SIDE WALLETS · ${r.sameFunder.length}`}
+          hint="Same funder"
+          action={
+            sideAddrs.length > 1 ? (
+              <Button
+                label={allSidesTracked ? 'All tracked' : `Track all ${sideAddrs.length}`}
+                size="sm"
+                variant={allSidesTracked ? 'secondary' : 'primary'}
+                disabled={allSidesTracked}
+                onPress={() => followMany(sideAddrs)}
+              />
+            ) : undefined
+          }
+        >
+          {r.sameFunder.map((w, i) => (
             <WalletLine
               key={w.address}
               address={w.address}
               label={knownName(w.address)}
               detail={`Got ${formatCount(w.sol)} SOL · ${timeAgo(w.at)}`}
+              last={i === r.sameFunder.length - 1}
             />
           ))}
         </Section>
       ) : null}
+
       {r.counterparties.length ? (
-        <Section title="Moves money with">
-          {r.counterparties.map((c) => (
+        <Section title={`TRANSFERS WITH · ${r.counterparties.length}`} hint="Frequent SOL partners">
+          {r.counterparties.map((c, i) => (
             <WalletLine
               key={c.address}
               address={c.address}
               label={c.label ?? knownName(c.address)}
+              badge={RELATION[c.relation]}
               detail={[
-                RELATION[c.relation],
                 c.solOut ? `${formatCount(c.solOut)} SOL out` : null,
                 c.solIn ? `${formatCount(c.solIn)} SOL in` : null,
                 `${c.transfers}×`,
@@ -539,6 +750,7 @@ function RelatedBody({ r }: { r: RelatedWallets }) {
                 .filter(Boolean)
                 .join(' · ')}
               link={!c.label}
+              last={i === r.counterparties.length - 1}
             />
           ))}
         </Section>
@@ -547,38 +759,75 @@ function RelatedBody({ r }: { r: RelatedWallets }) {
   );
 }
 
-function Section({ title, hint, children }: { title: string; hint?: string; children: React.ReactNode }) {
+function Section({ title, hint, action, children }: { title: string; hint?: string; action?: React.ReactNode; children: React.ReactNode }) {
   return (
-    <View>
-      <Text variant="caption" tone="muted">
-        {title}
-        {hint ? ` · ${hint}` : ''}
-      </Text>
-      {children}
+    <View style={{ gap: space[2] }}>
+      <View style={styles.relHead}>
+        <View style={{ flex: 1, gap: 1 }}>
+          <Text variant="label" tone="muted">
+            {title}
+          </Text>
+          {hint ? (
+            <Text variant="caption" tone="muted" style={{ fontSize: 11 }}>
+              {hint}
+            </Text>
+          ) : null}
+        </View>
+        {action}
+      </View>
+      <View style={styles.relCard}>{children}</View>
     </View>
   );
 }
 
-function WalletLine({ address, label, detail, link = true }: { address: string; label: string | null; detail: string; link?: boolean }) {
-  const body = (
+function WalletLine({
+  address,
+  label,
+  badge,
+  detail,
+  link = true,
+  last,
+}: {
+  address: string;
+  label: string | null;
+  badge?: string;
+  detail: string;
+  link?: boolean;
+  last?: boolean;
+}) {
+  const main = (
     <>
-      <Avatar seed={address} size={40} />
+      <Avatar seed={address} size={38} />
       <View style={styles.rowMid}>
-        <Text variant="bodyStrong" numberOfLines={1}>
-          {label ?? shortAddress(address)}
-        </Text>
+        <View style={styles.relNameRow}>
+          <Text variant="bodyStrong" numberOfLines={1} style={{ flexShrink: 1 }}>
+            {label ?? shortAddress(address)}
+          </Text>
+          {badge ? (
+            <View style={styles.relBadge}>
+              <Text variant="caption" tone="secondary" style={{ fontSize: 10 }}>
+                {badge}
+              </Text>
+            </View>
+          ) : null}
+        </View>
         <Text variant="caption" tone="muted" numberOfLines={1}>
           {detail}
         </Text>
       </View>
     </>
   );
-  return link ? (
-    <Tappable style={styles.row} bleed={space[3]} onPress={() => openWallet(address)} accessibilityRole="link">
-      {body}
-    </Tappable>
-  ) : (
-    <View style={styles.row}>{body}</View>
+  return (
+    <View style={[styles.relRow, !last && styles.relDivide]}>
+      {link ? (
+        <Tappable style={styles.relRowMain} hoverColor={color.bg.raised} onPress={() => openWallet(address)} accessibilityRole="link">
+          {main}
+        </Tappable>
+      ) : (
+        <View style={styles.relRowMain}>{main}</View>
+      )}
+      {link ? <TrackButton address={address} /> : null}
+    </View>
   );
 }
 
@@ -725,21 +974,21 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
   },
   big: {
-    fontFamily: 'Switzer-Light',
-    fontSize: 44,
-    lineHeight: 50,
-    letterSpacing: -1.1,
+    fontFamily: 'Switzer-Semibold',
+    fontSize: 38,
+    lineHeight: 44,
+    letterSpacing: -1.3,
     fontVariant: ['tabular-nums'],
   },
-  block: { ...surface.card, overflow: 'hidden' },
-  grid: { flexDirection: 'row', flexWrap: 'wrap', marginRight: -2 },
+  block: { ...surface.card, borderWidth: 1, borderColor: color.border.hairline, overflow: 'hidden' },
+  grid: { flexDirection: 'row', flexWrap: 'wrap', marginRight: -1 },
   stat: {
     width: '50%',
     padding: space[4],
     gap: 2,
-    borderColor: surface.divider,
-    borderBottomWidth: 2,
-    borderRightWidth: 2,
+    borderColor: color.border.hairline,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderRightWidth: StyleSheet.hairlineWidth,
   },
   dist: { padding: space[4], gap: space[3] },
   distBar: { flexDirection: 'row', height: 8, overflow: 'hidden', gap: 2 },
@@ -757,8 +1006,45 @@ const styles = StyleSheet.create({
     gap: space[3],
     paddingVertical: space[3],
   },
-  rowMid: { flex: 1, gap: 2 },
+  rowMid: { flex: 1, gap: 2, minWidth: 0 },
   rowEnd: { alignItems: 'flex-end', gap: 2 },
+  relHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: space[2] },
+  relCard: {
+    backgroundColor: color.bg.surface,
+    borderRadius: radius.lg,
+    borderWidth: 1,
+    borderColor: color.border.hairline,
+    overflow: 'hidden',
+  },
+  relRow: { flexDirection: 'row', alignItems: 'center', gap: space[2], paddingRight: space[3] },
+  relRowMain: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: space[3], paddingVertical: space[3], paddingLeft: space[3] },
+  relDivide: { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: color.border.hairline },
+  relNameRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  relBadge: { paddingHorizontal: 6, paddingVertical: 1, borderRadius: 4, backgroundColor: color.bg.raised },
+  graphCard: {
+    backgroundColor: color.bg.surface,
+    borderRadius: radius.lg,
+    borderWidth: 1,
+    borderColor: color.border.hairline,
+    overflow: 'hidden',
+  },
+  graphHead: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: space[4],
+    paddingTop: space[3],
+  },
+  nodeHit: { position: 'absolute', width: 44, height: 44, borderRadius: 22 },
+  graphLegend: {
+    flexDirection: 'row',
+    justifyContent: 'center',
+    gap: space[4],
+    paddingVertical: space[2] + 2,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: color.border.hairline,
+  },
+  graphDot: { width: 7, height: 7, borderRadius: 4 },
   side: {
     position: 'absolute',
     right: -1,
