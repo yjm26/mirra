@@ -13,6 +13,7 @@ import { HolderNote, TagChip } from './HolderTags';
 import { PriceChart } from './PriceChart';
 import { SafetyCard } from './SafetyCard';
 import { TRADE_BAR_SPACE, TradeBar } from './TradeBar';
+import { openWallet } from '@/features/wallet-profile/open';
 
 function BackButton() {
   return (
@@ -128,7 +129,7 @@ export function TokenScreen({ address }: { address: string }) {
                         disabled={isPool}
                         accessibilityRole="link"
                         accessibilityLabel={`Open wallet ${h.label ?? h.address}`}
-                        onPress={() => router.push({ pathname: '/wallet/[address]', params: { address: h.address } })}
+                        onPress={() => openWallet(h.address)}
                       >
                         <Text variant="numberSm" tone="muted" style={{ width: 20 }}>
                           {h.rank}

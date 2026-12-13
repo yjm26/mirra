@@ -11,19 +11,32 @@ type MultiRes = {
   included?: { id: string; type: string; attributes: { pool_created_at: string | null } }[];
 };
 
+// 30 tokens a call, 4 calls at a time: a wallet with 200 tokens answers in about one round trip.
 export async function tokensMulti(mints: string[]): Promise<CgToken[]> {
   const out: CgToken[] = [];
-  for (let i = 0; i < mints.length; i += 30) {
-    const chunk = mints.slice(i, i + 30);
-    const r = await getJson<MultiRes>(`${config.cgBase}/onchain/networks/solana/tokens/multi/${chunk.join(',')}?include=top_pools`, { headers: headers() });
-    const pools = new Map((r.included ?? []).filter((x) => x.type === 'pool').map((p) => [p.id, p.attributes.pool_created_at]));
-    for (const d of r.data) {
-      const a = d.attributes;
-      const price = a.price_usd ? Number(a.price_usd) : null;
-      const supply = a.normalized_total_supply ? Number(a.normalized_total_supply) : price && a.fdv_usd ? Number(a.fdv_usd) / price : null;
-      const created = (d.relationships?.top_pools?.data ?? []).map((p) => pools.get(p.id)).filter((x): x is string => !!x).map((s) => Date.parse(s));
-      out.push({ mint: a.address, symbol: a.symbol, name: a.name, image: a.image_url && !a.image_url.includes('missing') ? a.image_url : null, decimals: a.decimals, supply, priceUsd: price, liquidityUsd: a.total_reserve_in_usd ? Number(a.total_reserve_in_usd) : null, poolCreatedAt: created.length ? Math.min(...created) : null });
+  const chunks: string[][] = [];
+  for (let i = 0; i < mints.length; i += 30) chunks.push(mints.slice(i, i + 30));
+  let next = 0;
+  const worker = async () => {
+    while (next < chunks.length) {
+      const chunk = chunks[next++]!;
+      out.push(...(await multiChunk(chunk)));
     }
+  };
+  await Promise.all(Array.from({ length: Math.min(4, chunks.length) }, worker));
+  return out;
+}
+
+async function multiChunk(chunk: string[]): Promise<CgToken[]> {
+  const out: CgToken[] = [];
+  const r = await getJson<MultiRes>(`${config.cgBase}/onchain/networks/solana/tokens/multi/${chunk.join(',')}?include=top_pools`, { headers: headers() });
+  const pools = new Map((r.included ?? []).filter((x) => x.type === 'pool').map((p) => [p.id, p.attributes.pool_created_at]));
+  for (const d of r.data) {
+    const a = d.attributes;
+    const price = a.price_usd ? Number(a.price_usd) : null;
+    const supply = a.normalized_total_supply ? Number(a.normalized_total_supply) : price && a.fdv_usd ? Number(a.fdv_usd) / price : null;
+    const created = (d.relationships?.top_pools?.data ?? []).map((p) => pools.get(p.id)).filter((x): x is string => !!x).map((s) => Date.parse(s));
+    out.push({ mint: a.address, symbol: a.symbol, name: a.name, image: a.image_url && !a.image_url.includes('missing') ? a.image_url : null, decimals: a.decimals, supply, priceUsd: price, liquidityUsd: a.total_reserve_in_usd ? Number(a.total_reserve_in_usd) : null, poolCreatedAt: created.length ? Math.min(...created) : null });
   }
   return out;
 }

@@ -1,4 +1,4 @@
-import { useQuery } from '@tanstack/react-query';
+import { queryOptions, useQuery } from '@tanstack/react-query';
 import { z } from 'zod';
 import { SolAddress } from '@mirra/core';
 import { apiGet } from '@/shared/lib/api';
@@ -58,28 +58,31 @@ export const WalletToken = z.object({
 });
 export type WalletToken = z.infer<typeof WalletToken>;
 
+export const tokenInfoQuery = (address: string) =>
+  queryOptions({ queryKey: ['token', address], queryFn: ({ signal }) => (check(address), apiGet(`/tokens/${address}`, TokenInfo, signal)), retry, staleTime: 60_000 });
+
 export function useTokenInfo(address: string) {
-  return useQuery({ queryKey: ['token', address], queryFn: ({ signal }) => (check(address), apiGet(`/tokens/${address}`, TokenInfo, signal)), enabled: !!address, retry, staleTime: 60_000 });
+  return useQuery({ ...tokenInfoQuery(address), enabled: !!address });
 }
+
+export const DEFAULT_TF: Tf = '4h';
+export const tokenChartQuery = (address: string, tf: Tf) =>
+  queryOptions({ queryKey: ['token', address, 'chart', tf], queryFn: ({ signal }) => apiGet(`/tokens/${address}/chart?tf=${tf}`, Chart, signal), retry, staleTime: tf === 'live' ? 5_000 : 30_000 });
 
 export function useTokenChart(address: string, tf: Tf) {
   return useQuery({
-    queryKey: ['token', address, 'chart', tf],
-    queryFn: ({ signal }) => apiGet(`/tokens/${address}/chart?tf=${tf}`, Chart, signal),
-    retry,
+    ...tokenChartQuery(address, tf),
     placeholderData: (prev) => prev,
     refetchInterval: tf === 'live' ? 10_000 : tf === '1h' ? 30_000 : 120_000,
   });
 }
 
+export const holdersQuery = (address: string) =>
+  queryOptions({ queryKey: ['token', address, 'holders'], queryFn: ({ signal }) => apiGet(`/tokens/${address}/holders`, TaggedHolders, signal), retry, staleTime: 60_000 });
+
 // Launch tags arrive a little later on a first look, so poll until the server says they are ready.
 export function useTaggedHolders(address: string) {
-  return useQuery({
-    queryKey: ['token', address, 'holders'],
-    queryFn: ({ signal }) => apiGet(`/tokens/${address}/holders`, TaggedHolders, signal),
-    retry,
-    refetchInterval: (q) => (q.state.data?.pending ? 5_000 : false),
-  });
+  return useQuery({ ...holdersQuery(address), refetchInterval: (q) => (q.state.data?.pending ? 5_000 : false) });
 }
 
 export function useWalletToken(wallet: string, mint: string) {
@@ -114,6 +117,9 @@ export const SafetyFacts = z.object({
 });
 export type SafetyFacts = z.infer<typeof SafetyFacts>;
 
+export const safetyQuery = (address: string) =>
+  queryOptions({ queryKey: ['token', address, 'safety'], queryFn: ({ signal }) => (check(address), apiGet(`/tokens/${address}/safety`, SafetyFacts, signal)), retry, staleTime: 60_000 });
+
 export function useTokenSafety(address: string) {
-  return useQuery({ queryKey: ['token', address, 'safety'], queryFn: ({ signal }) => (check(address), apiGet(`/tokens/${address}/safety`, SafetyFacts, signal)), retry, staleTime: 60_000 });
+  return useQuery(safetyQuery(address));
 }

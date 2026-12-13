@@ -19,18 +19,20 @@ export const walletProfileQuery = (address: string) => ({
   staleTime: 60_000,
 });
 
+// Busy wallets come back partial while the server reads older trades: ask again until covered, for about a minute.
 export function useWalletProfile(address: string) {
-  return useQuery(walletProfileQuery(address));
+  return useQuery({ ...walletProfileQuery(address), refetchInterval: (q) => (q.state.data && !q.state.data.coverage.complete && !q.state.data.coverage.capped && q.state.dataUpdateCount < 15 ? 4_000 : false) });
 }
 
+export const walletFeedQuery = (address: string) => ({
+  queryKey: ['wallet', address, 'feed'],
+  queryFn: ({ signal }: { signal: AbortSignal }) => (check(address), LIVE_API ? apiGet(`/wallets/${address}/feed`, WalletFeed, signal) : mockFetch(mockFeed(address))),
+  retry,
+  staleTime: 15_000,
+});
+
 export function useWalletFeed(address: string, enabled = true) {
-  return useQuery({
-    queryKey: ['wallet', address, 'feed'],
-    queryFn: ({ signal }) => (check(address), LIVE_API ? apiGet(`/wallets/${address}/feed`, WalletFeed, signal) : mockFetch(mockFeed(address))),
-    enabled,
-    retry,
-    refetchInterval: 30_000,
-  });
+  return useQuery({ ...walletFeedQuery(address), enabled, refetchInterval: 30_000 });
 }
 
 export function useRelatedWallets(address: string, enabled = true) {

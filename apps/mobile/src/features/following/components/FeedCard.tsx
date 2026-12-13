@@ -1,6 +1,5 @@
 import { StyleSheet, View } from 'react-native';
 import Animated from 'react-native-reanimated';
-import { router } from 'expo-router';
 import { formatUsd, shortAddress, timeAgo } from '@/shared/lib/format';
 import { color, motion, space, radius } from '@/shared/theme';
 import { Avatar, PnlText, Tappable, Text, TokenBadge } from '@/shared/ui';
@@ -9,6 +8,7 @@ import * as Haptics from 'expo-haptics';
 import { useTradeDetail, useTradeSheet } from '@/features/token';
 import { useWalletLabel } from '@/features/tracker/store';
 import type { FeedItem } from '../api';
+import { openWallet } from '@/features/wallet-profile/open';
 
 // One trade: who and when, the trade size as the headline, then where their position stands now.
 export function FeedCard({ item, index, name }: { item: FeedItem; index: number; name?: string | null }) {
@@ -16,7 +16,7 @@ export function FeedCard({ item, index, name }: { item: FeedItem; index: number;
   const who = name ?? label ?? shortAddress(item.wallet);
   const buy = item.side === 'buy';
   const p = item.position;
-  const openWallet = () => router.push({ pathname: '/wallet/[address]', params: { address: item.wallet } });
+  const openTrader = () => openWallet(item.wallet);
   const detail = useTradeDetail((s) => s.open);
   const openToken = () => detail(item.wallet, item.token);
   const trade = useTradeSheet((s) => s.open);
@@ -27,7 +27,7 @@ export function FeedCard({ item, index, name }: { item: FeedItem; index: number;
 
   return (
     <Animated.View entering={motion.enterUp(Math.min(index, 8))} style={styles.card}>
-      <Tappable style={styles.head} onPress={openWallet} hoverColor={color.bg.raised} accessibilityRole="link" accessibilityLabel={`Open ${who}`}>
+      <Tappable style={styles.head} onPress={openTrader} hoverColor={color.bg.raised} accessibilityRole="link" accessibilityLabel={`Open ${who}`}>
         <Avatar seed={item.wallet} size={22} />
         <Text variant="caption" numberOfLines={1} style={{ flex: 1 }}>
           {who}

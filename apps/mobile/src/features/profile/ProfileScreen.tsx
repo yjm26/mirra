@@ -8,6 +8,7 @@ import { FeedList, HoldingRow, useWalletProfile } from '@/features/wallet-profil
 import { formatCount, formatDuration, formatSignedPct, formatUsd } from '@/shared/lib/format';
 import { color, hitSlop, space, radius } from '@/shared/theme';
 import { Avatar, Button, CoinGeckoCredit, EmptyState, LineChart, Screen, Segmented, Skeleton, Tabs, Text } from '@/shared/ui';
+import { openWallet } from '@/features/wallet-profile/open';
 
 const RANGES = [
   { value: '24h', label: '24h' },
@@ -123,7 +124,7 @@ export function ProfileScreen() {
           <EmptyState title="Nothing held" body="Tokens you buy show up here." action={{ label: 'Find a token', onPress: () => router.push('/discover') }} />
         ) : null}
       </View>
-      {walletAddress ? <Button label="Full PnL breakdown" variant="secondary" onPress={() => router.push({ pathname: '/wallet/[address]', params: { address: walletAddress } })} /> : null}
+      {walletAddress ? <Button label="Full PnL breakdown" variant="secondary" onPress={() => openWallet(walletAddress)} /> : null}
       <CoinGeckoCredit />
     </Screen>
   );

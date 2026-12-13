@@ -7,6 +7,7 @@ import { color, fontFamily, space, radius } from '@/shared/theme';
 import { Avatar, Button, Choice, Divider, Field, Header, Screen, Text, toast } from '@/shared/ui';
 import { copySize, money, rulesSummary } from '../copy';
 import { PRESETS, presetOf, useCopyRules, useTracker, useWalletLabel, type CopyRules } from '../store';
+import { openWallet } from '@/features/wallet-profile/open';
 
 const usd = (v: number | null) => (v === null ? 'No limit' : money(v));
 const pct = (v: number | null) => (v === null ? 'Never' : `${Math.round(v * 100)}%`);
@@ -44,7 +45,7 @@ export function TrackedWalletScreen({ address }: { address: string }) {
           </Text>
           <Text variant="bodyStrong">{tracked ? 'Tracking' : 'Not tracked'}</Text>
         </View>
-        <Button label="Profile" size="sm" variant="secondary" onPress={() => router.push({ pathname: '/wallet/[address]', params: { address } })} />
+        <Button label="Profile" size="sm" variant="secondary" onPress={() => openWallet(address)} />
       </View>
 
       <Field title="NAME">

@@ -1,15 +1,15 @@
 import { StyleSheet, View } from 'react-native';
-import { router } from 'expo-router';
 import type { TopTrade } from '@/shared/lib/mock';
 import { formatUsd } from '@/shared/lib/format';
 import { color, space, surface, radius } from '@/shared/theme';
 import { Avatar, PnlText, Tappable, Text } from '@/shared/ui';
+import { openWallet } from '@/features/wallet-profile/open';
 
 // Weekly top trade: PnL leads, trader under a divider.
 export function TopTradeCard({ t }: { t: TopTrade }) {
   return (
     <Tappable
-      onPress={() => router.push({ pathname: '/wallet/[address]', params: { address: t.traderAddress } })}
+      onPress={() => openWallet(t.traderAddress)}
       accessibilityRole="button"
       accessibilityLabel={`${t.trader} made ${formatUsd(t.pnlUsd)} on ${t.token.symbol}`}
       style={[surface.card, styles.base]}

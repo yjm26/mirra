@@ -1,4 +1,6 @@
+import { config } from '../config.ts';
 import type { Db } from '../db/db.ts';
+import { cached } from '../market/market.ts';
 import { assetsByOwner, heliusOut, tokenAccounts } from '../sources/helius.ts';
 import { SOL, type Swap } from './parse.ts';
 import { buildPositions, usableValue } from './positions.ts';
@@ -46,15 +48,18 @@ async function holdingsOf(wallet: string): Promise<{ sol: number | null; solUsd:
     return { sol: r.sol, solUsd: null, items: r.tokens.map((t) => ({ mint: t.mint, amount: t.amount, valueUsd: null, supplyRaw: null, balanceRaw: t.raw, symbol: null })) };
   } catch (e) {
     console.warn('holdings failed', (e as Error).message);
-    return { sol: null, solUsd: null, items: [] };
+    throw e;
   }
 }
+
+// Held for 30 s (stale copy served while it refreshes), so a polling profile doesn't re-read the chain.
+const holdingsCached = (wallet: string) => cached(`holdings:${wallet}`, 30_000, () => holdingsOf(wallet)).catch(() => ({ sol: null, solUsd: null, items: [] as Held[] }));
 
 // Everything the profile screen shows, computed from the synced history.
 export async function walletProfile(db: Db, wallet: string, now = Date.now()) {
   // Origin (who funded it) is slow and optional: it fills in on a later visit.
   syncOrigin(db, wallet).catch((e: Error) => e.message !== 'helius_out' && console.warn('origin failed', e.message));
-  const [, held] = await Promise.all([syncFresh(db, wallet), holdingsOf(wallet)]);
+  const [, held] = await Promise.all([syncFresh(db, wallet), holdingsCached(wallet)]);
   const st = syncState(db, wallet);
   const swaps = loadSwaps(db, wallet, now - 30 * 86_400_000);
   // Helius prices only the bigger tokens; CoinGecko fills in memecoins (first 60 held).
@@ -78,7 +83,8 @@ export async function walletProfile(db: Db, wallet: string, now = Date.now()) {
   return {
     address: wallet,
     firstSeen: st?.first_seen ?? null,
-    coverage: { from: st?.oldest_ts ?? null, complete: !!st?.complete, transactions: st?.tx_count ?? 0, syncedAt: st?.synced_at ?? null },
+    // capped: a bot-level wallet; we stop reading older trades at the cap.
+    coverage: { from: st?.oldest_ts ?? null, complete: !!st?.complete, capped: !st?.complete && (st?.tx_count ?? 0) >= config.maxTrades, transactions: st?.tx_count ?? 0, syncedAt: st?.synced_at ?? null },
     sol: held.sol,
     solUsd,
     portfolioUsd,

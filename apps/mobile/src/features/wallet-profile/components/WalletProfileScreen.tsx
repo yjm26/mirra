@@ -38,6 +38,7 @@ import { useRelatedWallets, useWalletFeed, useWalletProfile } from '../api';
 import { knownName } from '../mock';
 import { useCopyRules, useWalletLabel } from '@/features/tracker/store';
 import type { ProfileRange, RelatedWallets, WalletProfile, WalletTrade } from '../schema';
+import { openWallet } from '../open';
 
 const RANGES = [
   { value: '24h', label: '24h' },
@@ -55,7 +56,6 @@ type List = (typeof LISTS)[number]['value'];
 const BUCKETS = ['>500%', '200–500%', '0–200%', '0 to −50%', '< −50%'];
 const dash = '—';
 
-const openWallet = (address: string) => router.push({ pathname: '/wallet/[address]', params: { address } });
 
 export function WalletProfileScreen({ address }: { address: string }) {
   const q = useWalletProfile(address);
@@ -276,7 +276,7 @@ function Profile({ p, name }: { p: WalletProfile; name: string | null }) {
         )}
         {!p.coverage.complete && covered !== null ? (
           <Text variant="caption" tone="onInverseMuted">
-            Busy wallet: covers the last {formatDuration(covered)} so far, more loading
+            {p.coverage.capped ? `Bot-level wallet: covers the last ${formatDuration(covered)}` : `Busy wallet: covers the last ${formatDuration(covered)} so far, more loading`}
           </Text>
         ) : null}
         {s.series.length > 1 ? <LineChart data={s.series.map((x) => x.usd)} height={150} onScrub={setAt} inverse /> : null}

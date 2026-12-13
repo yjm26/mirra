@@ -25,7 +25,10 @@ export const syncState = (db: Db, wallet: string) => db.prepare('SELECT * FROM w
 // Pulls the wallet's history into SQLite: the last 30 days the first time, only newer txs after that.
 export function syncWallet(db: Db, wallet: string, force = false) {
   const st = syncState(db, wallet);
-  if (!force && st && Date.now() - st.synced_at < config.syncTtlMs) return Promise.resolve();
+  if (!force && st && Date.now() - st.synced_at < config.syncTtlMs) {
+    if (!st.complete) void backfill(db, wallet);
+    return Promise.resolve();
+  }
   const running = inflight.get(wallet);
   if (running) return running;
   const p = doSync(db, wallet, st)
@@ -47,18 +50,23 @@ function store(db: Db, wallet: string, trades: CgTrade[]) {
 
 const backfilling = new Set<string>();
 
-// Very busy wallets: keep reading older pages in the background until the 30-day window is covered.
+// Busy wallets: read older pages in the background, saving every 2 pages so each look shows more,
+// until the 30-day window is covered or the wallet passes the trade cap (bots).
 async function backfill(db: Db, wallet: string) {
   if (backfilling.has(wallet)) return;
   backfilling.add(wallet);
   try {
     const cutoff = Date.now() - config.windowDays * 86_400_000;
-    const st = syncState(db, wallet);
-    if (!st?.oldest_ts || st.complete) return;
-    const { trades, more } = await walletTrades(wallet, cutoff, st.oldest_ts, config.backfillPages);
-    store(db, wallet, trades);
-    const oldest = trades.length ? Date.parse(trades.at(-1)!.attributes.block_timestamp) : st.oldest_ts;
-    db.prepare('UPDATE wallet_sync SET oldest_ts = ?, complete = ?, tx_count = tx_count + ? WHERE wallet = ?').run(more ? oldest : cutoff, more ? 0 : 1, trades.length, wallet);
+    for (let read = 0; read < config.backfillPages; read += 2) {
+      const st = syncState(db, wallet);
+      if (!st?.oldest_ts || st.complete || st.tx_count >= config.maxTrades) return;
+      // +1 min: the oldest minute may hold trades the last page cut off; duplicates are ignored.
+      const { trades, more } = await walletTrades(wallet, cutoff, st.oldest_ts + 60_000, 2);
+      store(db, wallet, trades);
+      const oldest = trades.length ? Date.parse(trades.at(-1)!.attributes.block_timestamp) : st.oldest_ts;
+      db.prepare('UPDATE wallet_sync SET oldest_ts = ?, complete = ?, tx_count = tx_count + ? WHERE wallet = ?').run(more ? Math.min(oldest, st.oldest_ts) : cutoff, more ? 0 : 1, trades.length, wallet);
+      if (!more) return;
+    }
   } catch (e) {
     console.warn('backfill stopped', wallet.slice(0, 6), (e as Error).message);
   } finally {

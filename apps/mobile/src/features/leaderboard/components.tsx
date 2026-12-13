@@ -1,7 +1,6 @@
 import { useState } from 'react'
 import { Pressable, StyleSheet, View } from 'react-native'
 import Animated from 'react-native-reanimated'
-import { router } from 'expo-router'
 import { useSession } from '@/features/session'
 import {
   CoinGeckoCredit,
@@ -17,6 +16,7 @@ import {
 import { formatPct } from '@/shared/lib/format'
 import { color, motion, radius, space } from '@/shared/theme'
 import { usePeriodTraders, type Period } from './api'
+import { openWallet } from '@/features/wallet-profile/open'
 
 const PERIODS = [
   { value: '24h', label: '24H' },
@@ -47,7 +47,7 @@ export function LeaderboardScreen() {
                   <Tappable
                     style={styles.row}
                     bleed={space[3]}
-                    onPress={() => router.push({ pathname: '/wallet/[address]', params: { address: t.address } })}
+                    onPress={() => openWallet(t.address)}
                     accessibilityRole="link"
                   >
                     <View style={[styles.rank, i < 3 && styles.rankTop]}>

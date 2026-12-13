@@ -10,6 +10,7 @@ import { useWalletToken } from '../api';
 import { useShareCard, useTradeDetail } from '../store';
 import { PriceChart } from './PriceChart';
 import { TRADE_BAR_SPACE, TradeBar } from './TradeBar';
+import { prefetchWallet } from '@/features/wallet-profile/open';
 
 // One wallet's trade on one token: who, the chart with their entry, the position, every trade.
 // Trades shown before the list is opened.
@@ -46,7 +47,7 @@ function Body({ wallet, mint, onLeave }: { wallet: string; mint: string; onLeave
     <View style={{ flex: 1 }}>
       <ScrollView contentContainerStyle={[styles.content, { paddingBottom: TRADE_BAR_SPACE + space[6] }]}>
         <View style={styles.row}>
-          <Tappable style={[styles.row, { flex: 1 }]} accessibilityRole="link" accessibilityLabel="Open wallet" onPress={() => go({ pathname: '/wallet/[address]', params: { address: wallet } })}>
+          <Tappable style={[styles.row, { flex: 1 }]} accessibilityRole="link" accessibilityLabel="Open wallet" onPress={() => (prefetchWallet(wallet), go({ pathname: '/wallet/[address]', params: { address: wallet } }))}>
             <Avatar seed={wallet} size={32} />
             <Text variant="bodyStrong">{shortAddress(wallet)}</Text>
           </Tappable>

@@ -1,5 +1,6 @@
 import { create } from 'zustand';
 import type { TokenRef } from '@mirra/core';
+import { prefetchToken } from './prefetch';
 
 // Which token the buy/sell sheet is open for.
 // `quick` is a dollar amount: the sheet opens on the review step with it filled in.
@@ -21,7 +22,10 @@ export const useTradeSheet = create<{ token: TokenRef | null; side: 'buy' | 'sel
 export const useCoinSheet = create<{ address: string | null; seed: TokenRef | null; open: (address: string, seed?: TokenRef | null) => void; close: () => void }>((set) => ({
   address: null,
   seed: null,
-  open: (address, seed) => set({ address, seed: seed ?? null }),
+  open: (address, seed) => {
+    prefetchToken(address);
+    set({ address, seed: seed ?? null });
+  },
   close: () => set({ address: null }),
 }));
 

@@ -22,7 +22,7 @@ export const RangeStats = z.object({
 export const WalletProfile = z.object({
   address: z.string(),
   firstSeen: z.number().nullable(),
-  coverage: z.object({ from: z.number().nullable(), complete: z.boolean(), transactions: z.number(), syncedAt: z.number().nullable() }),
+  coverage: z.object({ from: z.number().nullable(), complete: z.boolean(), capped: z.boolean().optional(), transactions: z.number(), syncedAt: z.number().nullable() }),
   sol: z.number().nullable(),
   solUsd: z.number().nullable(),
   portfolioUsd: z.number(),
