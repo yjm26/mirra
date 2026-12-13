@@ -12,12 +12,15 @@ import { periodBoard } from './market/periodPnl.ts';
 import { richTrending } from './trend/trending.ts';
 import { stocks } from './market/markets.ts';
 import { registerDevice, startWatcher } from './alerts/push.ts';
-import { mirraFeeBps, swapExecute, swapOrder } from './market/swap.ts';
+import { mirraFeeBps, swapExecute, swapOrder, takePlaced } from './market/swap.ts';
+import { adminLogin, adminNonce, adminPage, adminScript, adminStats, hello, recordTrade, requireAdmin, setFlags } from './admin/admin.ts';
+import { loadFlags } from './admin/flags.ts';
 import { multiFeed, walletFeed, walletProfile, walletToken } from './wallets/profile.ts';
 import { relatedWallets } from './wallets/related.ts';
 import { syncFresh, syncOrigin } from './wallets/sync.ts';
 
 const db = openDb(config.dbPath);
+loadFlags(db);
 const { get, post, server } = createRouter(config.origins);
 
 const ADDRESS = /^[1-9A-HJ-NP-Za-km-z]{32,44}$/;
@@ -103,7 +106,22 @@ void (async () => {
 post('/devices', async ({ body }) => registerDevice(db, body));
 // Buy and sell: Jupiter builds the transaction, the phone's wallet signs, Jupiter lands it.
 post('/swap/order', async ({ body }) => swapOrder(body));
-post('/swap/execute', async ({ body }) => swapExecute(body));
+post('/swap/execute', async ({ body }) => {
+  const requestId = (body as { requestId?: unknown } | null)?.requestId;
+  const r = await swapExecute(body);
+  const p = takePlaced(requestId);
+  if (p && typeof requestId === 'string') recordTrade(db, requestId, p, r);
+  return r;
+});
+// App ping on open and on wallet connect: counts installs, active days and connected wallets.
+post('/hello', async ({ body }) => hello(db, body));
+// Admin page: admin wallets (ADMIN_WALLETS) sign a message, then read stats and flip switches.
+get('/admin', async () => adminPage());
+get('/admin/page.js', async () => adminScript());
+post('/admin/nonce', async ({ body }) => adminNonce(body));
+post('/admin/login', async ({ body }) => adminLogin(body));
+get('/admin/stats', async ({ req }) => (requireAdmin(req), adminStats(db)));
+post('/admin/flags', async ({ req, body }) => setFlags(db, requireAdmin(req), body));
 startWatcher(db);
 
 server.listen(config.port, config.host, () => console.log(`mirra api on http://${config.host}:${config.port}`));

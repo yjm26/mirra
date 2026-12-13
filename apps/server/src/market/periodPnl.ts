@@ -1,4 +1,5 @@
 import { config } from '../config.ts';
+import { countCall } from '../sources/fetch.ts';
 import { leaderboard, type BoardRow } from './leaderboard.ts';
 import { activeTraders, cached } from './market.ts';
 import { scoreWallet, type PeriodRow, type Stat, type Trade } from './periodScore.ts';
@@ -18,6 +19,7 @@ const headers = { 'x-cg-pro-api-key': config.cgKey, accept: 'application/json' }
 const iso = (ms: number) => new Date(ms).toISOString().slice(0, 16);
 
 async function cg<T>(path: string): Promise<T> {
+  countCall(`${config.cgBase}${path}`);
   const res = await fetch(`${config.cgBase}${path}`, { headers });
   if (!res.ok) throw new Error(`coingecko ${res.status} ${path.split('?')[0]}`);
   return (await res.json()) as T;

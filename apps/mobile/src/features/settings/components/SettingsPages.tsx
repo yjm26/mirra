@@ -282,7 +282,7 @@ const LEGAL = [
   ['Your keys', 'You sign in your wallet. We never hold funds or keys.'],
   ['Data', 'Market data: CoinGecko. Wallet history: Helius.'],
   ['xStocks', 'Not for US persons.'],
-  ['What we store', 'Your push token and the wallets you track.'],
+  ['What we store', 'Your push token, the wallets you track, a random app ID with your connected wallet, and trades you make in Mirra.'],
 ] as const;
 
 export function LegalSettings() {

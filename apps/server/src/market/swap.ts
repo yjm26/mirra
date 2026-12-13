@@ -1,3 +1,4 @@
+import { flags } from '../admin/flags.ts';
 import { HttpError } from '../http/router.ts';
 import { getJson } from '../sources/fetch.ts';
 import { mintDecimals, rawTokenBalance } from '../sources/helius.ts';
@@ -24,6 +25,8 @@ export async function swapOrder(body: unknown) {
   if (b.side !== 'buy' && b.side !== 'sell') throw new HttpError(400, 'bad_side', 'Side must be buy or sell');
   if (typeof b.mint !== 'string' || !ADDRESS.test(b.mint) || b.mint === WSOL) throw new HttpError(400, 'bad_mint', 'Not a token mint');
   if (typeof b.taker !== 'string' || !ADDRESS.test(b.taker)) throw new HttpError(400, 'bad_taker', 'Not a wallet address');
+  if (flags.tradingPaused) throw new HttpError(503, 'trading_paused', 'Trading is paused for now. Try again soon.');
+  if (b.side === 'buy' && flags.blocked.has(b.mint)) throw new HttpError(403, 'token_blocked', 'Mirra blocked this token.');
   const slippage = typeof b.slippageBps === 'number' && b.slippageBps > 0 && b.slippageBps <= 5000 ? Math.round(b.slippageBps) : null;
 
   let amount: bigint;
@@ -79,14 +82,30 @@ export async function swapOrder(body: unknown) {
   const charged = withFee && o.feeBps === fee ? fee : 0;
   if (withFee && !charged) console.warn(`mirra fee not charged: Jupiter fee ${o.feeBps ?? '?'} bps in ${o.feeMint ?? '?'} (no referral token account for it?)`);
   const outRaw = Number(o.outAmount);
+  const out = b.side === 'buy' ? outRaw / 10 ** decimalsOut : outRaw / 1e9;
+  const solUsd = b.side === 'sell' ? ((await token(WSOL).catch(() => null))?.priceUsd ?? null) : null;
+  placed.set(o.requestId, { at: Date.now(), wallet: b.taker, side: b.side, mint: b.mint, usd: b.side === 'buy' ? (b.usd as number) : solUsd ? out * solUsd : null, feeBps: charged });
   return {
     transaction: o.transaction,
     requestId: o.requestId,
-    out: b.side === 'buy' ? outRaw / 10 ** decimalsOut : outRaw / 1e9,
+    out,
     priceImpactPct: typeof o.priceImpact === 'number' ? o.priceImpact : null,
     feeBps: typeof o.feeBps === 'number' ? o.feeBps : null,
     mirraFeeBps: charged,
   };
+}
+
+// Orders waiting for /execute, so a landed trade can be logged for the admin page.
+export type Placed = { at: number; wallet: string; side: 'buy' | 'sell'; mint: string; usd: number | null; feeBps: number };
+const placed = new Map<string, Placed>();
+setInterval(() => {
+  for (const [id, p] of placed) if (Date.now() - p.at > 10 * 60_000) placed.delete(id);
+}, 60_000).unref();
+export function takePlaced(requestId: unknown) {
+  if (typeof requestId !== 'string') return null;
+  const p = placed.get(requestId) ?? null;
+  placed.delete(requestId);
+  return p;
 }
 
 export async function swapExecute(body: unknown) {

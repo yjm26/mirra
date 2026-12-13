@@ -76,6 +76,8 @@ pnpm android
 
 `apps/server/.env.example` lists every variable. No real keys are in this repo.
 
+Admin page: `http://<server>:4500/admin`. Sign in with a wallet listed in `ADMIN_WALLETS`. It shows users, connected wallets, trades made in Mirra and API usage, with switches to pause trading, pause alerts and block a token.
+
 ## Layout
 
 ```

@@ -35,6 +35,13 @@ export function openDb(path: string) {
     CREATE TABLE IF NOT EXISTS wallet_age (wallet TEXT PRIMARY KEY, first_ts INTEGER, old INTEGER NOT NULL, checked_at INTEGER NOT NULL);
     CREATE TABLE IF NOT EXISTS watch (wallet TEXT PRIMARY KEY, last_ts INTEGER NOT NULL);
     CREATE TABLE IF NOT EXISTS snapshots (key TEXT PRIMARY KEY, at INTEGER NOT NULL, json TEXT NOT NULL);
+    -- admin stats: app installs (random id), days they opened, wallets connected, trades made in Mirra
+    CREATE TABLE IF NOT EXISTS installs (id TEXT PRIMARY KEY, wallet TEXT, platform TEXT, version TEXT, first_at INTEGER NOT NULL, last_at INTEGER NOT NULL);
+    CREATE TABLE IF NOT EXISTS install_days (id TEXT NOT NULL, day TEXT NOT NULL, PRIMARY KEY (id, day));
+    CREATE TABLE IF NOT EXISTS seen_wallets (wallet TEXT PRIMARY KEY, first_at INTEGER NOT NULL, last_at INTEGER NOT NULL);
+    CREATE TABLE IF NOT EXISTS app_trades (id TEXT PRIMARY KEY, at INTEGER NOT NULL, wallet TEXT NOT NULL, side TEXT NOT NULL, mint TEXT NOT NULL, usd REAL, ok INTEGER NOT NULL, fee_bps INTEGER NOT NULL DEFAULT 0, error TEXT);
+    CREATE INDEX IF NOT EXISTS app_trades_at ON app_trades (at DESC);
+    CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT NOT NULL);
   `);
   // older files: add columns that came later
   const cols = (db.prepare('PRAGMA table_info(wallet_sync)').all() as { name: string }[]).map((c) => c.name);

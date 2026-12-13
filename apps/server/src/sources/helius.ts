@@ -1,5 +1,5 @@
 import { config } from '../config.ts';
-import { getJson } from './fetch.ts';
+import { countCall, getJson } from './fetch.ts';
 
 // Helius parsed history + RPC. Shapes trimmed to the fields we read.
 export type HeliusTx = {
@@ -26,6 +26,7 @@ const OUT = () => new Error('helius_out');
 async function hjson<T>(url: string, init: RequestInit = {}): Promise<T> {
   for (let i = 0; ; i++) {
     if (heliusOut()) throw OUT();
+    countCall(url);
     const res = await fetch(url, { ...init, signal: AbortSignal.timeout(15_000) }).catch((e: Error) => e);
     if (res instanceof Error) {
       if (i >= 2) throw res;

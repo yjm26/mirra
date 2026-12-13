@@ -1,5 +1,6 @@
 import { HttpError } from '../http/router.ts';
 import type { Db } from '../db/db.ts';
+import { flags } from '../admin/flags.ts';
 import { getTokens } from '../wallets/tokens.ts';
 import { syncWallet } from '../wallets/sync.ts';
 import { buildMessages, short, type NewSwap, type PushMessage } from './messages.ts';
@@ -83,7 +84,7 @@ async function round(db: Db) {
 export function startWatcher(db: Db) {
   let busy = false;
   const tick = async () => {
-    if (busy) return;
+    if (busy || flags.alertsPaused) return;
     busy = true;
     try {
       await round(db);

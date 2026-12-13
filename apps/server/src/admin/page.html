@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Mirra Admin</title>
+<link rel="icon" href="data:,">
+<style>
+  :root {
+    --bg: #0A0B0D; --card: #121417; --raised: #1B1E23; --hair: rgba(255,255,255,0.08);
+    --ink: #F5F6F8; --sec: #B0B5BF; --muted: #717784; --up: #1CD468; --down: #F04752;
+    --r: 20px;
+  }
+  * { box-sizing: border-box; margin: 0; }
+  body { background: var(--bg); color: var(--ink); font: 14px/1.45 -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
+  main { max-width: 1120px; margin: 0 auto; padding: 28px 24px 64px; }
+  header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 28px; }
+  .brand { display: flex; align-items: baseline; gap: 10px; }
+  .brand b { font-size: 22px; font-weight: 600; letter-spacing: -0.02em; }
+  .pill { font-size: 12px; color: var(--sec); background: var(--raised); border-radius: 999px; padding: 3px 10px; }
+  .who { display: flex; align-items: center; gap: 12px; color: var(--sec); font-variant-numeric: tabular-nums; }
+  button { font: inherit; color: var(--ink); background: var(--raised); border: 0; border-radius: 999px; padding: 9px 16px; cursor: pointer; transition: transform 100ms ease-out, background 150ms; }
+  button:hover { background: #262A31; }
+  button:active { transform: scale(0.97); }
+  button.main { background: var(--ink); color: var(--bg); font-weight: 600; }
+  button.main:hover { background: #fff; }
+  button:disabled { opacity: 0.5; cursor: default; }
+  .card { background: var(--card); border: 1px solid var(--hair); border-radius: var(--r); padding: 20px; }
+  h2 { font-size: 13px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: 0.06em; margin: 32px 0 12px; }
+  h3 { font-size: 15px; font-weight: 600; margin-bottom: 14px; }
+  .tiles { display: grid; grid-template-columns: repeat(6, 1fr); gap: 12px; }
+  .tiles.four { grid-template-columns: repeat(4, 1fr); }
+  .tile .k { color: var(--muted); font-size: 12px; }
+  .tile .v { font-size: 30px; font-weight: 600; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; margin-top: 4px; }
+  .tile .s { color: var(--sec); font-size: 12px; margin-top: 2px; }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 12px; align-items: start; }
+  .bars { display: flex; align-items: flex-end; gap: 6px; height: 140px; }
+  .bar { flex: 1; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; gap: 6px; height: 100%; }
+  .bar i { display: block; width: 100%; border-radius: 6px; background: var(--raised); min-height: 3px; position: relative; overflow: hidden; }
+  .bar i u { position: absolute; left: 0; right: 0; bottom: 0; background: var(--ink); }
+  .bar span { font-size: 10px; color: var(--muted); font-variant-numeric: tabular-nums; }
+  .legend { display: flex; gap: 16px; color: var(--sec); font-size: 12px; margin-top: 12px; }
+  .legend em { display: inline-block; width: 8px; height: 8px; border-radius: 2px; margin-right: 6px; font-style: normal; }
+  table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+  td, th { text-align: left; padding: 9px 0; border-top: 1px solid var(--hair); font-weight: 400; }
+  th { color: var(--muted); font-size: 12px; border-top: 0; padding-top: 0; }
+  td.r, th.r { text-align: right; }
+  .mono { font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace; font-size: 12.5px; }
+  .muted { color: var(--muted); }
+  .sec { color: var(--sec); }
+  .up { color: var(--up); }
+  .down { color: var(--down); }
+  .row { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 12px 0; border-top: 1px solid var(--hair); }
+  .row:first-of-type { border-top: 0; padding-top: 0; }
+  .row p { color: var(--muted); font-size: 12px; }
+  .switch { width: 46px; height: 28px; border-radius: 999px; background: var(--raised); position: relative; padding: 0; flex: none; }
+  .switch::after { content: ""; position: absolute; top: 3px; left: 3px; width: 22px; height: 22px; border-radius: 50%; background: var(--sec); transition: transform 200ms cubic-bezier(.2,.8,.2,1), background 200ms; }
+  .switch.on { background: var(--down); }
+  .switch.on::after { transform: translateX(18px); background: #fff; }
+  .add { display: flex; gap: 8px; margin-top: 10px; }
+  input { flex: 1; font: inherit; color: var(--ink); background: var(--bg); border: 1px solid var(--hair); border-radius: 12px; padding: 9px 12px; outline: none; min-width: 0; }
+  input:focus { border-color: rgba(255,255,255,0.25); }
+  .chip { display: inline-flex; align-items: center; gap: 8px; background: var(--raised); border-radius: 999px; padding: 5px 6px 5px 12px; margin: 6px 6px 0 0; }
+  .chip button { padding: 2px 8px; background: transparent; color: var(--muted); }
+  .signin { max-width: 380px; margin: 14vh auto 0; text-align: center; }
+  .signin h1 { font-size: 26px; letter-spacing: -0.02em; margin-bottom: 6px; }
+  .signin p { color: var(--sec); margin-bottom: 22px; }
+  .err { color: var(--down); font-size: 13px; min-height: 20px; margin-top: 14px; }
+  .foot { color: var(--muted); font-size: 12px; margin-top: 28px; }
+  .empty { color: var(--muted); padding: 10px 0; }
+  [hidden] { display: none !important; }
+  @media (max-width: 900px) { .tiles { grid-template-columns: repeat(3, 1fr); } .tiles.four { grid-template-columns: repeat(2, 1fr); } .grid2 { grid-template-columns: 1fr; } }
+  @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <div class="brand"><b>Mirra</b><span class="pill">Admin</span></div>
+    <div class="who" id="who" hidden><span id="me" class="mono"></span><button id="out">Sign out</button></div>
+  </header>
+
+  <section id="signin" class="signin" hidden>
+    <h1>Admin sign-in</h1>
+    <p>Sign with an admin wallet. No transaction.</p>
+    <button class="main" id="connect">Connect wallet</button>
+    <div class="err" id="signinErr"></div>
+  </section>
+
+  <section id="dash" hidden>
+    <h2 style="margin-top:0">Users</h2>
+    <div class="tiles" id="userTiles"></div>
+    <div class="grid2">
+      <div class="card">
+        <h3>Daily users · last 14 days</h3>
+        <div class="bars" id="bars"></div>
+        <div class="legend"><span><em style="background:var(--raised)"></em>Active</span><span><em style="background:var(--ink)"></em>New</span><span id="platforms"></span></div>
+      </div>
+      <div class="card">
+        <h3>Recent users</h3>
+        <table><thead><tr><th>Wallet</th><th>App</th><th class="r">First seen</th><th class="r">Last seen</th></tr></thead><tbody id="recentUsers"></tbody></table>
+      </div>
+    </div>
+
+    <h2>Trades in Mirra</h2>
+    <div class="tiles four" id="tradeTiles"></div>
+    <div class="grid2">
+      <div class="card">
+        <h3>Latest trades</h3>
+        <table><thead><tr><th>Time</th><th>Wallet</th><th>Trade</th><th class="r">Size</th></tr></thead><tbody id="recentTrades"></tbody></table>
+      </div>
+      <div class="card">
+        <h3>Top tokens</h3>
+        <table><thead><tr><th>Token</th><th class="r">Trades</th><th class="r">Volume</th></tr></thead><tbody id="topTokens"></tbody></table>
+      </div>
+    </div>
+
+    <h2>Controls</h2>
+    <div class="grid2" style="margin-top:0">
+      <div class="card">
+        <div class="row"><div><b>Pause trading</b><p>Buy and sell stop in the app.</p></div><button class="switch" id="swTrade" aria-label="Pause trading"></button></div>
+        <div class="row"><div><b>Pause push alerts</b><p>Server stops sending trade alerts.</p></div><button class="switch" id="swAlerts" aria-label="Pause push alerts"></button></div>
+        <div class="row" style="display:block">
+          <b>Blocked tokens</b><p>No buys through Mirra.</p>
+          <div id="blocked"></div>
+          <form class="add" id="blockForm"><input id="blockInput" placeholder="Token address" autocomplete="off" spellcheck="false"><button type="submit">Block</button></form>
+          <div class="err" id="flagErr"></div>
+        </div>
+      </div>
+      <div class="card">
+        <h3>Alerts and system</h3>
+        <table><tbody id="system"></tbody></table>
+      </div>
+    </div>
+    <p class="foot" id="updated"></p>
+  </section>
+</main>
+<script src="/admin/page.js"></script>
+</body>
+</html>

@@ -10,6 +10,16 @@ export class HttpError extends Error {
   }
 }
 
+// A handler result sent as-is (HTML page, script) instead of JSON.
+export class Raw {
+  type: string;
+  body: string;
+  constructor(type: string, body: string) {
+    this.type = type;
+    this.body = body;
+  }
+}
+
 type Params = Record<string, string>;
 type Handler = (ctx: { params: Params; query: URLSearchParams; req: IncomingMessage; body: unknown }) => Promise<unknown>;
 type Route = { method: string; parts: string[]; handler: Handler };
@@ -31,6 +41,17 @@ export function createRouter(origins: string[]) {
   };
 
   const send = (res: ServerResponse, status: number, body: unknown) => {
+    if (body instanceof Raw) {
+      res.writeHead(status, {
+        'content-type': body.type,
+        'cache-control': 'no-store',
+        'x-frame-options': 'DENY',
+        'x-content-type-options': 'nosniff',
+        'referrer-policy': 'no-referrer',
+        'content-security-policy': "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https:; connect-src 'self'; frame-ancestors 'none'",
+      });
+      return void res.end(body.body);
+    }
     res.writeHead(status, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' });
     res.end(JSON.stringify(body));
   };
