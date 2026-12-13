@@ -7,7 +7,7 @@ import { z } from 'zod';
 import { useSession } from '@/features/session';
 import { signTransaction } from '@/features/session/wallet';
 import { apiPost } from '@/shared/lib/api';
-import { formatCount, formatPct, formatUsd } from '@/shared/lib/format';
+import { formatCount, formatPct, formatSol, formatUsd } from '@/shared/lib/format';
 import { color, motion, space } from '@/shared/theme';
 import { Button, Sheet, Skeleton, Tappable, Text, TokenBadge, toast } from '@/shared/ui';
 import { SwipeToConfirm } from '@/shared/ui/SwipeToConfirm';
@@ -119,7 +119,7 @@ export function TradeSheet() {
       setResult(
         buy
           ? { title: entry?.copyOf ? `Bought · copying ${entry.who}` : 'Bought', amount: `${formatCount(order.out)} ${token.symbol}`, sub: `for ${formatUsd(value)}`, signature: r.signature }
-          : { title: 'Sold', amount: `${formatCount(value)} ${token.symbol}`, sub: `for ≈ ${formatCount(order.out)} SOL`, signature: r.signature },
+          : { title: 'Sold', amount: `${formatCount(value)} ${token.symbol}`, sub: `for ≈ ${formatSol(order.out)} SOL`, signature: r.signature },
       );
       setStep('done');
     } catch (e) {
@@ -189,7 +189,7 @@ export function TradeSheet() {
                 ) : (
                   <Text variant="caption" tone="muted">
                     {buy
-                      ? `You have ${formatCount(bal.data.sol)} SOL${haveUsd !== null ? ` (${formatUsd(Math.max(0, haveUsd))})` : ''}`
+                      ? `You have ${formatSol(bal.data.sol)} SOL${haveUsd !== null ? ` (${formatUsd(Math.max(0, haveUsd))})` : ''}`
                       : `You have ${formatCount(bal.data.qty)} ${token.symbol}${priceUsd ? ` (${formatUsd(bal.data.qty * priceUsd)})` : ''}`}
                   </Text>
                 )}
@@ -247,7 +247,7 @@ export function TradeSheet() {
               <SwapCard
                 pay={
                   buy
-                    ? { label: 'You pay', amount: formatUsd(value), sub: solUsd ? `${formatCount(value / solUsd)} SOL` : undefined, symbol: 'SOL', imageUrl: SOL_IMAGE }
+                    ? { label: 'You pay', amount: formatUsd(value), sub: solUsd ? `${formatSol(value / solUsd)} SOL` : undefined, symbol: 'SOL', imageUrl: SOL_IMAGE }
                     : { label: 'You sell', amount: formatCount(value), sub: payUsd !== null ? `≈ ${formatUsd(payUsd)}` : undefined, symbol: token.symbol, imageUrl: token.imageUrl }
                 }
                 get={
@@ -255,7 +255,7 @@ export function TradeSheet() {
                     ? { label: 'You get about', amount: formatCount(getQty ?? 0), sub: `At least ${formatCount((getQty ?? 0) * (1 - SLIPPAGE))}`, symbol: token.symbol, imageUrl: token.imageUrl }
                     : {
                         label: 'You get about',
-                        amount: payUsd !== null && solUsd ? formatCount(payUsd / solUsd) : '—',
+                        amount: payUsd !== null && solUsd ? formatSol(payUsd / solUsd) : '—',
                         sub: payUsd !== null ? `At least ${formatUsd(payUsd * (1 - SLIPPAGE))}` : undefined,
                         symbol: 'SOL',
                         imageUrl: SOL_IMAGE,

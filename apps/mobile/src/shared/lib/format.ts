@@ -33,6 +33,9 @@ export function timeAgo(ts: number, now = Date.now()) {
   return `${Math.round(s / 86400)}d ago`;
 }
 
+// SOL amounts: small balances stay readable (0.041 SOL, not 0).
+export const formatSol = (v: number) => (Math.abs(v) >= 1000 ? formatCount(v) : v.toLocaleString('en-US', { maximumFractionDigits: Math.abs(v) >= 100 ? 1 : Math.abs(v) >= 1 ? 2 : 4 }));
+
 export const formatCount = (v: number) => (Math.abs(v) < 1000 ? String(Math.round(v * 10) / 10) : `${v < 0 ? '-' : ''}${compactUnit(Math.abs(v))}`);
 
 export const formatSignedPct = (v: number, digits = 1) => `${v > 0 ? '+' : v < 0 ? '−' : ''}${Math.abs(v * 100).toLocaleString('en-US', { maximumFractionDigits: digits })}%`;

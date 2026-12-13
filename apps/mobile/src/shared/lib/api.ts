@@ -23,9 +23,12 @@ export async function apiGet<T extends z.ZodType>(path: string, schema: T, signa
 }
 
 export async function apiPost<T extends z.ZodType>(path: string, body: unknown, schema: T): Promise<z.infer<T>> {
+  // One retry on a network error: after minutes in the wallet app the pooled connection can be dead, and
+  // Android does not retry a POST by itself. Safe for /swap/execute: it resends the same signed transaction.
+  const send = () => fetch(`${BASE_URL}${path}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
   let res: Response;
   try {
-    res = await fetch(`${BASE_URL}${path}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
+    res = await send().catch(send);
   } catch {
     throw new ApiError('offline');
   }
