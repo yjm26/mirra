@@ -139,7 +139,6 @@ export function TrackedWalletScreen({ address }: { address: string }) {
           onPress={() => {
             toggleFollow(address);
             forget(address);
-            toast.ok('Stopped tracking', label ?? shortAddress(address));
             router.back();
           }}
         />

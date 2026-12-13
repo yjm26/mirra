@@ -2,6 +2,10 @@ import { useEffect, useState } from 'react';
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
 import { storage } from '@/shared/lib/storage';
+import { shortAddress } from '@/shared/lib/format';
+import { toast } from '@/shared/ui/Toast';
+import { knownName } from '@/features/wallet-profile/mock';
+import { useTracker } from '@/features/tracker/store';
 
 type SessionState = {
   onboarded: boolean;
@@ -31,13 +35,20 @@ const toggle = (list: string[], v: string) => (list.includes(v) ? list.filter((x
 
 export const useSession = create<SessionState>()(
   persist(
-    (set) => ({
+    (set, get) => ({
       ...initial,
       finishOnboarding: () => set((s) => ({ onboarded: true, joinedAt: s.joinedAt ?? Date.now() })),
       setWallet: (walletAddress) => set({ walletAddress }),
       setUsername: (username) => set({ username }),
       followMany: (a) => set((s) => ({ followed: [...new Set([...s.followed, ...a])] })),
-      toggleFollow: (a) => set((s) => ({ followed: toggle(s.followed, a) })),
+      // Every Track button confirms with a toast.
+      toggleFollow: (a) => {
+        const on = !get().followed.includes(a);
+        set((s) => ({ followed: toggle(s.followed, a) }));
+        const name = useTracker.getState().labels[a] ?? knownName(a) ?? shortAddress(a);
+        if (on) toast.ok(`Tracking ${name}`, 'Added to your Tracker');
+        else toast.ok(`Stopped tracking ${name}`);
+      },
       toggleMute: (a) => set((s) => ({ muted: toggle(s.muted, a) })),
       setMinAlertUsd: (minAlertUsd) => set({ minAlertUsd }),
       setQuickBuyUsd: (quickBuyUsd) => set({ quickBuyUsd }),
