@@ -1,11 +1,12 @@
-import { Platform, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Platform, Pressable, StyleSheet, View } from 'react-native';
 import Animated from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
 import { SeekerConnectButton } from '@solana-mobile/seeker-connect-react-native';
 import { useConnectWallet, useSession } from '@/features/session';
 import { Button, MirraMark, Text } from '@/shared/ui';
-import { color, motion, space, screenTop } from '@/shared/theme';
+import * as Haptics from 'expo-haptics';
+import { color, fontFamily, motion, space, screenTop } from '@/shared/theme';
 
 const statusCopy = {
   declined: 'Declined. Nothing was shared.',
@@ -53,12 +54,19 @@ export function ConnectScreen() {
       </Animated.View>
 
       <View style={{ gap: space[3] }}>
-        <Button
-          label={status === 'connecting' ? 'Opening wallet' : 'Connect wallet'}
-          loading={status === 'connecting'}
-          full
-          onPress={onConnect}
-        />
+        {/* Same shape as the Seeker button below it. */}
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Connect wallet"
+          disabled={status === 'connecting'}
+          onPress={() => {
+            Haptics.selectionAsync().catch(() => {});
+            void onConnect();
+          }}
+          style={({ pressed }) => [styles.wallet, pressed && { opacity: 0.85 }]}
+        >
+          {status === 'connecting' ? <ActivityIndicator color={color.bg.base} /> : <Text style={styles.walletLabel}>Connect wallet</Text>}
+        </Pressable>
         {/* Seeker Connect's own button, drawn natively; it needs an explicit size. */}
         {Platform.OS === 'android' ? (
           <SeekerConnectButton variant="connect" theme="dark" enabled={status !== 'connecting'} style={styles.seeker} onPress={() => void onConnect()} />
@@ -73,4 +81,6 @@ const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: color.bg.base, paddingHorizontal: space[6] },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   seeker: { height: 56, width: '100%' },
+  wallet: { height: 56, borderRadius: 12, backgroundColor: '#FFFFFF', alignItems: 'center', justifyContent: 'center' },
+  walletLabel: { fontFamily: fontFamily.medium, fontSize: 20, lineHeight: 26, color: color.bg.base },
 });
