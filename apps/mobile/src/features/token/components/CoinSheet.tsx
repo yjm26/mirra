@@ -5,6 +5,7 @@ import * as Clipboard from 'expo-clipboard'
 import * as Haptics from 'expo-haptics'
 import { ArrowUpRight, Bell, Copy, Star, X } from 'lucide-react-native'
 import { useSession } from '@/features/session'
+import { openWallet } from '@/features/wallet-profile/open'
 import { formatUsd, shortAddress } from '@/shared/lib/format'
 import { color, fontFamily, hitSlop, radius, space } from '@/shared/theme'
 import { Button, CoinGeckoCredit, Sheet, Skeleton, Text, TokenBadge, toast } from '@/shared/ui'
@@ -147,54 +148,73 @@ function Body({
         </Pressable>
       </View>
 
-      <ScrollView contentContainerStyle={styles.body} showsVerticalScrollIndicator={false}>
-        <PriceChart address={address} priceUsd={t?.priceUsd ?? null} compact />
-
-        <ConfluenceStrip address={address} symbol={ref?.symbol} onOpenWallet={close} />
-
-        <Holders address={address} />
-
-        <View style={{ gap: space[3] }}>
-          <Text variant="label" tone="muted">
-            SAFETY
+      {info.isError ? (
+        <View style={[styles.body, { flex: 1, justifyContent: 'center', alignItems: 'center' }]}>
+          <Text variant="heading">Not a Solana token</Text>
+          <Text variant="caption" tone="muted" align="center">
+            {shortAddress(address)} has no active DEX pool on CoinGecko. It might be a wallet address.
           </Text>
-          <SafetyCard address={address} market={t} />
+          <Button
+            label="Open as wallet"
+            onPress={() => {
+              close()
+              openWallet(address)
+            }}
+            style={{ marginTop: space[2], minWidth: 180 }}
+          />
         </View>
+      ) : (
+        <>
+          <ScrollView contentContainerStyle={styles.body} showsVerticalScrollIndicator={false}>
+            <PriceChart address={address} priceUsd={t?.priceUsd ?? null} compact />
 
-        <CoinGeckoCredit />
-      </ScrollView>
+            <ConfluenceStrip address={address} symbol={ref?.symbol} onOpenWallet={close} />
 
-      <View style={styles.foot}>
-        <View style={styles.quick}>
-          {quickChips.map((q) => (
-            <Pressable
-              key={q}
-              style={({ pressed }) => [
-                styles.chip,
-                q === quickBuyUsd && styles.chipActive,
-                pressed && { opacity: 0.7, transform: [{ scale: 0.96 }] },
-              ]}
-              onPress={() => trade('buy', q)}
-              accessibilityRole="button"
-              accessibilityLabel={`Buy $${q}`}
-            >
-              <Text variant="caption" style={styles.chipText}>
-                ${q}
+            <Holders address={address} />
+
+            <View style={{ gap: space[3] }}>
+              <Text variant="label" tone="muted">
+                SAFETY
               </Text>
+              <SafetyCard address={address} market={t} />
+            </View>
+
+            <CoinGeckoCredit />
+          </ScrollView>
+
+          <View style={styles.foot}>
+            <View style={styles.quick}>
+              {quickChips.map((q) => (
+                <Pressable
+                  key={q}
+                  style={({ pressed }) => [
+                    styles.chip,
+                    q === quickBuyUsd && styles.chipActive,
+                    pressed && { opacity: 0.7, transform: [{ scale: 0.96 }] },
+                  ]}
+                  onPress={() => trade('buy', q)}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Buy $${q}`}
+                >
+                  <Text variant="caption" style={styles.chipText}>
+                    ${q}
+                  </Text>
+                </Pressable>
+              ))}
+            </View>
+            <View style={styles.actions}>
+              <Button label="Sell" variant="secondary" onPress={() => trade('sell')} style={{ flex: 1 }} />
+              <Button label={`Buy ${ref?.symbol ?? ''}`} onPress={() => trade('buy')} style={{ flex: 2 }} />
+            </View>
+            <Pressable onPress={full} style={styles.fullLink} accessibilityRole="link">
+              <Text variant="caption" tone="secondary" style={{ fontFamily: fontFamily.medium }}>
+                Full page
+              </Text>
+              <ArrowUpRight size={13} color={color.text.secondary} strokeWidth={2} />
             </Pressable>
-          ))}
-        </View>
-        <View style={styles.actions}>
-          <Button label="Sell" variant="secondary" onPress={() => trade('sell')} style={{ flex: 1 }} />
-          <Button label={`Buy ${ref?.symbol ?? ''}`} onPress={() => trade('buy')} style={{ flex: 2 }} />
-        </View>
-        <Pressable onPress={full} style={styles.fullLink} accessibilityRole="link">
-          <Text variant="caption" tone="secondary" style={{ fontFamily: fontFamily.medium }}>
-            Full page
-          </Text>
-          <ArrowUpRight size={13} color={color.text.secondary} strokeWidth={2} />
-        </Pressable>
-      </View>
+          </View>
+        </>
+      )}
       {ref ? <PriceAlertSheet open={alertOpen} onClose={() => setAlertOpen(false)} token={ref} priceUsd={t?.priceUsd ?? null} /> : null}
     </View>
   )
