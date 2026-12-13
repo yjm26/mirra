@@ -17,10 +17,18 @@ import { type AlertData, inAppAlert } from './inApp';
 export type { AlertData } from './inApp';
 
 // Alerts while Mirra is closed, without a push server: Android wakes the app about every
-// 15 minutes, it checks tracked wallets and copied coins, and shows what is new.
+// 15 minutes; it checks tracked wallets, price alerts, copied coins and dumps, and shows what is new.
 export const ALERT_TASK = 'mirra-alerts';
 const SEEN_KEY = 'mirra.alerts.seen.v2';
 const SEEN_DUMPS_KEY = 'mirra.alerts.dumps.v1';
+const HELD_KEY = 'mirra.alerts.held.v1';
+const MAX_DUMP_COINS = 10;
+const DUMP_FRESH_MS = 60 * 60_000;
+// SOL, USDC, USDT: no dev or whale to dump.
+const NOT_DUMPABLE = new Set(['So11111111111111111111111111111111111111112', 'EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v', 'Es9vMFrzaCERmJfrF4H2FYD4KCoNkY11McCe8BenwNYB']);
+
+const Held = z.object({ holdings: z.array(z.object({ token: z.object({ address: z.string(), symbol: z.string().nullable().optional() }), valueUsd: z.number() })) });
+const stable = (symbol?: string | null) => /^usd|usd$/i.test(symbol ?? '');
 
 const DumpsRes = z.object({
   token: z.object({ address: z.string(), symbol: z.string(), imageUrl: z.string().nullable() }),
@@ -151,12 +159,35 @@ export async function checkPriceAlerts(price: (mint: string) => Promise<number |
   }
 }
 
-// Whale / Dev dump alerts on watched or copied tokens; each tx fires once with a 1-tap Sell action.
+// Coins in your connected wallet worth $1+, biggest first. Read again at most every 10 minutes.
+async function heldMints(wallet: string | null): Promise<string[]> {
+  if (!wallet) return [];
+  let c: { wallet: string; at: number; mints: string[] } | null = null;
+  try {
+    const raw = storage.getItem(HELD_KEY);
+    if (typeof raw === 'string') c = JSON.parse(raw);
+  } catch {}
+  const mine = c?.wallet === wallet ? c : null;
+  if (mine && Date.now() - mine.at < 10 * 60_000) return mine.mints;
+  const p = await apiGet(`/wallets/${wallet}`, Held).catch(() => null);
+  if (!p) return mine?.mints ?? [];
+  const mints = p.holdings
+    .filter((h) => h.valueUsd >= 1 && !NOT_DUMPABLE.has(h.token.address) && !stable(h.token.symbol))
+    .sort((a, b) => b.valueUsd - a.valueUsd)
+    .map((h) => h.token.address);
+  storage.setItem(HELD_KEY, JSON.stringify({ wallet, at: Date.now(), mints }));
+  return mints;
+}
+
+// Dev / top-whale sells on coins you copied, hold or watch. Each sell alerts once; Sell only shows when you own the coin.
 export async function checkDumpAlerts() {
   const s = useSession.getState();
   if (s.dumpAlertsEnabled === false) return;
   const t = useTracker.getState();
-  const mints = [...new Set([...(s.watchlist ?? []).map((w) => w.address), ...t.copies.filter((c) => !c.alerted).map((c) => c.mint)])].slice(0, 8);
+  const copied = t.copies.filter((c) => !c.alerted).map((c) => c.mint);
+  const held = await heldMints(s.walletAddress);
+  const owned = new Set([...copied, ...held]);
+  const mints = [...new Set([...copied, ...held, ...(s.watchlist ?? []).map((w) => w.address)])].filter((m) => !NOT_DUMPABLE.has(m)).slice(0, MAX_DUMP_COINS);
   if (!mints.length) return;
 
   let seen: string[] = [];
@@ -170,15 +201,16 @@ export async function checkDumpAlerts() {
   for (const mint of mints) {
     const res = await apiGet(`/tokens/${mint}/dumps`, DumpsRes).catch(() => null);
     if (!res || !res.dumps.length) continue;
-    const latest = res.dumps.find((d) => !seenSet.has(d.txHash));
+    const latest = res.dumps.find((d) => !seenSet.has(d.txHash) && d.at > Date.now() - DUMP_FRESH_MS);
     if (!latest) continue;
     seenSet.add(latest.txHash);
     dirty = true;
     const who = latest.role === 'dev' ? 'Dev' : 'Top whale';
-    const held = latest.pctSupply !== null ? `${latest.pctSupply.toFixed(1)}% of supply` : null;
+    const share = latest.pctSupply !== null ? `${latest.pctSupply.toFixed(1)}% of supply` : null;
+    const mine = owned.has(mint);
     await show({
       title: `${who} sold ${res.token.symbol}`,
-      body: `${money(latest.usd)} sold.${held ? ` They held ${held}.` : ''}`,
+      body: `${money(latest.usd)} sold.${share ? ` They held ${share}.` : ''}${mine ? ' You hold it.' : ''}`,
       data: {
         kind: 'dump',
         mint: res.token.address,
@@ -186,12 +218,12 @@ export async function checkDumpAlerts() {
         imageUrl: res.token.imageUrl,
         side: 'sell',
         usd: latest.usd,
-        line: `${money(latest.usd)}${held ? ` · held ${held}` : ''}`,
-        cta: 'sell',
-        ctaLabel: 'Sell',
+        line: `${money(latest.usd)}${share ? ` · held ${share}` : ''}`,
+        cta: mine ? 'sell' : 'open',
+        ctaLabel: mine ? 'Sell' : 'View',
         danger: true,
       },
-      category: 'trade_sell',
+      category: mine ? 'trade_sell' : 'view_only',
     }).catch(() => {});
   }
 

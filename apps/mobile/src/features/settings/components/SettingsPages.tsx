@@ -88,7 +88,7 @@ export function NotificationSettings() {
           />
         </View>
         <Text variant="caption" tone="muted">
-          Alert with a 1-tap Sell action when a dev or top-10 whale sells $2K+ of a token you watch or copied.
+          A dev or top-10 whale sells $2K+ of a coin you hold, copied or starred.
         </Text>
       </View>
 

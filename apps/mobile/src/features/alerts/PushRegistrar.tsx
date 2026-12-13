@@ -32,6 +32,7 @@ if (native) {
     { identifier: 'sell', buttonTitle: 'Sell', options: { opensAppToForeground: true } },
     { identifier: 'open', buttonTitle: 'View', options: { opensAppToForeground: true } },
   ]).catch(() => {});
+  Notifications.setNotificationCategoryAsync('view_only', [{ identifier: 'open', buttonTitle: 'View', options: { opensAppToForeground: true } }]).catch(() => {});
   Notifications.setNotificationCategoryAsync('price_hit', [
     { identifier: 'buy', buttonTitle: 'Buy', options: { opensAppToForeground: true } },
     { identifier: 'open', buttonTitle: 'View', options: { opensAppToForeground: true } },
@@ -76,7 +77,7 @@ function useLocalAlerts(enabled: boolean) {
 function useExitAlerts() {
   const open = useTracker((s) => s.copies.some((c) => !c.alerted));
   const hasPrice = useSession((s) => (s.priceAlerts ?? []).some((a) => !a.triggered));
-  const watchDumps = useSession((s) => s.dumpAlertsEnabled !== false && (s.watchlist ?? []).length > 0);
+  const watchDumps = useSession((s) => s.dumpAlertsEnabled !== false && ((s.watchlist ?? []).length > 0 || !!s.walletAddress));
   useEffect(() => {
     if (!open && !hasPrice && !watchDumps) return;
     const fetchPrice = async (mint: string) => (await apiGet(`/tokens/${mint}`, TokenInfo)).priceUsd;
@@ -130,7 +131,7 @@ export function PushRegistrar() {
   // Background check (about every 15 min) while the app is closed.
   const copiesOpen = useTracker((s) => s.copies.some((c) => !c.alerted));
   const priceAlertsOpen = useSession((s) => (s.priceAlerts ?? []).some((a) => !a.triggered));
-  const dumpsOpen = useSession((s) => s.dumpAlertsEnabled !== false && (s.watchlist ?? []).length > 0);
+  const dumpsOpen = useSession((s) => s.dumpAlertsEnabled !== false && ((s.watchlist ?? []).length > 0 || !!s.walletAddress));
   useEffect(() => {
     syncBackgroundAlerts(!server && (tracking || copiesOpen || priceAlertsOpen || dumpsOpen)).catch((e: Error) => console.warn('background alerts', e.message));
   }, [server, tracking, copiesOpen, priceAlertsOpen, dumpsOpen]);
