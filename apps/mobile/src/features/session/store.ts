@@ -35,6 +35,8 @@ export type PriceAlert = {
   triggered?: boolean;
 };
 
+export type RecentSearch = { address: string; label: string; kind: 'token' | 'wallet' };
+
 type SessionState = {
   onboarded: boolean;
   walletAddress: string | null;
@@ -43,6 +45,7 @@ type SessionState = {
   muted: string[];
   watchlist: TokenRef[];
   priceAlerts: PriceAlert[];
+  recentSearches: RecentSearch[];
   safetyPrefs: SafetyPrefs;
   minAlertUsd: number;
   dumpAlertsEnabled: boolean;
@@ -59,6 +62,8 @@ type SessionState = {
   addPriceAlert: (a: Omit<PriceAlert, 'id'>) => void;
   removePriceAlert: (id: string) => void;
   markPriceAlert: (id: string) => void;
+  addRecentSearch: (r: RecentSearch) => void;
+  clearRecentSearches: () => void;
   setSafetyPrefs: (patch: Partial<SafetyPrefs>) => void;
   setMinAlertUsd: (v: number) => void;
   setDumpAlertsEnabled: (v: boolean) => void;
@@ -67,7 +72,7 @@ type SessionState = {
   reset: () => void;
 };
 
-const initial = { onboarded: false, walletAddress: null, username: null as string | null, followed: [] as string[], muted: [] as string[], watchlist: [] as TokenRef[], priceAlerts: [] as PriceAlert[], safetyPrefs: { ...SAFETY_PRESETS.balanced } as SafetyPrefs, minAlertUsd: 1000, dumpAlertsEnabled: true, quickBuyUsd: 50, slippage: 0.01, joinedAt: null as number | null };
+const initial = { onboarded: false, walletAddress: null, username: null as string | null, followed: [] as string[], muted: [] as string[], watchlist: [] as TokenRef[], priceAlerts: [] as PriceAlert[], recentSearches: [] as RecentSearch[], safetyPrefs: { ...SAFETY_PRESETS.balanced } as SafetyPrefs, minAlertUsd: 1000, dumpAlertsEnabled: true, quickBuyUsd: 50, slippage: 0.01, joinedAt: null as number | null };
 
 const toggle = (list: string[], v: string) => (list.includes(v) ? list.filter((x) => x !== v) : [...list, v]);
 
@@ -112,6 +117,11 @@ export const useSession = create<SessionState>()(
       },
       markPriceAlert: (id) =>
         set((s) => ({ priceAlerts: (s.priceAlerts ?? []).map((x) => (x.id === id ? { ...x, triggered: true } : x)) })),
+      addRecentSearch: (r) =>
+        set((s) => ({
+          recentSearches: [r, ...(s.recentSearches ?? []).filter((x) => x.address !== r.address)].slice(0, 6),
+        })),
+      clearRecentSearches: () => set({ recentSearches: [] }),
       setSafetyPrefs: (patch) => set((s) => ({ safetyPrefs: { ...(s.safetyPrefs ?? SAFETY_PRESETS.balanced), ...patch } })),
       setMinAlertUsd: (minAlertUsd) => set({ minAlertUsd }),
       setDumpAlertsEnabled: (dumpAlertsEnabled) => set({ dumpAlertsEnabled }),

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Pressable, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import Animated from 'react-native-reanimated';
 import { router } from 'expo-router';
 import { Bell, Share2 } from 'lucide-react-native';
@@ -12,7 +12,7 @@ import { feedQuery } from '@/features/following/api';
 import { periodTradersQuery } from '@/features/leaderboard/api';
 import { queryClient } from '@/shared/lib/queryClient';
 import Svg, { Path } from 'react-native-svg';
-import { CoinGeckoCredit, EmptyState, ListSkeleton, MirraMark, QueryView, Screen, Skeleton, Tappable, Text, TokenBadge } from '@/shared/ui';
+import { CoinGeckoCredit, EmptyState, ListSkeleton, MirraMark, QueryView, Screen, Skeleton, Tappable, Text, TokenBadge, usePullRefresh } from '@/shared/ui';
 import { formatPct, formatSignedUsd, formatUsd } from '@/shared/lib/format';
 import { color, fontFamily, hitSlop, motion, radius, space } from '@/shared/theme';
 import { useTrendingTokens, type Duration } from '@/features/discover/api';
@@ -40,7 +40,9 @@ export function HomeScreen() {
   const share = useShareCard((s) => s.open);
   const wallet = useSession((s) => s.walletAddress);
   const followed = useSession((s) => s.followed);
+  const hasPriceAlert = useSession((s) => (s.priceAlerts ?? []).some((a) => !a.triggered));
   const mine = useWalletProfile(wallet ?? '');
+  const refresh = usePullRefresh([['wallet'], ['trending'], ['top-trades'], ['market']]);
 
   // Warm Leaderboard and Feed caches shortly after Home renders so tab switches feel instant.
   useEffect(() => {
@@ -59,13 +61,14 @@ export function HomeScreen() {
   };
 
   return (
-    <Screen refreshControl={<RefreshControl refreshing={mine.isRefetching} onRefresh={() => void mine.refetch()} tintColor={color.text.secondary} />}>
+    <Screen refreshControl={refresh}>
       {/* Brand bar */}
       <View style={styles.top}>
         <MirraMark size={28} />
         <View style={styles.topRight}>
           <Pressable hitSlop={hitSlop} accessibilityRole="button" accessibilityLabel="Alerts" style={styles.iconBtn} onPress={() => router.push('/alerts')}>
             <Bell size={18} color={color.text.secondary} strokeWidth={1.75} />
+            {hasPriceAlert ? <View style={styles.bellDot} /> : null}
           </Pressable>
           <Pressable hitSlop={hitSlop} accessibilityRole="button" accessibilityLabel="Share PnL card" style={styles.iconBtn} onPress={sharePnl}>
             <Share2 size={18} color={color.text.secondary} strokeWidth={1.75} />
@@ -416,6 +419,15 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     borderRadius: radius.pill,
+  },
+  bellDot: {
+    position: 'absolute',
+    top: 7,
+    right: 7,
+    width: 6,
+    height: 6,
+    borderRadius: 3,
+    backgroundColor: color.pnl.up,
   },
 
   balanceRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: space[1] },

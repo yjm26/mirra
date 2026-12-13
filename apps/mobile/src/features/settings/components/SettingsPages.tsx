@@ -1,17 +1,18 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { DevSettings, Platform, Pressable, StyleSheet, Switch, TextInput, View } from 'react-native';
 import { router } from 'expo-router';
 import * as Clipboard from 'expo-clipboard';
 import * as Haptics from 'expo-haptics';
-import { Copy, Zap } from 'lucide-react-native';
+import { Copy, Trash2, Zap } from 'lucide-react-native';
 import { useQueryClient } from '@tanstack/react-query';
 import { useConnectWallet, useSession } from '@/features/session';
+import { useCoinSheet } from '@/features/token';
 import { feeText, useMirraFee } from '@/features/token/api';
 import { DEV_STATES, useDevState } from '@/shared/lib/devState';
-import { shortAddress } from '@/shared/lib/format';
+import { formatUsd, shortAddress } from '@/shared/lib/format';
 import { APPEARANCE_KEY, appearance, color, fontFamily, space, type Appearance, radius } from '@/shared/theme';
 import { storage } from '@/shared/lib/storage';
-import { Avatar, Button, Field, Header, Screen, Text, toast } from '@/shared/ui';
+import { Avatar, Button, Field, Header, Screen, Text, TokenBadge, toast } from '@/shared/ui';
 import { useNotificationPermission } from '../useNotificationPermission';
 
 export function AccountSettings() {
@@ -55,9 +56,10 @@ const permissionCopy = { granted: 'On', denied: 'Blocked in system settings', un
 const ALERT_THRESHOLDS = [100, 500, 1000, 5000, 10000] as const;
 
 export function NotificationSettings() {
-  const { minAlertUsd, setMinAlertUsd, dumpAlertsEnabled, setDumpAlertsEnabled } = useSession();
+  const { minAlertUsd, setMinAlertUsd, dumpAlertsEnabled, setDumpAlertsEnabled, priceAlerts, removePriceAlert } = useSession();
   const notif = useNotificationPermission();
   const dumpsOn = dumpAlertsEnabled !== false;
+  const activeAlerts = useMemo(() => (priceAlerts ?? []).filter((a) => !a.triggered), [priceAlerts]);
   return (
     <Screen>
       <Header title="Notifications" back />
@@ -120,6 +122,52 @@ export function NotificationSettings() {
             );
           })}
         </View>
+      </View>
+
+      <View style={styles.card}>
+        <View style={styles.cardHead}>
+          <Text style={styles.cardTitle}>Active price alerts</Text>
+          <Text style={styles.cardVal}>{activeAlerts.length}</Text>
+        </View>
+        {activeAlerts.length === 0 ? (
+          <Text variant="caption" tone="muted">
+            No active price targets. Tap the bell on any token to set one.
+          </Text>
+        ) : (
+          <View style={{ gap: space[2] }}>
+            {activeAlerts.map((a) => (
+              <View key={a.id} style={styles.alertRow}>
+                <Pressable
+                  style={styles.alertMain}
+                  onPress={() => useCoinSheet.getState().open(a.mint)}
+                  accessibilityRole="button"
+                >
+                  <TokenBadge symbol={a.symbol} imageUrl={a.imageUrl} size={32} />
+                  <View style={{ flex: 1, gap: 1 }}>
+                    <Text style={styles.alertSym} numberOfLines={1}>
+                      {a.symbol}
+                    </Text>
+                    <Text variant="caption" tone="muted">
+                      {a.direction === 'above' ? 'Above' : 'Below'} {formatUsd(a.targetPriceUsd)}
+                    </Text>
+                  </View>
+                </Pressable>
+                <Pressable
+                  onPress={() => {
+                    Haptics.selectionAsync().catch(() => {});
+                    removePriceAlert(a.id);
+                  }}
+                  hitSlop={8}
+                  style={styles.alertDel}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Delete ${a.symbol} alert`}
+                >
+                  <Trash2 size={15} color={color.text.muted} strokeWidth={1.9} />
+                </Pressable>
+              </View>
+            ))}
+          </View>
+        )}
       </View>
     </Screen>
   );
@@ -427,4 +475,8 @@ const styles = StyleSheet.create({
   saveBtnText: { fontFamily: fontFamily.display, fontSize: 12, color: color.accent.on },
   saveBtnTextOff: { color: color.text.muted },
   input: { minHeight: 48, paddingHorizontal: space[3], backgroundColor: color.bg.surface, borderWidth: 1, borderColor: color.border.hairline, color: color.text.primary, fontFamily: fontFamily.regular, fontSize: 16, borderRadius: radius.md },
+  alertRow: { flexDirection: 'row', alignItems: 'center', gap: space[2], paddingTop: space[2], borderTopWidth: StyleSheet.hairlineWidth, borderColor: color.border.hairline },
+  alertMain: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: space[3] },
+  alertSym: { fontFamily: fontFamily.display, fontSize: 14, color: color.text.primary },
+  alertDel: { width: 32, height: 32, borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center' },
 });

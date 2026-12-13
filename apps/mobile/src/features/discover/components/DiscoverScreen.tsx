@@ -7,10 +7,10 @@ import { SAFETY_PRESETS, useSession } from '@/features/session';
 import { useCoinSheet } from '@/features/token';
 import { openWallet } from '@/features/wallet-profile/open';
 import { isSolAddress } from '@/features/tracker/copy';
-import { formatPct, formatUsd, timeAgo } from '@/shared/lib/format';
+import { formatPct, formatUsd, shortAddress, timeAgo } from '@/shared/lib/format';
 import type { MarketToken } from '@/shared/market/schema';
 import { color, fontFamily, motion, radius, space } from '@/shared/theme';
-import { Button, CoinGeckoCredit, ListSkeleton, QueryView, Screen, Segmented, Tappable, Text, TokenBadge } from '@/shared/ui';
+import { Button, CoinGeckoCredit, ListSkeleton, QueryView, Screen, Segmented, Tappable, Text, TokenBadge, usePullRefresh } from '@/shared/ui';
 import { findToken, useNarratives, useNewPools, useScreenedPools, useTrendingTokens, type Duration, type NarrativeSector } from '../api';
 import { TrendingCard } from './TrendingCard';
 import { TrendingInfo } from './TrendingInfo';
@@ -33,6 +33,10 @@ export function DiscoverScreen() {
   const [sectorId, setSectorId] = useState<string | null>(null);
   const [win, setWin] = useState<Duration>('24h');
   const prefs = useSession((s) => s.safetyPrefs ?? SAFETY_PRESETS.balanced);
+  const recent = useSession((s) => s.recentSearches);
+  const addRecent = useSession((s) => s.addRecentSearch);
+  const clearRecent = useSession((s) => s.clearRecentSearches);
+  const refresh = usePullRefresh([['trending'], ['tokens'], ['markets', 'narratives']]);
 
   const trending = useTrendingTokens(win);
   const newQ = useNewPools(mode === 'new');
@@ -46,8 +50,14 @@ export function DiscoverScreen() {
     if (!trimmed) return;
     setMiss(false);
     const hit = await findToken(trimmed);
-    if (hit) return open(hit.address);
-    if (isAddr) return openWallet(trimmed);
+    if (hit) {
+      addRecent({ address: hit.address, label: hit.symbol || shortAddress(hit.address), kind: 'token' });
+      return open(hit.address);
+    }
+    if (isAddr) {
+      addRecent({ address: trimmed, label: shortAddress(trimmed), kind: 'wallet' });
+      return openWallet(trimmed);
+    }
     setMiss(true);
   }
 
@@ -60,7 +70,7 @@ export function DiscoverScreen() {
   };
 
   return (
-    <Screen keyboardShouldPersistTaps="handled">
+    <Screen keyboardShouldPersistTaps="handled" refreshControl={refresh}>
       <View style={[styles.search, miss && styles.searchMiss]}>
         <Search color={color.text.muted} size={18} strokeWidth={1.75} />
         <TextInput
@@ -98,11 +108,54 @@ export function DiscoverScreen() {
             label="Open wallet"
             size="sm"
             icon={<Wallet size={14} color={color.accent.on} strokeWidth={2} />}
-            onPress={() => openWallet(trimmed)}
+            onPress={() => {
+              addRecent({ address: trimmed, label: shortAddress(trimmed), kind: 'wallet' });
+              openWallet(trimmed);
+            }}
             style={{ flex: 1 }}
           />
-          <Button label="Open token" size="sm" variant="secondary" onPress={() => open(trimmed)} style={{ flex: 1 }} />
+          <Button
+            label="Open token"
+            size="sm"
+            variant="secondary"
+            onPress={() => {
+              addRecent({ address: trimmed, label: shortAddress(trimmed), kind: 'token' });
+              open(trimmed);
+            }}
+            style={{ flex: 1 }}
+          />
         </Animated.View>
+      ) : (recent ?? []).length > 0 && !trimmed ? (
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.recentRail}>
+          {(recent ?? []).map((r) => (
+            <Pressable
+              key={r.address}
+              onPress={() => {
+                Haptics.selectionAsync().catch(() => {});
+                if (r.kind === 'wallet') openWallet(r.address);
+                else open(r.address);
+              }}
+              style={styles.recentChip}
+            >
+              <Text style={styles.recentText} numberOfLines={1}>
+                {r.label}
+              </Text>
+            </Pressable>
+          ))}
+          <Pressable
+            onPress={() => {
+              Haptics.selectionAsync().catch(() => {});
+              clearRecent();
+            }}
+            style={styles.recentClear}
+            accessibilityRole="button"
+            accessibilityLabel="Clear recent searches"
+          >
+            <Text variant="caption" tone="muted">
+              Clear
+            </Text>
+          </Pressable>
+        </ScrollView>
       ) : null}
 
       {miss ? (
@@ -356,6 +409,10 @@ const styles = StyleSheet.create({
   input: { flex: 1, color: color.text.primary, fontFamily: fontFamily.regular, fontSize: 15 },
   scanBtn: { width: 32, height: 32, borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center' },
   addrActions: { flexDirection: 'row', gap: space[2] },
+  recentRail: { gap: space[2], alignItems: 'center' },
+  recentChip: { paddingHorizontal: 11, paddingVertical: 6, borderRadius: radius.pill, backgroundColor: color.bg.surface, borderWidth: 1, borderColor: color.border.hairline },
+  recentText: { fontFamily: fontFamily.medium, fontSize: 12.5, color: color.text.secondary },
+  recentClear: { paddingHorizontal: 8, paddingVertical: 6 },
   head: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: space[1] },
   trendBar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: space[2] },
   modeTabs: { flexDirection: 'row', alignItems: 'center', gap: space[4] },

@@ -4,7 +4,7 @@ import Animated from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
 import * as Haptics from 'expo-haptics';
-import { Bell, ChevronLeft, Globe, Send, Star } from 'lucide-react-native';
+import { ArrowUpRight, Bell, ChevronLeft, Globe, Send, Star } from 'lucide-react-native';
 import { TrackButton, useSession } from '@/features/session';
 import { shortAddress } from '@/shared/lib/format';
 import { color, motion, screenTop, space, radius } from '@/shared/theme';
@@ -130,36 +130,40 @@ export function TokenScreen({ address }: { address: string }) {
           </View>
         )}
 
-        {socials.data && (socials.data.website || socials.data.twitter || socials.data.telegram) ? (
-          <View style={styles.socialsRow}>
-            {socials.data.website ? (
-              <Pressable style={styles.socialPill} onPress={() => void Linking.openURL(socials.data!.website!).catch(() => {})}>
-                <Globe size={13} color={color.text.secondary} strokeWidth={2} />
-                <Text variant="caption" tone="secondary">
-                  Website
-                </Text>
-              </Pressable>
-            ) : null}
-            {socials.data.twitter ? (
-              <Pressable style={styles.socialPill} onPress={() => void Linking.openURL(socials.data!.twitter!).catch(() => {})}>
-                <Text variant="caption" tone="secondary" style={{ fontWeight: '700' }}>
-                  𝕏
-                </Text>
-                <Text variant="caption" tone="secondary">
-                  X
-                </Text>
-              </Pressable>
-            ) : null}
-            {socials.data.telegram ? (
-              <Pressable style={styles.socialPill} onPress={() => void Linking.openURL(socials.data!.telegram!).catch(() => {})}>
-                <Send size={12} color={color.text.secondary} strokeWidth={2} />
-                <Text variant="caption" tone="secondary">
-                  Telegram
-                </Text>
-              </Pressable>
-            ) : null}
-          </View>
-        ) : null}
+        <View style={styles.socialsRow}>
+          {socials.data?.website ? (
+            <Pressable style={styles.socialPill} onPress={() => void Linking.openURL(socials.data!.website!).catch(() => {})}>
+              <Globe size={13} color={color.text.secondary} strokeWidth={2} />
+              <Text variant="caption" tone="secondary">
+                Website
+              </Text>
+            </Pressable>
+          ) : null}
+          {socials.data?.twitter ? (
+            <Pressable style={styles.socialPill} onPress={() => void Linking.openURL(socials.data!.twitter!).catch(() => {})}>
+              <Text variant="caption" tone="secondary" style={{ fontWeight: '700' }}>
+                𝕏
+              </Text>
+              <Text variant="caption" tone="secondary">
+                X
+              </Text>
+            </Pressable>
+          ) : null}
+          {socials.data?.telegram ? (
+            <Pressable style={styles.socialPill} onPress={() => void Linking.openURL(socials.data!.telegram!).catch(() => {})}>
+              <Send size={12} color={color.text.secondary} strokeWidth={2} />
+              <Text variant="caption" tone="secondary">
+                Telegram
+              </Text>
+            </Pressable>
+          ) : null}
+          <Pressable style={styles.socialPill} onPress={() => void Linking.openURL(`https://solscan.io/token/${address}`).catch(() => {})}>
+            <Text variant="caption" tone="secondary">
+              Solscan
+            </Text>
+            <ArrowUpRight size={12} color={color.text.secondary} strokeWidth={2} />
+          </Pressable>
+        </View>
 
         <PriceChart address={address} priceUsd={t?.priceUsd ?? null} />
 

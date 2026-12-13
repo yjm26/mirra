@@ -1,10 +1,11 @@
 import { useState } from 'react';
-import { Pressable, Share, StyleSheet, View } from 'react-native';
+import { Linking, Pressable, Share, StyleSheet, TextInput, View } from 'react-native';
 import Animated from 'react-native-reanimated';
 import * as Clipboard from 'expo-clipboard';
+import * as Haptics from 'expo-haptics';
 import { router } from 'expo-router';
 import Svg, { Circle, G, Line, Text as SvgText } from 'react-native-svg';
-import { ArrowLeftRight, Bell, BellOff, CalendarDays, ChevronLeft, Clock, Copy, Share as ShareIcon } from 'lucide-react-native';
+import { ArrowLeftRight, ArrowUpRight, Bell, BellOff, CalendarDays, Check, ChevronLeft, Clock, Copy, Pencil, Share as ShareIcon, X } from 'lucide-react-native';
 import { TrackButton, useSession } from '@/features/session';
 import { useShareCard } from '@/features/token';
 import { CoinGeckoCredit,
@@ -39,7 +40,7 @@ import {
 import { color, hitSlop, motion, radius, space, surface } from '@/shared/theme';
 import { useRelatedWallets, useWalletFeed, useWalletProfile } from '../api';
 import { knownName } from '../mock';
-import { useCopyRules, useWalletLabel } from '@/features/tracker/store';
+import { useCopyRules, useTracker, useWalletLabel } from '@/features/tracker/store';
 import type { ProfileRange, RelatedWallets, WalletProfile, WalletTrade } from '../schema';
 import { openWallet } from '../open';
 
@@ -133,6 +134,9 @@ function Profile({ p, name }: { p: WalletProfile; name: string | null }) {
   const [list, setList] = useState<List>('holdings');
   const [tag, setTag] = useState<string | null>(null);
   const [at, setAt] = useState<number | null>(null);
+  const [editing, setEditing] = useState(false);
+  const [draft, setDraft] = useState('');
+  const setLabel = useTracker((x) => x.setLabel);
   const s = p.stats[range] ?? p.stats['30d'];
   const share = useShareCard((x) => x.open);
   const copyOn = useCopyRules(p.address).on;
@@ -156,25 +160,100 @@ function Profile({ p, name }: { p: WalletProfile; name: string | null }) {
             <Button label={copyOn ? 'Copying' : 'Copy trade'} variant={copyOn ? 'secondary' : 'primary'} onPress={() => router.push({ pathname: '/tracker/[address]', params: { address: p.address } })} style={styles.follow} />
           </View>
         </View>
-        <View style={{ gap: 2 }}>
-          <Text variant="title" numberOfLines={1}>
-            {name ?? shortAddress(p.address)}
-          </Text>
-          <Pressable
-            style={styles.addr}
-            onPress={() => {
-              void Clipboard.setStringAsync(p.address).catch(() => {});
-              toast.ok('Address copied');
-            }}
-            hitSlop={hitSlop}
-            accessibilityRole="button"
-            accessibilityLabel="Copy wallet address"
-          >
+        <View style={{ gap: 4 }}>
+          {editing ? (
+            <View style={styles.renameRow}>
+              <TextInput
+                value={draft}
+                onChangeText={setDraft}
+                placeholder="Label this wallet"
+                placeholderTextColor={color.text.muted}
+                autoFocus
+                maxLength={28}
+                returnKeyType="done"
+                onSubmitEditing={() => {
+                  const clean = draft.trim();
+                  setLabel(p.address, clean || null);
+                  setEditing(false);
+                  toast.ok(clean ? `Labeled "${clean}"` : 'Label cleared');
+                }}
+                style={styles.renameInput}
+              />
+              <Pressable
+                onPress={() => {
+                  Haptics.selectionAsync().catch(() => {});
+                  const clean = draft.trim();
+                  setLabel(p.address, clean || null);
+                  setEditing(false);
+                  toast.ok(clean ? `Labeled "${clean}"` : 'Label cleared');
+                }}
+                style={styles.renameSave}
+                accessibilityRole="button"
+                accessibilityLabel="Save wallet label"
+              >
+                <Check size={15} color={color.accent.on} strokeWidth={2.2} />
+              </Pressable>
+              <Pressable
+                onPress={() => setEditing(false)}
+                style={styles.renameCancel}
+                accessibilityRole="button"
+                accessibilityLabel="Cancel rename"
+              >
+                <X size={15} color={color.text.muted} strokeWidth={2} />
+              </Pressable>
+            </View>
+          ) : (
+            <View style={styles.nameHeadRow}>
+              <Text variant="title" numberOfLines={1} style={{ flexShrink: 1 }}>
+                {name ?? shortAddress(p.address)}
+              </Text>
+              <Pressable
+                hitSlop={hitSlop}
+                onPress={() => {
+                  Haptics.selectionAsync().catch(() => {});
+                  setDraft(name ?? '');
+                  setEditing(true);
+                }}
+                style={styles.editBtn}
+                accessibilityRole="button"
+                accessibilityLabel="Label wallet"
+              >
+                <Pencil size={13} color={color.text.muted} strokeWidth={1.9} />
+              </Pressable>
+            </View>
+          )}
+          <View style={styles.addrRow}>
+            <Pressable
+              style={styles.addr}
+              onPress={() => {
+                void Clipboard.setStringAsync(p.address).catch(() => {});
+                toast.ok('Address copied');
+              }}
+              hitSlop={hitSlop}
+              accessibilityRole="button"
+              accessibilityLabel="Copy wallet address"
+            >
+              <Text variant="caption" tone="muted">
+                {name ? shortAddress(p.address) : 'Copy address'}
+              </Text>
+              <Copy size={12} color={color.text.muted} strokeWidth={1.75} />
+            </Pressable>
             <Text variant="caption" tone="muted">
-              {name ? shortAddress(p.address) : 'Copy address'}
+              ·
             </Text>
-            <Copy size={12} color={color.text.muted} strokeWidth={1.75} />
-          </Pressable>
+            <Pressable
+              style={styles.addr}
+              onPress={() => void Linking.openURL(`https://solscan.io/account/${p.address}`).catch(() => {})}
+              hitSlop={hitSlop}
+              accessibilityRole="link"
+              accessibilityLabel="View on Solscan"
+            >
+              <Text variant="caption" tone="muted">
+                Solscan
+              </Text>
+              <ArrowUpRight size={12} color={color.text.muted} strokeWidth={1.75} />
+            </Pressable>
+          </View>
         </View>
         {p.tags.length ? (
           <View style={{ gap: space[2] }}>
@@ -1057,4 +1136,11 @@ const styles = StyleSheet.create({
     borderWidth: 2,
     borderColor: color.bg.base,
   },
+  nameHeadRow: { flexDirection: 'row', alignItems: 'center', gap: space[2] },
+  editBtn: { width: 26, height: 26, borderRadius: radius.pill, backgroundColor: color.bg.surface, borderWidth: 1, borderColor: color.border.hairline, alignItems: 'center', justifyContent: 'center' },
+  renameRow: { flexDirection: 'row', alignItems: 'center', gap: space[2] },
+  renameInput: { flex: 1, height: 40, paddingHorizontal: space[3], borderRadius: radius.md, backgroundColor: color.bg.surface, borderWidth: 1, borderColor: color.border.strong, color: color.text.primary, fontSize: 15 },
+  renameSave: { width: 34, height: 34, borderRadius: radius.pill, backgroundColor: color.accent.fill, alignItems: 'center', justifyContent: 'center' },
+  renameCancel: { width: 34, height: 34, borderRadius: radius.pill, backgroundColor: color.bg.surface, borderWidth: 1, borderColor: color.border.hairline, alignItems: 'center', justifyContent: 'center' },
+  addrRow: { flexDirection: 'row', alignItems: 'center', gap: space[2], flexWrap: 'wrap' },
 });
