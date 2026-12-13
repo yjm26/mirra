@@ -1,40 +1,42 @@
 import { StyleSheet, View } from 'react-native';
 import type { TopTrade } from '@/shared/lib/mock';
 import { formatUsd } from '@/shared/lib/format';
-import { color, space, surface, radius } from '@/shared/theme';
-import { Avatar, PnlText, Tappable, Text } from '@/shared/ui';
+import { color, fontFamily, radius, space } from '@/shared/theme';
+import { Avatar, PnlText, Tappable, Text, TokenBadge } from '@/shared/ui';
 import { openWallet } from '@/features/wallet-profile/open';
 
-// Weekly top trade: PnL leads, trader under a divider.
+// Mirra's Numbers-First trade card: crisp PnL headline, token identity top-right, trader line below.
 export function TopTradeCard({ t }: { t: TopTrade }) {
   return (
     <Tappable
       onPress={() => openWallet(t.traderAddress)}
       accessibilityRole="button"
       accessibilityLabel={`${t.trader} made ${formatUsd(t.pnlUsd)} on ${t.token.symbol}`}
-      style={[surface.card, styles.base]}
+      style={styles.base}
       hoverColor={color.bg.raised}
     >
-      <View style={styles.pad}>
-        <View style={styles.row}>
-          <Text variant="caption" tone="muted" style={{ flex: 1 }}>
+      <View style={styles.topRow}>
+        <View style={styles.tokenPill}>
+          <TokenBadge symbol={t.token.symbol} imageUrl={t.token.imageUrl} size={18} />
+          <Text style={styles.sym} numberOfLines={1}>
             {t.token.symbol}
           </Text>
-          <View style={[styles.status, t.open ? styles.statusOpen : styles.statusClosed]}>
-            <Text variant="label" style={{ fontSize: 10, color: t.open ? color.text.primary : color.text.secondary }}>
-              {t.open ? 'Holding' : 'Sold · 24h'}
-            </Text>
-          </View>
         </View>
-        <PnlText variant="number" value={t.pnlUsd} compact={Math.abs(t.pnlUsd) >= 10_000} numberOfLines={1} />
+        <Text style={styles.state}>{t.open ? 'Open' : 'Closed'}</Text>
       </View>
-      <View style={[styles.row, styles.foot]}>
-        <Avatar seed={t.traderAddress} size={20} />
-        <Text variant="caption" numberOfLines={1} style={{ flex: 1 }}>
+
+      <PnlText
+        variant="number"
+        value={t.pnlUsd}
+        compact={Math.abs(t.pnlUsd) >= 100_000}
+        numberOfLines={1}
+        style={styles.pnl}
+      />
+
+      <View style={styles.foot}>
+        <Avatar seed={t.traderAddress} size={16} />
+        <Text variant="caption" tone="muted" numberOfLines={1} style={styles.trader}>
           {t.trader}
-        </Text>
-        <Text variant="caption" tone="muted">
-          ›
         </Text>
       </View>
     </Tappable>
@@ -42,11 +44,20 @@ export function TopTradeCard({ t }: { t: TopTrade }) {
 }
 
 const styles = StyleSheet.create({
-  base: { width: 228, overflow: 'hidden', borderRadius: radius.lg },
-  pad: { padding: space[4], gap: space[2] },
-  row: { flexDirection: 'row', alignItems: 'center', gap: space[2] },
-  foot: { paddingHorizontal: space[4], paddingVertical: space[3], borderTopWidth: 2, borderTopColor: surface.divider },
-  status: { paddingHorizontal: 6, paddingVertical: 1, borderRadius: radius.pill },
-  statusOpen: { backgroundColor: color.bg.raised },
-  statusClosed: { backgroundColor: color.bg.raised },
+  base: {
+    width: 176,
+    backgroundColor: color.bg.surface,
+    borderRadius: radius.lg,
+    borderWidth: 1,
+    borderColor: color.border.hairline,
+    padding: space[3] + 2,
+    gap: space[2],
+  },
+  topRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: space[2] },
+  tokenPill: { flexDirection: 'row', alignItems: 'center', gap: 6, flex: 1, minWidth: 0 },
+  sym: { fontFamily: fontFamily.display, fontSize: 13, color: color.text.primary },
+  state: { fontFamily: fontFamily.medium, fontSize: 11, color: color.text.muted },
+  pnl: { fontFamily: fontFamily.display, fontSize: 21, lineHeight: 26, letterSpacing: -0.6 },
+  foot: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 2 },
+  trader: { flex: 1, fontSize: 12 },
 });
