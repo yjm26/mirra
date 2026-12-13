@@ -6,11 +6,15 @@ import { z } from 'zod';
 import { FeedItem } from '@/features/following/api';
 import { useSession } from '@/features/session';
 import { TokenInfo } from '@/features/token/api';
-import { DEFAULT_RULES, spentToday, useTracker } from '@/features/tracker/store';
-import { judge, money } from '@/features/tracker/copy';
+import { DEFAULT_RULES, useTracker } from '@/features/tracker/store';
+import { money } from '@/features/tracker/copy';
 import { apiGet } from '@/shared/lib/api';
-import { formatUsd, shortAddress } from '@/shared/lib/format';
+import { formatPct, formatSignedPct, formatUsd } from '@/shared/lib/format';
 import { storage } from '@/shared/lib/storage';
+import { copyUsdFor, nameOf } from './actions';
+import { type AlertData, inAppAlert } from './inApp';
+
+export type { AlertData } from './inApp';
 
 // Alerts while Mirra is closed, without a push server: Android wakes the app about every
 // 15 minutes, it checks tracked wallets and copied coins, and shows what is new.
@@ -56,25 +60,52 @@ export function freshTrades(wallets: string[], feed: FeedItem[], now = Date.now(
   return fresh;
 }
 
-export type AlertData = { wallet?: string; mint?: string; symbol?: string; imageUrl?: string | null; side?: string; usd?: number; mcUsd?: number | null };
+// title + body go to the system notification; data.line + data.cta make the in-app card.
+export type Alert = { title: string; body: string; data: AlertData; category?: string };
 
-const nameOf = (wallet: string) => useTracker.getState().labels[wallet] ?? shortAddress(wallet);
-
-export function tradeAlert(f: FeedItem) {
-  const t = useTracker.getState();
-  const rules = t.rules[f.wallet];
-  const v = rules?.on && f.side === 'buy' ? judge(f, rules, spentToday(t, f.wallet)) : null;
+export function tradeAlert(f: FeedItem): Alert {
+  const buy = f.side === 'buy';
+  const copy = `Copy ${money(copyUsdFor(f).usd)}`;
+  const size = `${money(f.totalUsd)}${f.mcUsd ? ` at ${money(f.mcUsd)} MC` : ''}`;
   return {
-    title: `${nameOf(f.wallet)} ${f.side === 'buy' ? 'bought' : 'sold'} ${f.token.symbol}`,
-    body: `${money(f.totalUsd)}${f.mcUsd ? ` at ${money(f.mcUsd)} MC` : ''}${v?.ok ? ` · Copy ${money(v.usd)} ready` : ''}`,
-    data: { wallet: f.wallet, mint: f.token.address, symbol: f.token.symbol, imageUrl: f.token.imageUrl, side: f.side, usd: f.totalUsd, mcUsd: f.mcUsd } as AlertData,
-    category: (f.side === 'buy' ? 'trade_buy' : 'trade_sell') as 'trade_buy' | 'trade_sell',
+    title: `${nameOf(f.wallet)} ${buy ? 'bought' : 'sold'} ${f.token.symbol}`,
+    body: buy ? `${size}. ${copy}?` : `${size}.`,
+    data: {
+      kind: 'trade',
+      wallet: f.wallet,
+      mint: f.token.address,
+      symbol: f.token.symbol,
+      imageUrl: f.token.imageUrl,
+      side: f.side,
+      usd: f.totalUsd,
+      mcUsd: f.mcUsd,
+      line: `${money(f.totalUsd)}${f.mcUsd ? ` · ${money(f.mcUsd)} MC` : ''}`,
+      cta: buy ? 'copy' : 'sell',
+      ctaLabel: buy ? copy : 'Sell',
+    },
+    category: buy ? `copy_${copy.replace(/[^0-9A-Za-z]/g, '')}` : 'trade_sell',
   };
 }
 
-export function show(a: { title: string; body: string; data: AlertData; category: 'trade_buy' | 'trade_sell' }) {
+// Copy buttons carry the amount ("Copy $50"), so each amount gets its own button set once.
+const madeCategories = new Set<string>();
+async function ensureCategory(a: Alert) {
+  if (!a.category?.startsWith('copy_') || madeCategories.has(a.category)) return;
+  await Notifications.setNotificationCategoryAsync(a.category, [
+    { identifier: 'copy', buttonTitle: a.data.ctaLabel ?? 'Copy', options: { opensAppToForeground: true } },
+    { identifier: 'open', buttonTitle: 'View', options: { opensAppToForeground: true } },
+  ]).catch(() => {});
+  madeCategories.add(a.category);
+}
+
+// All Mirra alerts stack under one group in the shade. While the app is open, the
+// notification handler turns them into in-app cards instead (web has no notifications).
+export const ALERT_GROUP = 'mirra-alerts';
+export async function show(a: Alert) {
+  if (Platform.OS === 'web') return inAppAlert(a.title, a.body, a.data);
+  await ensureCategory(a);
   return Notifications.scheduleNotificationAsync({
-    content: { title: a.title, body: a.body, data: a.data, sound: 'default', categoryIdentifier: a.category },
+    content: { title: a.title, body: a.body, data: a.data, sound: 'default', categoryIdentifier: a.category, threadIdentifier: ALERT_GROUP },
     trigger: Platform.OS === 'android' ? { channelId: 'trades' } : null,
   });
 }
@@ -90,10 +121,11 @@ export async function checkExits(price: (mint: string) => Promise<number | null>
     const hit = r.tp != null && move >= r.tp ? 'tp' : r.sl != null && move <= -r.sl ? 'sl' : null;
     if (!hit) continue;
     useTracker.getState().markCopy(c.id, hit);
+    const now = `Your ${money(c.usd)} copy is now ${money(c.usd * (1 + move))}`;
     await show({
       title: hit === 'tp' ? `${c.symbol} hit ${(move + 1).toFixed(1)}x` : `${c.symbol} down ${Math.round(-move * 100)}%`,
-      body: `Your ${money(c.usd)} copy is now ${money(c.usd * (1 + move))}. Sell?`,
-      data: { wallet: c.wallet, mint: c.mint, symbol: c.symbol, imageUrl: c.imageUrl, side: 'sell' },
+      body: `${now}. Sell?`,
+      data: { kind: 'exit', wallet: c.wallet, mint: c.mint, symbol: c.symbol, imageUrl: c.imageUrl, side: 'sell', line: now, cta: 'sell', ctaLabel: 'Sell', danger: hit === 'sl' },
       category: 'trade_sell',
     }).catch(() => {});
   }
@@ -109,11 +141,12 @@ export async function checkPriceAlerts(price: (mint: string) => Promise<number |
     const hit = a.direction === 'above' ? p >= a.targetPriceUsd : p <= a.targetPriceUsd;
     if (!hit) continue;
     s.markPriceAlert(a.id);
+    const move = p / a.createdPriceUsd - 1;
     await show({
-      title: `${a.symbol} ${a.direction === 'above' ? 'above' : 'below'} ${formatUsd(a.targetPriceUsd)}`,
-      body: `Now ${formatUsd(p)}. Tap Buy to swap on Solana.`,
-      data: { mint: a.mint, symbol: a.symbol, imageUrl: a.imageUrl, side: 'buy' },
-      category: 'trade_buy',
+      title: `${a.symbol} is ${a.direction} ${formatUsd(a.targetPriceUsd)}`,
+      body: `Now ${formatUsd(p)}, ${move >= 0 ? 'up' : 'down'} ${formatPct(Math.abs(move))} since you set it.`,
+      data: { kind: 'price', mint: a.mint, symbol: a.symbol, imageUrl: a.imageUrl, side: 'buy', line: `Now ${formatUsd(p)} · ${formatSignedPct(move, 0)}`, cta: 'buy', ctaLabel: 'Buy' },
+      category: 'price_hit',
     }).catch(() => {});
   }
 }
@@ -142,11 +175,22 @@ export async function checkDumpAlerts() {
     seenSet.add(latest.txHash);
     dirty = true;
     const who = latest.role === 'dev' ? 'Dev' : 'Top whale';
-    const pct = latest.pctSupply !== null ? ` (${latest.pctSupply.toFixed(1)}% holder)` : '';
+    const held = latest.pctSupply !== null ? `${latest.pctSupply.toFixed(1)}% of supply` : null;
     await show({
       title: `${who} sold ${res.token.symbol}`,
-      body: `${money(latest.usd)} sold${pct}. Tap Sell to exit.`,
-      data: { mint: res.token.address, symbol: res.token.symbol, imageUrl: res.token.imageUrl, side: 'sell', usd: latest.usd },
+      body: `${money(latest.usd)} sold.${held ? ` They held ${held}.` : ''}`,
+      data: {
+        kind: 'dump',
+        mint: res.token.address,
+        symbol: res.token.symbol,
+        imageUrl: res.token.imageUrl,
+        side: 'sell',
+        usd: latest.usd,
+        line: `${money(latest.usd)}${held ? ` · held ${held}` : ''}`,
+        cta: 'sell',
+        ctaLabel: 'Sell',
+        danger: true,
+      },
       category: 'trade_sell',
     }).catch(() => {});
   }
@@ -164,7 +208,7 @@ async function run() {
     const fresh = freshTrades(wallets, feed).filter((f) => f.totalUsd >= s.minAlertUsd);
     for (const f of fresh.slice(0, 3)) await show(tradeAlert(f)).catch(() => {});
     if (fresh.length > 3) {
-      await show({ title: `${fresh.length - 3} more trades`, body: 'From wallets you track. Open Mirra to see them.', data: {}, category: 'trade_buy' }).catch(() => {});
+      await show({ title: `${fresh.length - 3} more trades`, body: 'From wallets you track.', data: { kind: 'more' } }).catch(() => {});
     }
   }
   const fetchPrice = async (mint: string) => (await apiGet(`/tokens/${mint}`, TokenInfo)).priceUsd;

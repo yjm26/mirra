@@ -24,11 +24,14 @@ export function QrScannerSheet({
   const handledRef = useRef(false);
 
   useEffect(() => {
-    if (open) {
-      handledRef.current = false;
-      setNote(null);
-    }
+    if (open) handledRef.current = false;
   }, [open]);
+  // Clear the last note each time the sheet opens.
+  const [shownFor, setShownFor] = useState(open);
+  if (shownFor !== open) {
+    setShownFor(open);
+    if (open) setNote(null);
+  }
 
   const handleBarcode = ({ data }: { data: string }) => {
     if (handledRef.current) return;

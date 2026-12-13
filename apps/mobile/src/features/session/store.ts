@@ -1,9 +1,9 @@
-import { useEffect, useState } from 'react';
+import { useSyncExternalStore } from 'react';
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
 import type { TokenRef } from '@mirra/core';
 import { storage } from '@/shared/lib/storage';
-import { shortAddress } from '@/shared/lib/format';
+import { formatUsd, shortAddress } from '@/shared/lib/format';
 import { toast } from '@/shared/ui/Toast';
 import { knownName } from '@/features/wallet-profile/mock';
 import { useTracker } from '@/features/tracker/store';
@@ -84,27 +84,27 @@ export const useSession = create<SessionState>()(
         const on = !get().followed.includes(a);
         set((s) => ({ followed: toggle(s.followed, a) }));
         const name = useTracker.getState().labels[a] ?? knownName(a) ?? shortAddress(a);
-        if (on) toast.ok(`Tracking ${name}`, 'Added to your Tracker');
+        if (on) toast.ok(`Tracking ${name}`);
         else toast.ok(`Stopped tracking ${name}`);
       },
       toggleMute: (a) => {
         const willMute = !get().muted.includes(a);
         set((s) => ({ muted: toggle(s.muted, a) }));
         const name = useTracker.getState().labels[a] ?? knownName(a) ?? shortAddress(a);
-        if (willMute) toast.ok('Alerts muted', name);
-        else toast.ok('Alerts enabled', name);
+        if (willMute) toast.ok(`Muted ${name}`);
+        else toast.ok(`Unmuted ${name}`);
       },
       toggleWatch: (token) => {
         const list = get().watchlist ?? [];
         const exists = list.some((t) => t.address === token.address);
         set({ watchlist: exists ? list.filter((t) => t.address !== token.address) : [token, ...list] });
-        if (exists) toast.ok(`Removed ${token.symbol}`, 'Removed from watchlist');
-        else toast.ok(`Added ${token.symbol}`, 'Added to watchlist');
+        if (exists) toast.ok(`${token.symbol} off watchlist`);
+        else toast.ok(`${token.symbol} on watchlist`);
       },
       addPriceAlert: (a) => {
         const id = `${a.mint}:${Date.now()}`;
         set((s) => ({ priceAlerts: [{ ...a, id }, ...(s.priceAlerts ?? [])].slice(0, 30) }));
-        toast.ok(`Alert set for ${a.symbol}`, `${a.direction === 'above' ? 'Above' : 'Below'} target`);
+        toast.ok(`${a.symbol} alert set`, `${a.direction === 'above' ? 'Above' : 'Below'} ${formatUsd(a.targetPriceUsd)}`);
       },
       removePriceAlert: (id) => {
         set((s) => ({ priceAlerts: (s.priceAlerts ?? []).filter((x) => x.id !== id) }));
@@ -127,11 +127,7 @@ export const useSession = create<SessionState>()(
 );
 
 // True once saved state has loaded from storage.
+const hydrated = () => useSession.persist.hasHydrated();
 export function useSessionHydrated() {
-  const [done, setDone] = useState(() => useSession.persist.hasHydrated());
-  useEffect(() => {
-    if (useSession.persist.hasHydrated()) setDone(true);
-    return useSession.persist.onFinishHydration(() => setDone(true));
-  }, []);
-  return done;
+  return useSyncExternalStore((done) => useSession.persist.onFinishHydration(done), hydrated, hydrated);
 }

@@ -1,25 +1,28 @@
 import { useEffect, useState } from 'react';
-import { Platform } from 'react-native';
+import { AppState, Platform } from 'react-native';
 import Constants from 'expo-constants';
 import * as Notifications from 'expo-notifications';
 import { z } from 'zod';
 import { useSession } from '@/features/session';
-import { useFeed, type FeedItem } from '@/features/following/api';
-import { useTradeDetail, useTradeSheet } from '@/features/token';
-import { DEFAULT_RULES, spentToday, useTracker } from '@/features/tracker/store';
-import { judge } from '@/features/tracker/copy';
+import { useFeed } from '@/features/following/api';
+import { useTracker } from '@/features/tracker/store';
 import { TokenInfo } from '@/features/token/api';
 import { apiGet, apiPost } from '@/shared/lib/api';
+import { act } from './actions';
 import { type AlertData, checkDumpAlerts, checkExits, checkPriceAlerts, freshTrades, show, syncBackgroundAlerts, tradeAlert } from './background';
-import { shortAddress } from '@/shared/lib/format';
-import { toast } from '@/shared/ui';
+import { inAppFromPush } from './inApp';
 
 const native = Platform.OS !== 'web';
 
-// Banners even while the app is open; buys get Copy, sells get Sell, right on the notification.
+// App open: the alert shows as an in-app card and stays in the shade. App in back: normal banner.
+// Buys get Copy, price hits get Buy, sells and dumps get Sell, right on the notification.
 if (native) {
   Notifications.setNotificationHandler({
-    handleNotification: async () => ({ shouldShowBanner: true, shouldShowList: true, shouldPlaySound: true, shouldSetBadge: false }),
+    handleNotification: async (n) => {
+      const open = AppState.currentState === 'active';
+      if (open) inAppFromPush(n.request.content);
+      return { shouldShowBanner: !open, shouldShowList: true, shouldPlaySound: !open, shouldSetBadge: false };
+    },
   });
   Notifications.setNotificationCategoryAsync('trade_buy', [
     { identifier: 'copy', buttonTitle: 'Copy', options: { opensAppToForeground: true } },
@@ -29,6 +32,10 @@ if (native) {
     { identifier: 'sell', buttonTitle: 'Sell', options: { opensAppToForeground: true } },
     { identifier: 'open', buttonTitle: 'View', options: { opensAppToForeground: true } },
   ]).catch(() => {});
+  Notifications.setNotificationCategoryAsync('price_hit', [
+    { identifier: 'buy', buttonTitle: 'Buy', options: { opensAppToForeground: true } },
+    { identifier: 'open', buttonTitle: 'View', options: { opensAppToForeground: true } },
+  ]).catch(() => {});
 }
 
 const Registered = z.object({ ok: z.boolean(), following: z.number() });
@@ -36,6 +43,7 @@ const projectId = (Constants.expoConfig?.extra as { eas?: { projectId?: string }
 
 async function channel() {
   if (Platform.OS === 'android') {
+    // eslint-disable-next-line import/namespace -- enum comes through export *, which the plugin cannot follow
     await Notifications.setNotificationChannelAsync('trades', { name: 'Trades by wallets you track', importance: Notifications.AndroidImportance.HIGH });
   }
 }
@@ -46,28 +54,6 @@ async function pushToken() {
   if (!perm.granted) return null;
   await channel();
   return (await Notifications.getExpoPushTokenAsync({ projectId })).data;
-}
-
-const nameOf = (wallet: string) => useTracker.getState().labels[wallet] ?? shortAddress(wallet);
-
-// What a tap or button does: Copy opens the buy at your copy size, Sell opens the sell, else the trade or token.
-function act(action: string, d: AlertData) {
-  if (!d.mint) return;
-  const token = { address: d.mint, symbol: d.symbol ?? '', name: d.symbol ?? '', imageUrl: d.imageUrl ?? null };
-  if (action === 'copy') {
-    if (!d.wallet) {
-      useTradeSheet.getState().open(token, 'buy', null, useSession.getState().quickBuyUsd);
-      return;
-    }
-    const t = useTracker.getState();
-    const rules = t.rules[d.wallet] ?? DEFAULT_RULES;
-    const item = { id: '', wallet: d.wallet, side: 'buy', token, totalUsd: d.usd ?? 0, mcUsd: d.mcUsd ?? null, at: Date.now(), position: null } as FeedItem;
-    const v = judge(item, rules, spentToday(t, d.wallet));
-    const usd = rules.on && v.ok && v.usd > 0 ? v.usd : useSession.getState().quickBuyUsd;
-    useTradeSheet.getState().open(token, 'buy', null, usd, { who: nameOf(d.wallet), mcUsd: d.mcUsd ?? 0, maxLate: rules.maxLate, copyOf: d.wallet });
-  } else if (action === 'sell') useTradeSheet.getState().open(token, 'sell', null);
-  else if (d.wallet) useTradeDetail.getState().open(d.wallet, token);
-  else useTradeSheet.getState().open(token, 'buy', null);
 }
 
 // In-app alerts: polls trades of tracked wallets every 30s and shows each new one over your minimum.
@@ -81,14 +67,9 @@ function useLocalAlerts(enabled: boolean) {
 
   useEffect(() => {
     if (!enabled || !feed.data) return;
-    for (const f of freshTrades(wallets, feed.data).filter((x) => x.totalUsd >= minUsd).slice(0, 3)) notify(tradeAlert(f));
+    for (const f of freshTrades(wallets, feed.data).filter((x) => x.totalUsd >= minUsd).slice(0, 3)) show(tradeAlert(f)).catch(() => {});
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [enabled, feed.data, minUsd]);
-}
-
-function notify(a: ReturnType<typeof tradeAlert>) {
-  if (!native) return toast.ok(a.title, a.body);
-  show(a).catch(() => {});
 }
 
 // Take profit / stop loss on copied coins + token price target alerts + whale/dev dump alerts while open.

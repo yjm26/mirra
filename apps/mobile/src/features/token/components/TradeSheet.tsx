@@ -108,8 +108,8 @@ export function TradeSheet() {
       if (!buy && all) useTracker.getState().closeCopies(token.address);
       qc.invalidateQueries({ queryKey: ['wallet', wallet] });
       close();
-      if (buy) toast.ok(`Bought ${formatCount(order.out)} ${token.symbol}`, `${formatUsd(value)} · landed on Solana`);
-      else toast.ok(`Sold ${token.symbol}`, `Got about ${formatCount(order.out)} SOL`);
+      if (buy) toast.ok(`Bought ${formatCount(order.out)} ${token.symbol}`, formatUsd(value));
+      else toast.ok(`Sold ${token.symbol}`, `≈ ${formatCount(order.out)} SOL`);
     } catch (e) {
       setStep('review');
       toast.error('Trade failed', e instanceof Error ? e.message : undefined);

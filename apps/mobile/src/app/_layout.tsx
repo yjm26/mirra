@@ -7,7 +7,7 @@ import { useFonts } from 'expo-font';
 import { AppProviders } from '@/providers/AppProviders';
 import { Presence, useSessionHydrated } from '@/features/session';
 import { CoinSheet, ShareCardSheet, TradeDetailSheet, TradeSheet } from '@/features/token';
-import { PushRegistrar } from '@/features/alerts';
+import { AlertCards, PushRegistrar } from '@/features/alerts';
 import { LoadingScreen, OfflineBanner, StateView, Toaster } from '@/shared/ui';
 import { ClipboardBanner } from '@/shared/ui/ClipboardBanner';
 import { DeepLinkHandler } from '@/shared/ui/DeepLinkHandler';
@@ -44,7 +44,9 @@ export default function RootLayout() {
           <TradeSheet />
           <TradeDetailSheet />
           <ShareCardSheet />
-          <Toaster />
+          <Toaster>
+            <AlertCards />
+          </Toaster>
           <ClipboardBanner />
           <DeepLinkHandler />
           <PushRegistrar />
