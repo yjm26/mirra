@@ -98,6 +98,7 @@ function TopBar({ address, name, profile }: { address: string; name: string | nu
         pnlUsd: st.realizedUsd,
         roi: st.roi,
         sub: `30d realized · ${st.winRate !== null ? `${formatPct(st.winRate)} win` : `${st.trades} trades`}`,
+        range: '30d',
       });
     } else {
       void Share.share({ message: `${name ?? shortAddress(address)} on Mirra: ${address}` }).catch(() => {});
@@ -248,10 +249,11 @@ function Profile({ p, name }: { p: WalletProfile; name: string | null }) {
                 share({
                   wallet: p.address,
                   token: null,
-                  title: name ?? 'Realized PnL',
+                  title: name ?? undefined,
                   pnlUsd: s.realizedUsd,
                   roi: s.roi,
                   sub: `Realized · ${range === 'all' ? 'all time' : range} · ${s.tokens} tokens${s.winRate !== null ? ` · ${formatPct(s.winRate, 0)} win rate` : ''}`,
+                  range,
                 })
               }
             >

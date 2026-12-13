@@ -45,6 +45,7 @@ export function ProfileScreen() {
         pnlUsd: s.realizedUsd,
         roi: s.roi,
         sub: `${range === 'all' ? 'All-time' : range} realized${s.winRate !== null ? ` · ${formatPct(s.winRate)} win` : ''}`,
+        range,
       });
       return;
     }

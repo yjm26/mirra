@@ -36,10 +36,12 @@ export const useTradeDetail = create<{ wallet: string | null; token: TokenRef | 
   close: () => set({ wallet: null }),
 }));
 
-// What the PnL share card shows. A token card has the token; a wallet card has a title.
-export type ShareData = { wallet: string; token: TokenRef | null; title?: string; pnlUsd: number; roi: number | null; sub: string };
-export const useShareCard = create<{ data: ShareData | null; open: (d: ShareData) => void; close: () => void }>((set) => ({
+// What the share card shows. With a token: that trade's PnL card. Without: the wallet's profile card for `range`.
+// pnlUsd/roi/sub are the copy-text fallback; the cards read live data. `at` is when it was opened.
+export type ShareData = { wallet: string; token: TokenRef | null; title?: string; pnlUsd: number; roi: number | null; sub: string; range?: '24h' | '7d' | '30d' | 'all' };
+export const useShareCard = create<{ data: ShareData | null; at: number; open: (d: ShareData) => void; close: () => void }>((set) => ({
   data: null,
-  open: (data) => set({ data }),
+  at: 0,
+  open: (data) => set({ data, at: Date.now() }),
   close: () => set({ data: null }),
 }));

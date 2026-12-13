@@ -18,14 +18,15 @@ function cells(seed: string) {
   return out;
 }
 
-export function Avatar({ seed, size = 44 }: { seed: string; size?: number }) {
+// bg/fg override the theme, for share cards that keep their own colours.
+export function Avatar({ seed, size = 44, bg = color.bg.raised, fg = color.brand.mark }: { seed: string; size?: number; bg?: string; fg?: string }) {
   const unit = (size * 0.56) / 5;
   const pad = (size - unit * 5) / 2;
   return (
-    <View style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: color.bg.raised, overflow: 'hidden' }}>
+    <View style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: bg, overflow: 'hidden' }}>
       <Svg width={size} height={size}>
         {cells(seed).map(([x, y]) => (
-          <Rect key={`${x}-${y}`} x={pad + x * unit} y={pad + y * unit} width={unit + 0.5} height={unit + 0.5} fill={color.brand.mark} />
+          <Rect key={`${x}-${y}`} x={pad + x * unit} y={pad + y * unit} width={unit + 0.5} height={unit + 0.5} fill={fg} />
         ))}
       </Svg>
     </View>
