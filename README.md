@@ -10,13 +10,14 @@ Built for **Long Tail: Seeker Mobile Apps with CoinGecko Data** (Superteam Earn,
 
 ## What it does
 
-- **Feed.** Live trades from wallets you follow, or from the most active traders on today's trending pools. Each card shows the trade, the market cap it happened at, and where that position stands now.
-- **Trade detail.** Tap a trade for the price chart with the trader's average entry, their position, PnL and every buy and sell.
-- **Token page.** Price chart (1H / 4H / ALL), market cap, liquidity, volume, pool age, and the top 20 holders tagged as Sniper, Insider, Dev, Early, Whale, Exchange or Liquidity pool.
-- **Trader profile.** Realized PnL over time, win rate, hold time and best trades for any wallet.
-- **Leaderboard.** Top traders across today's trending tokens.
-- **PnL card.** A shareable image of a trade or a wallet's PnL.
-- **Buy / sell.** Amount entry with your real balance, a review step, then signing in your wallet.
+- **Home & Watchlist.** Portfolio balance, top closed trades in the last 24h, live trending Solana tokens (`24h / 6h / 1h / 5m`), tokenized stocks (`xStocks`), and a persisted token watchlist.
+- **Tracker & 1-Tap Copy Trading.** Four-tab command center (**Wallets · Copy · Lists · Insights**) with curated smart-money lists, overlap buy detection (`2+ tracked wallets`), configurable copy-trade presets (`Safe / Balanced / Degen`), exit mirroring (`Mirror % / Exit all / Hold`), TP/SL alerts, and actionable Android push notifications (`Copy / Sell / View`).
+- **Feed.** Live trades from wallets you follow or the most active traders on trending pools, with trade size, entry market cap, live position PnL, and copy-aware quick buy.
+- **Discover & Screener.** Search tokens by symbol/CA or jump straight to any Solana wallet, browse **Trending**, **New** DEX launches (`new_pools`), or run the **Screener** (`megafilter`) matched to your own safety rules.
+- **Token page & Custom Safety Rules.** Interactive price/candle chart (`LIVE / 1H / 4H / ALL`) with native haptic scrubbing, token socials (website, X, Telegram), user-configurable safety rules (`Trench / Balanced / Strict` + per-indicator thresholds), and top 20 holders tagged as Sniper, Insider, Dev, Early, Whale, Exchange or Liquidity pool.
+- **Trader profile & Cluster Map.** Holdings, realized PnL over time, win rate, hold time, activity feed, and an interactive **Related Wallet Cluster Map** linking funders, side wallets (`Track all`), and transfer counterparties.
+- **Leaderboard & Brand Share Cards.** Period leaderboards (`24h / 7d / 30d`) and exportable Mirra PnL/trader share cards.
+- **Non-custodial Buy / Sell.** Custom Quick Zap (`⚡`) & slippage settings, real balance checks, Jupiter Swap V2 routing with 0% Mirra fee, and signing in Seeker / Mobile Wallet Adapter.
 
 ## How CoinGecko API is used
 
@@ -25,12 +26,17 @@ All CoinGecko calls go through `apps/server`, so the API key never ships in the 
 | Feature | Endpoint |
 | --- | --- |
 | Trending tokens, Home and Discover | `/onchain/networks/solana/trending_pools` |
+| Newly launched Solana DEX pools | `/onchain/networks/solana/new_pools` |
+| Custom-rule pool screener (no honeypot, min liq/age) | `/onchain/pools/megafilter` |
 | Token page header and stats | `/onchain/networks/solana/tokens/{address}?include=top_pools` |
+| Token socials (website, X, Telegram) | `/onchain/networks/solana/tokens/{address}/info` |
 | Token price chart | `/onchain/networks/solana/pools/{pool}/ohlcv/{timeframe}` |
 | Token search | `/onchain/search/pools` |
 | Top holders with PnL, holder tags | `/onchain/networks/solana/tokens/{address}/top_holders` |
 | Leaderboard, top trades | `/onchain/networks/solana/tokens/{address}/top_traders` |
 | Active traders for the For You feed | `/onchain/networks/solana/pools/{pool}/trades` |
+| Wallet DEX trade history | `/onchain/networks/solana/wallets/{wallet}/trades` |
+| Wallet all-time PnL per token | `/onchain/wallets/{wallet}/pnl` |
 | Token prices, logos and supply for PnL | `/onchain/networks/solana/tokens/multi/{addresses}` |
 | SOL price history for PnL in USD | `/coins/solana/market_chart` |
 
