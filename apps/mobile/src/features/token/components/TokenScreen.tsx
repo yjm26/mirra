@@ -1,14 +1,15 @@
 import { useState } from 'react';
-import { ScrollView, StyleSheet, View } from 'react-native';
+import { Linking, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import Animated from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
-import { ChevronLeft } from 'lucide-react-native';
-import { TrackButton } from '@/features/session';
+import * as Haptics from 'expo-haptics';
+import { ChevronLeft, Globe, Send, Star } from 'lucide-react-native';
+import { TrackButton, useSession } from '@/features/session';
 import { shortAddress } from '@/shared/lib/format';
 import { color, motion, screenTop, space, radius } from '@/shared/theme';
 import { CoinGeckoCredit, Button, EmptyState, ErrorState, Header, PnlText, Segmented, Skeleton, Tappable, Text, TokenBadge, usePullRefresh } from '@/shared/ui';
-import { useTaggedHolders, useTokenInfo } from '../api';
+import { useTaggedHolders, useTokenInfo, useTokenSocials } from '../api';
 import { HolderNote, TagChip } from './HolderTags';
 import { PriceChart } from './PriceChart';
 import { SafetyCard } from './SafetyCard';
@@ -28,14 +29,15 @@ type Group = 'top10' | 'snipers' | 'insiders' | 'early';
 const TAG = { snipers: 'sniper', insiders: 'insider', early: 'early' } as const;
 const GROUP_NAMES: Record<Group, string> = { top10: 'holders', snipers: 'snipers', insiders: 'insiders', early: 'early buyers' };
 // Each tab carries its share of supply, so the numbers stay visible without a summary row.
-// Without a launch read, sniper/insider/early are unknown: a dash, not 0%.
+// Sniper/insider require the launch-block read; Early comes from CoinGecko avg buy price so it is always known.
+const fmtShare = (v: number) => (v > 0 && v < 1 ? `${v.toFixed(1)}%` : `${v.toFixed(0)}%`);
 const groupOptions = (s: { top10Pct: number; sniperPct: number; insiderPct: number; earlyPct: number }, launch: boolean) => {
-  const pct = (v: number) => (launch ? `${v.toFixed(0)}%` : '—');
+  const launchPct = (v: number) => (launch || v > 0 ? fmtShare(v) : '—');
   return [
-    { value: 'top10', label: `Top 10 ${s.top10Pct.toFixed(0)}%` },
-    { value: 'snipers', label: `Snipers ${pct(s.sniperPct)}` },
-    { value: 'insiders', label: `Insiders ${pct(s.insiderPct)}` },
-    { value: 'early', label: `Early ${pct(s.earlyPct)}` },
+    { value: 'top10', label: `Top 10 ${fmtShare(s.top10Pct)}` },
+    { value: 'snipers', label: `Snipers ${launchPct(s.sniperPct)}` },
+    { value: 'insiders', label: `Insiders ${launchPct(s.insiderPct)}` },
+    { value: 'early', label: `Early ${fmtShare(s.earlyPct)}` },
   ] as const satisfies readonly { value: Group; label: string }[];
 };
 
@@ -43,8 +45,11 @@ export function TokenScreen({ address }: { address: string }) {
   const insets = useSafeAreaInsets();
   const info = useTokenInfo(address);
   const holders = useTaggedHolders(address);
+  const socials = useTokenSocials(address);
   const refresh = usePullRefresh([['token', address]]);
   const t = info.data;
+  const starred = useSession((s) => (s.watchlist ?? []).some((x) => x.address === address));
+  const toggleWatch = useSession((s) => s.toggleWatch);
   const [group, setGroup] = useState<Group>('top10');
   const list = holders.data?.holders ?? [];
   const shown = group === 'top10' ? list.slice(0, 10) : list.filter((h) => h.tags.some((x) => x.id === TAG[group]));
@@ -74,6 +79,24 @@ export function TokenScreen({ address }: { address: string }) {
                 {t.token.name} · {shortAddress(address)}
               </Text>
             </View>
+            <Tappable
+              style={styles.starBtn}
+              hoverColor={color.bg.raised}
+              accessibilityRole="button"
+              accessibilityState={{ selected: starred }}
+              accessibilityLabel={starred ? `Unstar ${t.token.symbol}` : `Star ${t.token.symbol}`}
+              onPress={() => {
+                Haptics.selectionAsync().catch(() => {});
+                toggleWatch(t.token);
+              }}
+            >
+              <Star
+                size={18}
+                color={starred ? color.text.primary : color.text.secondary}
+                fill={starred ? color.text.primary : 'none'}
+                strokeWidth={2}
+              />
+            </Tappable>
           </Animated.View>
         ) : (
           <View style={styles.ident}>
@@ -85,6 +108,37 @@ export function TokenScreen({ address }: { address: string }) {
             </View>
           </View>
         )}
+
+        {socials.data && (socials.data.website || socials.data.twitter || socials.data.telegram) ? (
+          <View style={styles.socialsRow}>
+            {socials.data.website ? (
+              <Pressable style={styles.socialPill} onPress={() => void Linking.openURL(socials.data!.website!).catch(() => {})}>
+                <Globe size={13} color={color.text.secondary} strokeWidth={2} />
+                <Text variant="caption" tone="secondary">
+                  Website
+                </Text>
+              </Pressable>
+            ) : null}
+            {socials.data.twitter ? (
+              <Pressable style={styles.socialPill} onPress={() => void Linking.openURL(socials.data!.twitter!).catch(() => {})}>
+                <Text variant="caption" tone="secondary" style={{ fontWeight: '700' }}>
+                  𝕏
+                </Text>
+                <Text variant="caption" tone="secondary">
+                  X
+                </Text>
+              </Pressable>
+            ) : null}
+            {socials.data.telegram ? (
+              <Pressable style={styles.socialPill} onPress={() => void Linking.openURL(socials.data!.telegram!).catch(() => {})}>
+                <Send size={12} color={color.text.secondary} strokeWidth={2} />
+                <Text variant="caption" tone="secondary">
+                  Telegram
+                </Text>
+              </Pressable>
+            ) : null}
+          </View>
+        ) : null}
 
         <PriceChart address={address} priceUsd={t?.priceUsd ?? null} />
 
@@ -112,7 +166,7 @@ export function TokenScreen({ address }: { address: string }) {
             <EmptyState title="No holder data" body="No holder data yet." />
           ) : (
             <>
-              <Segmented value={group} options={groupOptions(holders.data.summary, !!holders.data.launch)} onChange={setGroup} />
+              <Segmented value={group} options={groupOptions(holders.data.summary, !!holders.data.launch)} onChange={setGroup} scrollable />
               <HolderNote data={holders.data} />
               <View style={styles.holders}>
                 {shown.length === 0 ? (
@@ -174,8 +228,30 @@ const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: color.bg.base },
   content: { paddingHorizontal: space[5], gap: space[5] },
   back: { width: 36, height: 36, alignItems: 'center', justifyContent: 'center', marginLeft: -space[2] },
+  starBtn: {
+    width: 38,
+    height: 38,
+    borderRadius: radius.pill,
+    backgroundColor: color.bg.surface,
+    borderWidth: 1,
+    borderColor: color.border.hairline,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   ident: { flexDirection: 'row', alignItems: 'center', gap: space[3] },
-  holders: { backgroundColor: color.bg.surface, borderRadius: radius.lg, overflow: 'hidden' },
+  socialsRow: { flexDirection: 'row', flexWrap: 'wrap', gap: space[2], marginTop: -space[2] },
+  socialPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: radius.pill,
+    backgroundColor: color.bg.surface,
+    borderWidth: 1,
+    borderColor: color.border.hairline,
+  },
+  holders: { backgroundColor: color.bg.surface, borderRadius: radius.lg, borderWidth: 1, borderColor: color.border.hairline, overflow: 'hidden' },
   holder: { flexDirection: 'row' },
   holderLine: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: color.border.hairline },
   holderMain: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: space[3], padding: space[3] },

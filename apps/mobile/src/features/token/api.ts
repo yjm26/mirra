@@ -65,6 +65,19 @@ export function useTokenInfo(address: string) {
   return useQuery({ ...tokenInfoQuery(address), enabled: !!address });
 }
 
+const TokenSocials = z.object({ website: z.string().nullable(), twitter: z.string().nullable(), telegram: z.string().nullable() });
+export type TokenSocials = z.infer<typeof TokenSocials>;
+
+export function useTokenSocials(address: string) {
+  return useQuery({
+    queryKey: ['token', address, 'socials'],
+    enabled: !!address && SolAddress.safeParse(address).success,
+    queryFn: ({ signal }) => apiGet(`/tokens/${address}/socials`, TokenSocials, signal),
+    staleTime: 15 * 60_000,
+    retry: false,
+  });
+}
+
 export const DEFAULT_TF: Tf = '4h';
 export const tokenChartQuery = (address: string, tf: Tf) =>
   queryOptions({ queryKey: ['token', address, 'chart', tf], queryFn: ({ signal }) => apiGet(`/tokens/${address}/chart?tf=${tf}`, Chart, signal), retry, staleTime: tf === 'live' ? 5_000 : 30_000 });

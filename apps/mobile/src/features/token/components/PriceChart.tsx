@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { CandlestickChart, ChartSpline } from 'lucide-react-native';
 import { formatSignedPct, formatUsd, timeAgo } from '@/shared/lib/format';
-import { color, space, radius } from '@/shared/theme';
+import { color, fontFamily, radius, space } from '@/shared/theme';
 import { LineChart, Segmented, Skeleton, Tappable, Text } from '@/shared/ui';
 import { useTokenChart, type Tf } from '../api';
 
@@ -75,8 +75,8 @@ export function PriceChart({ address, priceUsd, avgEntryUsd, compact }: { addres
 }
 
 const styles = StyleSheet.create({
-  price: { fontFamily: 'Switzer-Light', fontSize: 40, lineHeight: 46, letterSpacing: -1, color: color.text.primary, fontVariant: ['tabular-nums'] },
-  priceSm: { fontFamily: 'Switzer-Light', fontSize: 30, lineHeight: 36, letterSpacing: -0.6, color: color.text.primary, fontVariant: ['tabular-nums'] },
+  price: { fontFamily: fontFamily.display, fontSize: 36, lineHeight: 42, letterSpacing: -1.3, color: color.text.primary, fontVariant: ['tabular-nums'] },
+  priceSm: { fontFamily: fontFamily.display, fontSize: 28, lineHeight: 34, letterSpacing: -0.9, color: color.text.primary, fontVariant: ['tabular-nums'] },
   controls: { flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end', gap: space[2] },
   sep: { width: 1, height: 20, backgroundColor: color.border.hairline },
   mode: { width: 40, height: 36, alignItems: 'center', justifyContent: 'center' },
