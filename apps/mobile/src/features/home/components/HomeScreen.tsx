@@ -178,14 +178,14 @@ function BalanceRow({ wallet, onShare }: { wallet: string | null; onShare: () =>
 
   const p = q.data;
   const st = p?.stats['24h'] ?? p?.stats['7d'];
-  const [whole, cents] = formatUsd(p?.portfolioUsd ?? 0).split('.');
+  const [whole, cents = '00'] = (p?.portfolioUsd ?? 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).split('.');
   const pnl = st?.realizedUsd ?? 0;
 
   return (
-    <Animated.View entering={motion.fadeIn} style={styles.balanceRow}>
+    <View style={styles.balanceRow}>
       <View style={styles.balanceLeft}>
-        <Text style={styles.balance} accessibilityLabel={`Balance ${formatUsd(p?.portfolioUsd ?? 0)}`}>
-          {whole}
+        <Text style={styles.balance} accessibilityLabel={`Balance $${whole}.${cents}`}>
+          ${whole}
           <Text style={styles.balanceCents}>.{cents}</Text>
         </Text>
         <View style={styles.pnlRow}>
@@ -213,7 +213,7 @@ function BalanceRow({ wallet, onShare }: { wallet: string | null; onShare: () =>
       >
         <Text style={styles.ctaText}>Share PnL</Text>
       </Pressable>
-    </Animated.View>
+    </View>
   );
 }
 
