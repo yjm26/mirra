@@ -37,9 +37,9 @@ export function HomeScreen() {
   const wallet = useSession((s) => s.walletAddress);
   const mine = useWalletProfile(wallet ?? '');
   const sharePnl = () => {
-    const st = wallet ? mine.data?.stats[range] : undefined;
+    const st = wallet ? (mine.data?.stats[range] ?? mine.data?.stats['30d']) : undefined;
     if (!wallet || !st) return router.push('/connect');
-    share({ wallet, token: null, title: 'Realized PnL', pnlUsd: st.realizedUsd, roi: st.roi, sub: `Realized · ${range}` });
+    share({ wallet, token: null, title: 'Realized PnL', pnlUsd: st.realizedUsd, roi: st.roi, sub: `Realized · ${range === 'all' ? 'all time' : range}` });
   };
 
   return (
@@ -97,7 +97,7 @@ function Balance({ wallet, at, setAt, range, setRange }: { wallet: string | null
       </View>
     );
   const p = q.data;
-  const st = p?.stats[range];
+  const st = p?.stats[range] ?? p?.stats['30d'];
   const series = st?.series.map((x) => x.usd) ?? [];
   const point = at !== null && at < series.length ? at : null;
   const [whole, cents] = formatUsd(p?.portfolioUsd ?? 0).split('.');
@@ -115,7 +115,7 @@ function Balance({ wallet, at, setAt, range, setRange }: { wallet: string | null
       </View>
       {series.length > 1 ? <LineChart data={series} height={150} onScrub={setAt} inverse /> : <Wave inverse />}
       <View style={{ alignItems: 'flex-end' }}>
-        <Segmented value={range} options={RANGES} onChange={(r) => (setAt(null), setRange(r))} inverse />
+        <Segmented value={range} options={!p || p.stats.all ? RANGES : RANGES.slice(0, 3)} onChange={(r) => (setAt(null), setRange(r))} inverse />
       </View>
     </Animated.View>
   );

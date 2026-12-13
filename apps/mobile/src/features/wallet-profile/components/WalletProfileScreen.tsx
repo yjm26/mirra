@@ -116,7 +116,7 @@ function Profile({ p, name }: { p: WalletProfile; name: string | null }) {
   const [list, setList] = useState<List>('tokens');
   const [tag, setTag] = useState<string | null>(null);
   const [at, setAt] = useState<number | null>(null);
-  const s = p.stats[range];
+  const s = p.stats[range] ?? p.stats['30d'];
   const share = useShareCard((x) => x.open);
   const on = followed.includes(p.address);
   const copyOn = useCopyRules(p.address).on;
@@ -228,7 +228,7 @@ function Profile({ p, name }: { p: WalletProfile; name: string | null }) {
             Realized PnL
           </Text>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[2] }}>
-            <Segmented value={range} onChange={(r) => (setAt(null), setRange(r))} options={RANGES} inverse />
+            <Segmented value={range} onChange={(r) => (setAt(null), setRange(r))} options={p.stats.all ? RANGES : RANGES.slice(0, 3)} inverse />
             <IconButton
               inverse
               label="Share PnL card"
@@ -239,7 +239,7 @@ function Profile({ p, name }: { p: WalletProfile; name: string | null }) {
                   title: name ?? 'Realized PnL',
                   pnlUsd: s.realizedUsd,
                   roi: s.roi,
-                  sub: `Realized · ${range} · ${s.tokens} tokens${s.winRate !== null ? ` · ${formatPct(s.winRate, 0)} win rate` : ''}`,
+                  sub: `Realized · ${range === 'all' ? 'all time' : range} · ${s.tokens} tokens${s.winRate !== null ? ` · ${formatPct(s.winRate, 0)} win rate` : ''}`,
                 })
               }
             >
@@ -271,7 +271,7 @@ function Profile({ p, name }: { p: WalletProfile; name: string | null }) {
                 {formatSignedPct(s.roi)} ROI
               </Text>
             ) : null}
-            {`${s.roi !== null ? '  ·  ' : ''}${s.tokens} tokens · ${range}`}
+            {`${s.roi !== null ? '  ·  ' : ''}${s.tokens} tokens · ${range === 'all' ? 'all time' : range}`}
           </Text>
         )}
         {!p.coverage.complete && covered !== null ? (

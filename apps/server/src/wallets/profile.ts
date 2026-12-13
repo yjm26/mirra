@@ -1,6 +1,8 @@
 import { config } from '../config.ts';
 import type { Db } from '../db/db.ts';
 import { cached } from '../market/market.ts';
+import { walletPnl } from '../sources/coingecko.ts';
+import { allTimeStats, avgBuyUsd, tokenRows } from './cgstats.ts';
 import { assetsByOwner, heliusOut, tokenAccounts } from '../sources/helius.ts';
 import { SOL, type Swap } from './parse.ts';
 import { buildPositions, usableValue } from './positions.ts';
@@ -59,7 +61,12 @@ const holdingsCached = (wallet: string) => cached(`holdings:${wallet}`, 30_000, 
 export async function walletProfile(db: Db, wallet: string, now = Date.now()) {
   // Origin (who funded it) is slow and optional: it fills in on a later visit.
   syncOrigin(db, wallet).catch((e: Error) => e.message !== 'helius_out' && console.warn('origin failed', e.message));
-  const [, held] = await Promise.all([syncFresh(db, wallet), holdingsCached(wallet)]);
+  const [, held, cgPnl] = await Promise.all([
+    syncFresh(db, wallet),
+    holdingsCached(wallet),
+    cached(`cgpnl:${wallet}`, 60_000, () => walletPnl(wallet)).catch((e: Error) => (console.warn('wallet pnl failed', e.message), null)),
+  ]);
+  const cgByMint = new Map((cgPnl?.rows ?? []).map((r) => [r.address, r]));
   const st = syncState(db, wallet);
   const swaps = loadSwaps(db, wallet, now - 30 * 86_400_000);
   // Helius prices only the bigger tokens; CoinGecko fills in memecoins (first 60 held).
@@ -73,6 +80,14 @@ export async function walletProfile(db: Db, wallet: string, now = Date.now()) {
   const byMint = new Map(positions.map((p) => [p.mint, p]));
   const portfolioUsd = (solUsd ?? 0) + priced.reduce((a, h) => a + h.valueUsd, 0);
   const { tags, copyScore, medHoldMins } = analyzeWallet(positions, swaps, portfolioUsd, now, st?.tx_count ?? 0);
+
+  const d30 = rangeStats(positions, swaps, 30, now);
+  const ours = rangeStats(positions, swaps, (now - (st?.oldest_ts ?? now - 30 * 86_400_000)) / 86_400_000 + 1, now);
+  // All time from CoinGecko when its list is whole (one page) and knows at least our 30 days' tokens;
+  // else our own history if it goes past 30 days; else none (the app hides the tab).
+  const cgWhole = cgPnl && cgPnl.totalTokens <= cgPnl.rows.length && tokenRows(cgPnl.rows).length >= d30.tokens;
+  const all = cgWhole ? allTimeStats(cgPnl.rows, ours) : st?.oldest_ts && st.oldest_ts < now - 31 * 86_400_000 ? ours : null;
+  const stats = { '24h': rangeStats(positions, swaps, 1, now), '7d': rangeStats(positions, swaps, 7, now), '30d': d30, all };
 
   const topTokens = positions
     .filter((p) => !p.partial && (p.sells > 0 || p.unrealizedUsd))
@@ -91,14 +106,16 @@ export async function walletProfile(db: Db, wallet: string, now = Date.now()) {
     tags,
     copyScore,
     avgHoldMins: medHoldMins,
-    stats: { '24h': rangeStats(positions, swaps, 1, now), '7d': rangeStats(positions, swaps, 7, now), '30d': rangeStats(positions, swaps, 30, now), all: rangeStats(positions, swaps, (now - (st?.oldest_ts ?? now - 30 * 86_400_000)) / 86_400_000 + 1, now) },
+    stats,
     topTokens,
     holdings: priced.slice(0, 15).map((h) => {
       const t = tokens.get(h.mint);
       // Cost of what is still held (average cost), from the swaps we have; null when bought before our history.
       const p = byMint.get(h.mint);
       const known = p && p.buys > 0 && p.qty > 0 && !p.partial;
-      const costUsd = known ? p.costLeft * Math.min(1, h.amount / p.qty) : null;
+      // Bought before our history: CoinGecko's all-time average buy price fills in.
+      const avg = known ? null : avgBuyUsd(cgByMint.get(h.mint));
+      const costUsd = known ? p.costLeft * Math.min(1, h.amount / p.qty) : avg !== null ? avg * h.amount : null;
       const supply = t?.supply ?? null;
       return {
         token: tokenOut(h.mint, t ?? { symbol: h.symbol, name: null, image: null }),
@@ -107,7 +124,7 @@ export async function walletProfile(db: Db, wallet: string, now = Date.now()) {
         supplyPct: h.supplyRaw ? h.balanceRaw / h.supplyRaw : supply ? h.amount / supply : null,
         costUsd,
         pnlUsd: costUsd !== null ? h.valueUsd - costUsd : null,
-        avgEntryMcUsd: known && supply ? (p.costLeft / p.qty) * supply : null,
+        avgEntryMcUsd: supply ? (known ? (p.costLeft / p.qty) * supply : avg !== null ? avg * supply : null) : null,
         mcUsd: supply && t?.priceUsd ? supply * t.priceUsd : null,
       };
     }),

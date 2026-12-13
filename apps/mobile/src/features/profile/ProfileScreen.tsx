@@ -27,7 +27,7 @@ export function ProfileScreen() {
   const [range, setRange] = useState<'24h' | '7d' | '30d' | 'all'>('7d');
   const [list, setList] = useState<'positions' | 'activity'>('positions');
   const [at, setAt] = useState<number | null>(null);
-  const s = p?.stats[range];
+  const s = p?.stats[range] ?? p?.stats['30d'];
   const value = p?.portfolioUsd ?? 0;
   const [whole, cents] = formatUsd(value).split('.');
   const pt = at !== null && s ? s.series[at] : undefined;
@@ -79,7 +79,7 @@ export function ProfileScreen() {
             {whole}
             <Text style={[styles.big, { color: color.onInverse.muted }]}>.{cents}</Text>
           </Text>
-          <Segmented value={range} options={RANGES} onChange={(r) => (setAt(null), setRange(r))} inverse />
+          <Segmented value={range} options={!p || p.stats.all ? RANGES : RANGES.slice(0, 3)} onChange={(r) => (setAt(null), setRange(r))} inverse />
         </View>
         {walletAddress && q.isPending ? (
           <Skeleton height={150} inverse />

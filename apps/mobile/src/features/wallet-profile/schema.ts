@@ -29,7 +29,8 @@ export const WalletProfile = z.object({
   tags: z.array(Tag),
   copyScore: z.number().nullable(),
   avgHoldMins: z.number().nullable(),
-  stats: z.object({ '24h': RangeStats, '7d': RangeStats, '30d': RangeStats, all: RangeStats }),
+  // all: all-time (CoinGecko wallet PnL); null when we only know 30 days, and the tab is hidden.
+  stats: z.object({ '24h': RangeStats, '7d': RangeStats, '30d': RangeStats, all: RangeStats.nullable() }),
   topTokens: z.array(z.object({ token: Token, pnlUsd: z.number(), roi: z.number().nullable(), unrealizedUsd: z.number(), open: z.boolean() })),
   holdings: z.array(
     z.object({

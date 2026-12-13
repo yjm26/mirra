@@ -94,3 +94,22 @@ export async function walletTrades(wallet: string, fromMs: number, toMs: number,
   }
   return { trades: out, more: true };
 }
+
+export type CgTokenPnl = {
+  address: string;
+  realized_pnl_usd: string | null;
+  unrealized_pnl_usd: string | null;
+  average_buy_price_usd: string | null;
+  average_sell_price_usd: string | null;
+  total_buy_count: number;
+  total_sell_count: number;
+  total_buy_usd: string | null;
+  total_sell_usd: string | null;
+};
+
+// Per-token all-time PnL for a wallet: the first 300 tokens, best realized first, and how many it has in all.
+export async function walletPnl(wallet: string): Promise<{ totalTokens: number; rows: CgTokenPnl[] }> {
+  const r = await getJson<{ data: { attributes: { total_tokens: number; token_stats: CgTokenPnl[] } } }>(`${config.cgBase}/onchain/wallets/${wallet}/pnl?networks=solana&per_page=300`, { headers: headers() });
+  const rows = r.data.attributes.token_stats ?? [];
+  return { totalTokens: r.data.attributes.total_tokens ?? rows.length, rows };
+}
