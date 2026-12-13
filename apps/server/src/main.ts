@@ -4,18 +4,18 @@ import { config } from './config.ts';
 import { openDb } from './db/db.ts';
 import { createRouter, HttpError } from './http/router.ts';
 import { leaderboard, topTrades } from './market/leaderboard.ts';
-import { activeTraders, newPools, peekCache, screenPools, search, seedCache, token, tokenSocials, topTraders, trending } from './market/market.ts';
+import { activeTraders, newPools, peekCache, screenPools, search, seedCache, token, tokenDumps, tokenSocials, topTraders, trending } from './market/market.ts';
 import { chart, type Tf } from './market/chart.ts';
 import { taggedHolders } from './market/holders.ts';
 import { safety } from './market/safety.ts';
 import { periodBoard } from './market/periodPnl.ts';
 import { richTrending } from './trend/trending.ts';
-import { stocks } from './market/markets.ts';
+import { narratives, stocks } from './market/markets.ts';
 import { registerDevice, startWatcher } from './alerts/push.ts';
 import { mirraFeeBps, swapExecute, swapOrder, takePlaced } from './market/swap.ts';
 import { adminLogin, adminNonce, adminPage, adminScript, adminStats, hello, recordTrade, requireAdmin, setFlags } from './admin/admin.ts';
 import { loadFlags } from './admin/flags.ts';
-import { multiFeed, walletFeed, walletProfile, walletToken } from './wallets/profile.ts';
+import { multiFeed, tokenConfluence, walletFeed, walletProfile, walletToken } from './wallets/profile.ts';
 import { relatedWallets } from './wallets/related.ts';
 import { syncFresh, syncOrigin } from './wallets/sync.ts';
 
@@ -56,7 +56,12 @@ get('/tokens/trending/rich', async ({ query }) => {
 get('/tokens/search', async ({ query }) => search(query.get('q') ?? ''));
 get('/tokens/:address', async ({ params }) => token(address(params.address)));
 get('/tokens/:address/socials', async ({ params }) => tokenSocials(address(params.address)));
+get('/tokens/:address/dumps', async ({ params }) => tokenDumps(address(params.address)));
 get('/tokens/:address/holders', async ({ params }) => taggedHolders(address(params.address)));
+get('/tokens/:address/confluence', async ({ params, query }) => {
+  const wallets = (query.get('wallets') ?? '').split(',').filter((a) => ADDRESS.test(a));
+  return tokenConfluence(db, address(params.address), wallets);
+});
 get('/tokens/:address/safety', async ({ params }) => safety(address(params.address)));
 get('/tokens/:address/chart', async ({ params, query }) => {
   const tf = query.get('tf') ?? '4h';
@@ -83,6 +88,7 @@ get('/feed', async ({ query }) => {
 });
 get('/top-trades', async () => topTrades());
 get('/markets/stocks', async () => stocks());
+get('/markets/narratives', async () => narratives());
 // The coin list behind stock mints is big: load it once at start.
 void stocks().catch((e: Error) => console.warn('stocks warm', e.message));
 // Leaderboards take 10-20 s cold (CoinGecko trades per wallet). The last ones are saved every 5 min and

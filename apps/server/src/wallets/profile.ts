@@ -213,3 +213,77 @@ export async function walletToken(db: Db, wallet: string, mint: string, now = Da
       .reverse(),
   };
 }
+
+// Tracked wallets confluence on a single token: reads local synced swaps in one query so Token pages stay instant.
+export async function tokenConfluence(db: Db, mint: string, wallets: string[], now = Date.now()) {
+  const uniq = [...new Set(wallets)].slice(0, 25);
+  if (!uniq.length) {
+    return { holders: [], holdingCount: 0, exitedCount: 0, avgEntryUsd: null as number | null, totalBuyUsd: 0, currentPriceUsd: null as number | null };
+  }
+  const since = now - 30 * 86_400_000;
+  const placeholders = uniq.map(() => '?').join(',');
+  const rows = db
+    .prepare(`SELECT * FROM swaps WHERE mint = ? AND wallet IN (${placeholders}) AND ts >= ? ORDER BY ts ASC`)
+    .all(mint, ...uniq, since) as (SwapRow & { wallet: string })[];
+
+  const byWallet = new Map<string, Swap[]>();
+  for (const r of rows) {
+    const arr = byWallet.get(r.wallet) ?? [];
+    arr.push({
+      signature: r.signature,
+      ts: r.ts,
+      mint: r.mint,
+      side: r.side,
+      amount: r.amount,
+      quote: r.quote,
+      quoteAmount: r.quote_amount,
+      usd: r.usd,
+      venue: r.venue,
+    });
+    byWallet.set(r.wallet, arr);
+  }
+
+  const tokens = byWallet.size ? await getTokens(db, [mint]) : new Map();
+  const t = tokens.get(mint);
+  const priceUsd = t?.priceUsd ?? null;
+
+  const holders = [...byWallet.entries()].map(([wallet, swaps]) => {
+    const p = buildPositions(swaps, tokens, now)[0];
+    const buys = swaps.filter((s) => s.side === 'buy');
+    const sells = swaps.filter((s) => s.side === 'sell');
+    const boughtQty = buys.reduce((a, s) => a + s.amount, 0);
+    const boughtUsd = buys.reduce((a, s) => a + s.usd, 0);
+    const avgEntryUsd = boughtQty > 0 ? boughtUsd / boughtQty : null;
+    const pnlUsd = p ? p.realizedUsd + p.unrealizedUsd : 0;
+    const roi = boughtUsd > 0 ? pnlUsd / boughtUsd : avgEntryUsd && priceUsd ? priceUsd / avgEntryUsd - 1 : null;
+    const holding = p ? !p.closed : buys.length > sells.length;
+    const lastAt = swaps[swaps.length - 1]?.ts ?? 0;
+    return {
+      wallet,
+      status: (holding ? 'holding' : 'exited') as 'holding' | 'exited',
+      buys: buys.length,
+      sells: sells.length,
+      totalBuyUsd: boughtUsd,
+      avgEntryUsd,
+      pnlUsd,
+      roi,
+      lastAt,
+    };
+  });
+
+  holders.sort((a, b) => (a.status === b.status ? b.totalBuyUsd - a.totalBuyUsd : a.status === 'holding' ? -1 : 1));
+  const holding = holders.filter((h) => h.status === 'holding');
+  const weighted = (holding.length ? holding : holders).filter((h) => h.avgEntryUsd !== null && h.totalBuyUsd > 0);
+  const weightSum = weighted.reduce((a, h) => a + h.totalBuyUsd, 0);
+  const avgEntryUsd = weightSum > 0 ? weighted.reduce((a, h) => a + h.avgEntryUsd! * h.totalBuyUsd, 0) / weightSum : null;
+  const totalBuyUsd = holders.reduce((a, h) => a + h.totalBuyUsd, 0);
+
+  return {
+    holders,
+    holdingCount: holding.length,
+    exitedCount: holders.length - holding.length,
+    avgEntryUsd,
+    totalBuyUsd,
+    currentPriceUsd: priceUsd,
+  };
+}

@@ -10,6 +10,7 @@ import { CoinSheet, ShareCardSheet, TradeDetailSheet, TradeSheet } from '@/featu
 import { PushRegistrar } from '@/features/alerts';
 import { LoadingScreen, OfflineBanner, StateView, Toaster } from '@/shared/ui';
 import { ClipboardBanner } from '@/shared/ui/ClipboardBanner';
+import { DeepLinkHandler } from '@/shared/ui/DeepLinkHandler';
 import { color, fontAssets, scheme } from '@/shared/theme';
 
 SplashScreen.preventAutoHideAsync().catch(() => {});
@@ -45,6 +46,7 @@ export default function RootLayout() {
           <ShareCardSheet />
           <Toaster />
           <ClipboardBanner />
+          <DeepLinkHandler />
           <PushRegistrar />
           <Presence />
           <OfflineBanner />

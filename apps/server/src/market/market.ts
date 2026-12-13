@@ -281,3 +281,70 @@ export function tokenSocials(mint: string): Promise<TokenSocials> {
     };
   });
 }
+
+export type DumpEvent = {
+  txHash: string;
+  at: number;
+  wallet: string;
+  role: 'dev' | 'whale';
+  usd: number;
+  pctSupply: number | null;
+};
+
+// Detects recent large sells ($2K+) by the token's developer or a Top-10 whale holder.
+export function tokenDumps(mint: string): Promise<{ token: TokenRef; dumps: DumpEvent[] }> {
+  return cached(`dumps:${mint}`, 60_000, async () => {
+    const [t, hs, info] = await Promise.all([
+      token(mint),
+      holders(mint).catch(() => [] as Holder[]),
+      cg<{ data?: { attributes?: { developer_address?: string | null } } }>(`/tokens/${mint}/info`).catch(() => ({ data: undefined })),
+    ]);
+    if (!t.pool) return { token: t.token, dumps: [] };
+
+    const dev = info.data?.attributes?.developer_address ?? null;
+    const poolSet = new Set(t.pools ?? [t.pool]);
+    const topWhales = new Map<string, number>();
+    for (const h of hs.slice(0, 12)) {
+      if (poolSet.has(h.address) || (h.label && /pool|raydium|orca|meteora|exchange|binance|okx|bybit|coinbase/i.test(h.label))) continue;
+      topWhales.set(h.address, h.percentage);
+    }
+
+    type PoolTrade = {
+      attributes: {
+        tx_hash: string;
+        block_timestamp: string;
+        kind: 'buy' | 'sell';
+        tx_from_address: string;
+        volume_in_usd: string;
+      };
+    };
+    const r = await cg<{ data: PoolTrade[] }>(`/pools/${t.pool}/trades?trade_volume_in_usd_greater_than=2000`).catch(() => ({ data: [] as PoolTrade[] }));
+    const cutoff = Date.now() - 2 * 3_600_000;
+    const seen = new Set<string>();
+    const dumps: DumpEvent[] = [];
+
+    for (const tr of r.data) {
+      const a = tr.attributes;
+      if (a.kind !== 'sell') continue;
+      const at = Date.parse(a.block_timestamp);
+      if (!Number.isFinite(at) || at < cutoff) continue;
+      const wallet = a.tx_from_address;
+      const isDev = dev !== null && wallet === dev;
+      const whalePct = topWhales.get(wallet);
+      if (!isDev && whalePct === undefined) continue;
+      if (seen.has(a.tx_hash)) continue;
+      seen.add(a.tx_hash);
+      dumps.push({
+        txHash: a.tx_hash,
+        at,
+        wallet,
+        role: isDev ? 'dev' : 'whale',
+        usd: Number(a.volume_in_usd) || 0,
+        pctSupply: whalePct ?? null,
+      });
+    }
+
+    dumps.sort((a, b) => b.at - a.at);
+    return { token: t.token, dumps: dumps.slice(0, 5) };
+  });
+}

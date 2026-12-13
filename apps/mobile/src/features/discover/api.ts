@@ -67,6 +67,37 @@ export function useScreenedPools(minLiqUsd: number | null, minAgeHours: number |
   });
 }
 
+export const NarrativeToken = z.object({
+  id: z.string(),
+  symbol: z.string(),
+  name: z.string(),
+  imageUrl: z.string().nullable(),
+  priceUsd: z.number().nullable(),
+  marketCapUsd: z.number().nullable(),
+  change24hPct: z.number().nullable(),
+  spark: z.array(z.number()),
+  mint: z.string().nullable(),
+});
+export const NarrativeSector = z.object({
+  id: z.string(),
+  label: z.string(),
+  avgChange24hPct: z.number().nullable(),
+  topGainer: z.object({ symbol: z.string(), change24hPct: z.number() }).nullable(),
+  tokens: z.array(NarrativeToken),
+});
+export type NarrativeSector = z.infer<typeof NarrativeSector>;
+
+// Solana sector rotation powered by CoinGecko categories (/markets/narratives).
+export function useNarratives(enabled = true) {
+  return useQuery({
+    queryKey: ['markets', 'narratives'],
+    queryFn: ({ signal }) => (LIVE_API ? apiGet('/markets/narratives', z.array(NarrativeSector), signal) : mockFetch([] as NarrativeSector[], { emptyValue: [] })),
+    enabled,
+    staleTime: 5 * 60_000,
+    placeholderData: (prev) => prev,
+  });
+}
+
 // Symbol or address. An address opens directly; a symbol asks CoinGecko search.
 export async function findToken(query: string): Promise<TokenRef | undefined> {
   const q = query.trim();

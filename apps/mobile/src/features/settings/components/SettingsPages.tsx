@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { DevSettings, Platform, Pressable, StyleSheet, TextInput, View } from 'react-native';
+import { DevSettings, Platform, Pressable, StyleSheet, Switch, TextInput, View } from 'react-native';
 import { router } from 'expo-router';
 import * as Clipboard from 'expo-clipboard';
 import * as Haptics from 'expo-haptics';
@@ -55,8 +55,9 @@ const permissionCopy = { granted: 'On', denied: 'Blocked in system settings', un
 const ALERT_THRESHOLDS = [100, 500, 1000, 5000, 10000] as const;
 
 export function NotificationSettings() {
-  const { minAlertUsd, setMinAlertUsd } = useSession();
+  const { minAlertUsd, setMinAlertUsd, dumpAlertsEnabled, setDumpAlertsEnabled } = useSession();
   const notif = useNotificationPermission();
+  const dumpsOn = dumpAlertsEnabled !== false;
   return (
     <Screen>
       <Header title="Notifications" back />
@@ -70,6 +71,25 @@ export function NotificationSettings() {
         {notif.state === 'undetermined' || notif.state === 'denied' ? (
           <Button label={notif.state === 'denied' ? 'Open system settings' : 'Enable notifications'} full onPress={notif.request} />
         ) : null}
+      </View>
+
+      <View style={styles.card}>
+        <View style={styles.cardHead}>
+          <Text style={styles.cardTitle}>Whale & Dev dump alerts</Text>
+          <Switch
+            value={dumpsOn}
+            onValueChange={(v) => {
+              Haptics.selectionAsync().catch(() => {});
+              setDumpAlertsEnabled(v);
+              toast.ok(v ? 'Dump alerts enabled' : 'Dump alerts paused');
+            }}
+            trackColor={{ false: color.bg.raised, true: color.pnl.up }}
+            thumbColor={color.text.primary}
+          />
+        </View>
+        <Text variant="caption" tone="muted">
+          Alert with a 1-tap Sell action when a dev or top-10 whale sells $2K+ of a token you watch or copied.
+        </Text>
       </View>
 
       <View style={styles.card}>

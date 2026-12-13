@@ -138,6 +138,39 @@ export function useTokenSafety(address: string) {
   return useQuery(safetyQuery(address));
 }
 
+export const TokenConfluence = z.object({
+  holders: z.array(
+    z.object({
+      wallet: z.string(),
+      status: z.enum(['holding', 'exited']),
+      buys: z.number(),
+      sells: z.number(),
+      totalBuyUsd: z.number(),
+      avgEntryUsd: z.number().nullable(),
+      pnlUsd: z.number(),
+      roi: z.number().nullable(),
+      lastAt: z.number(),
+    }),
+  ),
+  holdingCount: z.number(),
+  exitedCount: z.number(),
+  avgEntryUsd: z.number().nullable(),
+  totalBuyUsd: z.number(),
+  currentPriceUsd: z.number().nullable(),
+});
+export type TokenConfluence = z.infer<typeof TokenConfluence>;
+
+export function useTokenConfluence(address: string, wallets: string[]) {
+  const key = [...wallets].sort().join(',');
+  return useQuery({
+    queryKey: ['token', address, 'confluence', key],
+    enabled: LIVE_API && !!address && wallets.length > 0 && SolAddress.safeParse(address).success,
+    queryFn: ({ signal }) => apiGet(`/tokens/${address}/confluence?wallets=${encodeURIComponent(key)}`, TokenConfluence, signal),
+    staleTime: 60_000,
+    retry: false,
+  });
+}
+
 // Mirra fee in bps, set on the server (0 = none).
 const Config = z.object({ feeBps: z.number() });
 export function useMirraFee() {

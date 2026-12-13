@@ -16,6 +16,21 @@ import { storage } from '@/shared/lib/storage';
 // 15 minutes, it checks tracked wallets and copied coins, and shows what is new.
 export const ALERT_TASK = 'mirra-alerts';
 const SEEN_KEY = 'mirra.alerts.seen.v2';
+const SEEN_DUMPS_KEY = 'mirra.alerts.dumps.v1';
+
+const DumpsRes = z.object({
+  token: z.object({ address: z.string(), symbol: z.string(), imageUrl: z.string().nullable() }),
+  dumps: z.array(
+    z.object({
+      txHash: z.string(),
+      at: z.number(),
+      wallet: z.string(),
+      role: z.enum(['dev', 'whale']),
+      usd: z.number(),
+      pctSupply: z.number().nullable(),
+    }),
+  ),
+});
 
 type Seen = { ids: string[]; since: Record<string, number> };
 
@@ -103,6 +118,44 @@ export async function checkPriceAlerts(price: (mint: string) => Promise<number |
   }
 }
 
+// Whale / Dev dump alerts on watched or copied tokens; each tx fires once with a 1-tap Sell action.
+export async function checkDumpAlerts() {
+  const s = useSession.getState();
+  if (s.dumpAlertsEnabled === false) return;
+  const t = useTracker.getState();
+  const mints = [...new Set([...(s.watchlist ?? []).map((w) => w.address), ...t.copies.filter((c) => !c.alerted).map((c) => c.mint)])].slice(0, 8);
+  if (!mints.length) return;
+
+  let seen: string[] = [];
+  const raw = storage.getItem(SEEN_DUMPS_KEY);
+  try {
+    if (typeof raw === 'string') seen = JSON.parse(raw);
+  } catch {}
+  const seenSet = new Set(seen);
+  let dirty = false;
+
+  for (const mint of mints) {
+    const res = await apiGet(`/tokens/${mint}/dumps`, DumpsRes).catch(() => null);
+    if (!res || !res.dumps.length) continue;
+    const latest = res.dumps.find((d) => !seenSet.has(d.txHash));
+    if (!latest) continue;
+    seenSet.add(latest.txHash);
+    dirty = true;
+    const who = latest.role === 'dev' ? 'Dev' : 'Top whale';
+    const pct = latest.pctSupply !== null ? ` (${latest.pctSupply.toFixed(1)}% holder)` : '';
+    await show({
+      title: `${who} sold ${res.token.symbol}`,
+      body: `${money(latest.usd)} sold${pct}. Tap Sell to exit.`,
+      data: { mint: res.token.address, symbol: res.token.symbol, imageUrl: res.token.imageUrl, side: 'sell', usd: latest.usd },
+      category: 'trade_sell',
+    }).catch(() => {});
+  }
+
+  if (dirty) {
+    storage.setItem(SEEN_DUMPS_KEY, JSON.stringify([...seenSet].slice(-200)));
+  }
+}
+
 async function run() {
   const s = useSession.getState();
   const wallets = s.followed.filter((w) => !s.muted.includes(w));
@@ -117,6 +170,7 @@ async function run() {
   const fetchPrice = async (mint: string) => (await apiGet(`/tokens/${mint}`, TokenInfo)).priceUsd;
   await checkExits(fetchPrice);
   await checkPriceAlerts(fetchPrice);
+  await checkDumpAlerts();
 }
 
 if (Platform.OS !== 'web') {

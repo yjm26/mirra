@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Pressable, StyleSheet, TextInput, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import Animated from 'react-native-reanimated';
 import * as Haptics from 'expo-haptics';
 import { ScanLine, Search, Wallet } from 'lucide-react-native';
@@ -11,7 +11,7 @@ import { formatPct, formatUsd, timeAgo } from '@/shared/lib/format';
 import type { MarketToken } from '@/shared/market/schema';
 import { color, fontFamily, motion, radius, space } from '@/shared/theme';
 import { Button, CoinGeckoCredit, ListSkeleton, QueryView, Screen, Segmented, Tappable, Text, TokenBadge } from '@/shared/ui';
-import { findToken, useNewPools, useScreenedPools, useTrendingTokens, type Duration } from '../api';
+import { findToken, useNarratives, useNewPools, useScreenedPools, useTrendingTokens, type Duration, type NarrativeSector } from '../api';
 import { TrendingCard } from './TrendingCard';
 import { TrendingInfo } from './TrendingInfo';
 import { QrScannerSheet } from './QrScannerSheet';
@@ -23,19 +23,21 @@ const WINDOWS = [
   { value: '24h', label: '24H' },
 ] as const;
 
-type Mode = 'trending' | 'new' | 'screen';
+type Mode = 'trending' | 'new' | 'screen' | 'sectors';
 
 export function DiscoverScreen() {
   const [q, setQ] = useState('');
   const [miss, setMiss] = useState(false);
   const [scanning, setScanning] = useState(false);
   const [mode, setMode] = useState<Mode>('trending');
+  const [sectorId, setSectorId] = useState<string | null>(null);
   const [win, setWin] = useState<Duration>('24h');
   const prefs = useSession((s) => s.safetyPrefs ?? SAFETY_PRESETS.balanced);
 
   const trending = useTrendingTokens(win);
   const newQ = useNewPools(mode === 'new');
   const screenQ = useScreenedPools(prefs.minLiqUsd, prefs.minAgeHours, mode === 'screen');
+  const sectorsQ = useNarratives(mode === 'sectors');
 
   const trimmed = q.trim();
   const isAddr = isSolAddress(trimmed);
@@ -111,7 +113,7 @@ export function DiscoverScreen() {
         </Animated.View>
       ) : null}
 
-      {/* Editorial mode tabs: Trending · New · Screener */}
+      {/* Editorial mode tabs: Trending · New · Screener · Sectors */}
       <View style={styles.head}>
         <View style={styles.modeTabs} accessibilityRole="tablist">
           {(
@@ -119,6 +121,7 @@ export function DiscoverScreen() {
               { id: 'trending', label: 'Trending' },
               { id: 'new', label: 'New' },
               { id: 'screen', label: 'Screener' },
+              { id: 'sectors', label: 'Sectors' },
             ] as const
           ).map((t) => {
             const on = mode === t.id;
@@ -135,14 +138,18 @@ export function DiscoverScreen() {
             );
           })}
         </View>
-        {mode === 'trending' ? <Segmented value={win} options={WINDOWS} onChange={setWin} /> : null}
       </View>
 
       {mode === 'trending' ? (
         <QueryView query={trending}>
           {(tokens) => (
             <View style={{ gap: space[2] }}>
-              <TrendingInfo window={win} />
+              <View style={styles.trendBar}>
+                <View style={{ flex: 1 }}>
+                  <TrendingInfo window={win} />
+                </View>
+                <Segmented value={win} options={WINDOWS} onChange={setWin} />
+              </View>
               {tokens.map((t, i) => (
                 <Animated.View key={t.token.address} entering={motion.enterUp(Math.min(i, 8))}>
                   <TrendingCard t={t} window={win} onPress={() => open(t.token.address)} />
@@ -164,7 +171,7 @@ export function DiscoverScreen() {
             </View>
           )}
         </QueryView>
-      ) : (
+      ) : mode === 'screen' ? (
         <QueryView query={screenQ} loading={<ListSkeleton count={6} />}>
           {(tokens) => (
             <View style={styles.poolList}>
@@ -178,6 +185,20 @@ export function DiscoverScreen() {
               ))}
             </View>
           )}
+        </QueryView>
+      ) : (
+        <QueryView query={sectorsQ} loading={<ListSkeleton count={6} />}>
+          {(sectors) => {
+            const active = sectors.find((s) => s.id === sectorId) ?? sectors[0];
+            if (!active) {
+              return (
+                <Text variant="caption" tone="muted">
+                  Sector data unavailable right now.
+                </Text>
+              );
+            }
+            return <SectorView sectors={sectors} active={active} onSelect={setSectorId} onOpen={open} />;
+          }}
         </QueryView>
       )}
 
@@ -232,6 +253,93 @@ function PoolRow({ item, index, onPress }: { item: MarketToken; index: number; o
   );
 }
 
+function SectorView({
+  sectors,
+  active,
+  onSelect,
+  onOpen,
+}: {
+  sectors: NarrativeSector[];
+  active: NarrativeSector;
+  onSelect: (id: string) => void;
+  onOpen: (mint: string) => void;
+}) {
+  return (
+    <View style={{ gap: space[3] }}>
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.sectorRail}>
+        {sectors.map((s) => {
+          const on = s.id === active.id;
+          const pct = s.avgChange24hPct;
+          return (
+            <Pressable
+              key={s.id}
+              onPress={() => {
+                Haptics.selectionAsync().catch(() => {});
+                onSelect(s.id);
+              }}
+              style={[styles.sectorCard, on && styles.sectorCardOn]}
+            >
+              <Text style={[styles.sectorLabel, on && styles.sectorLabelOn]}>{s.label}</Text>
+              {pct !== null ? (
+                <Text style={[styles.sectorPct, { color: pct >= 0 ? color.pnl.up : color.pnl.down }]}>
+                  {formatPct(pct)}
+                </Text>
+              ) : (
+                <Text variant="caption" tone="muted">
+                  —
+                </Text>
+              )}
+              <Text variant="caption" tone="muted" numberOfLines={1}>
+                {s.tokens.length} Solana tokens
+              </Text>
+            </Pressable>
+          );
+        })}
+      </ScrollView>
+
+      <Text variant="caption" tone="muted">
+        {active.label} on Solana · ranked by market cap (CoinGecko)
+      </Text>
+
+      <View style={styles.poolList}>
+        {active.tokens.map((t, i) => {
+          const pct = t.change24hPct;
+          return (
+            <Animated.View key={t.id} entering={motion.enterUp(Math.min(i, 8))}>
+              <Tappable
+                style={styles.row}
+                bleed={space[3]}
+                hoverColor={color.bg.surface}
+                onPress={() => t.mint && onOpen(t.mint)}
+                accessibilityRole="link"
+              >
+                <TokenBadge symbol={t.symbol} imageUrl={t.imageUrl} size={40} />
+                <View style={styles.rowMid}>
+                  <Text style={styles.rowSym} numberOfLines={1}>
+                    {t.symbol}
+                  </Text>
+                  <Text variant="caption" tone="muted" numberOfLines={1}>
+                    {t.marketCapUsd != null ? `${formatUsd(t.marketCapUsd, true)} MC · ` : ''}
+                    {t.name}
+                  </Text>
+                </View>
+                <View style={styles.rowRight}>
+                  <Text style={styles.rowVal}>{t.priceUsd != null ? formatUsd(t.priceUsd) : '—'}</Text>
+                  {pct !== null ? (
+                    <Text style={[styles.rowPct, { color: pct >= 0 ? color.pnl.up : color.pnl.down }]}>
+                      {pct >= 0 ? '▲' : '▼'} {formatPct(Math.abs(pct), Math.abs(pct) >= 1 ? 0 : 2)}
+                    </Text>
+                  ) : null}
+                </View>
+              </Tappable>
+            </Animated.View>
+          );
+        })}
+      </View>
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
   search: {
     flexDirection: 'row',
@@ -249,10 +357,29 @@ const styles = StyleSheet.create({
   scanBtn: { width: 32, height: 32, borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center' },
   addrActions: { flexDirection: 'row', gap: space[2] },
   head: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: space[1] },
+  trendBar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: space[2] },
   modeTabs: { flexDirection: 'row', alignItems: 'center', gap: space[4] },
   modeBtn: { paddingVertical: 4 },
-  modeText: { fontFamily: fontFamily.medium, fontSize: 17, letterSpacing: -0.3, color: color.text.muted },
+  modeText: { fontFamily: fontFamily.medium, fontSize: 16.5, letterSpacing: -0.3, color: color.text.muted },
   modeTextOn: { fontFamily: fontFamily.display, color: color.text.primary },
+  sectorRail: { gap: space[2], paddingVertical: 2 },
+  sectorCard: {
+    minWidth: 112,
+    paddingHorizontal: space[3],
+    paddingVertical: space[3],
+    borderRadius: radius.md,
+    backgroundColor: color.bg.surface,
+    borderWidth: 1,
+    borderColor: color.border.hairline,
+    gap: 3,
+  },
+  sectorCardOn: {
+    borderColor: color.text.primary,
+    backgroundColor: color.bg.raised,
+  },
+  sectorLabel: { fontFamily: fontFamily.display, fontSize: 14, color: color.text.secondary },
+  sectorLabelOn: { color: color.text.primary },
+  sectorPct: { fontFamily: fontFamily.display, fontSize: 13.5, fontVariant: ['tabular-nums'] },
   poolList: { gap: space[2] },
   row: { flexDirection: 'row', alignItems: 'center', gap: space[3], paddingVertical: 10, borderRadius: radius.md },
   rowMid: { flex: 1, gap: 2, minWidth: 0 },

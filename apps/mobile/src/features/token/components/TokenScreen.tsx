@@ -13,6 +13,7 @@ import { useTaggedHolders, useTokenInfo, useTokenSocials } from '../api';
 import { HolderNote, TagChip } from './HolderTags';
 import { PriceChart } from './PriceChart';
 import { PriceAlertSheet } from './PriceAlertSheet';
+import { ConfluenceStrip } from './ConfluenceStrip';
 import { SafetyCard } from './SafetyCard';
 import { TRADE_BAR_SPACE, TradeBar } from './TradeBar';
 import { openWallet } from '@/features/wallet-profile/open';
@@ -161,6 +162,8 @@ export function TokenScreen({ address }: { address: string }) {
         ) : null}
 
         <PriceChart address={address} priceUsd={t?.priceUsd ?? null} />
+
+        <ConfluenceStrip address={address} symbol={t?.token.symbol} />
 
         <View style={{ gap: space[3] }}>
           <Text variant="label" tone="muted">

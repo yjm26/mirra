@@ -12,6 +12,7 @@ import { useTaggedHolders, useTokenInfo } from '../api'
 import { useCoinSheet, useTradeSheet } from '../store'
 import { PriceChart } from './PriceChart'
 import { PriceAlertSheet } from './PriceAlertSheet'
+import { ConfluenceStrip } from './ConfluenceStrip'
 import { SafetyCard } from './SafetyCard'
 
 const QUICK = [25, 50, 100, 250] as const
@@ -154,6 +155,8 @@ function Body({
 
       <ScrollView contentContainerStyle={styles.body} showsVerticalScrollIndicator={false}>
         <PriceChart address={address} priceUsd={t?.priceUsd ?? null} compact />
+
+        <ConfluenceStrip address={address} symbol={ref?.symbol} onOpenWallet={close} />
 
         <Holders address={address} />
 

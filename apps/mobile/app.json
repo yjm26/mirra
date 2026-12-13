@@ -20,7 +20,24 @@
         "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
       },
-      "predictiveBackGestureEnabled": false
+      "predictiveBackGestureEnabled": false,
+      "intentFilters": [
+        {
+          "action": "SEND",
+          "category": ["DEFAULT"],
+          "data": [{ "mimeType": "text/plain" }]
+        },
+        {
+          "action": "VIEW",
+          "category": ["BROWSABLE", "DEFAULT"],
+          "data": [
+            { "scheme": "https", "host": "dexscreener.com", "pathPrefix": "/solana" },
+            { "scheme": "https", "host": "pump.fun" },
+            { "scheme": "https", "host": "birdeye.so", "pathPrefix": "/token" },
+            { "scheme": "https", "host": "solscan.io" }
+          ]
+        }
+      ]
     },
     "web": {
       "favicon": "./assets/favicon.png",

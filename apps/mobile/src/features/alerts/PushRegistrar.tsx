@@ -10,7 +10,7 @@ import { DEFAULT_RULES, spentToday, useTracker } from '@/features/tracker/store'
 import { judge } from '@/features/tracker/copy';
 import { TokenInfo } from '@/features/token/api';
 import { apiGet, apiPost } from '@/shared/lib/api';
-import { type AlertData, checkExits, checkPriceAlerts, freshTrades, show, syncBackgroundAlerts, tradeAlert } from './background';
+import { type AlertData, checkDumpAlerts, checkExits, checkPriceAlerts, freshTrades, show, syncBackgroundAlerts, tradeAlert } from './background';
 import { shortAddress } from '@/shared/lib/format';
 import { toast } from '@/shared/ui';
 
@@ -91,21 +91,23 @@ function notify(a: ReturnType<typeof tradeAlert>) {
   show(a).catch(() => {});
 }
 
-// Take profit / stop loss on copied coins + token price target alerts while the app is open, every minute.
+// Take profit / stop loss on copied coins + token price target alerts + whale/dev dump alerts while open.
 function useExitAlerts() {
   const open = useTracker((s) => s.copies.some((c) => !c.alerted));
   const hasPrice = useSession((s) => (s.priceAlerts ?? []).some((a) => !a.triggered));
+  const watchDumps = useSession((s) => s.dumpAlertsEnabled !== false && (s.watchlist ?? []).length > 0);
   useEffect(() => {
-    if (!open && !hasPrice) return;
+    if (!open && !hasPrice && !watchDumps) return;
     const fetchPrice = async (mint: string) => (await apiGet(`/tokens/${mint}`, TokenInfo)).priceUsd;
     const tick = () => {
       if (open) void checkExits(fetchPrice).catch(() => {});
       if (hasPrice) void checkPriceAlerts(fetchPrice).catch(() => {});
+      if (open || watchDumps) void checkDumpAlerts().catch(() => {});
     };
     tick();
     const id = setInterval(tick, 60_000);
     return () => clearInterval(id);
-  }, [open, hasPrice]);
+  }, [open, hasPrice, watchDumps]);
 }
 
 // Server push when the app has an Expo project; otherwise alerts from the phone while Mirra runs.
@@ -147,9 +149,10 @@ export function PushRegistrar() {
   // Background check (about every 15 min) while the app is closed.
   const copiesOpen = useTracker((s) => s.copies.some((c) => !c.alerted));
   const priceAlertsOpen = useSession((s) => (s.priceAlerts ?? []).some((a) => !a.triggered));
+  const dumpsOpen = useSession((s) => s.dumpAlertsEnabled !== false && (s.watchlist ?? []).length > 0);
   useEffect(() => {
-    syncBackgroundAlerts(!server && (tracking || copiesOpen || priceAlertsOpen)).catch((e: Error) => console.warn('background alerts', e.message));
-  }, [server, tracking, copiesOpen, priceAlertsOpen]);
+    syncBackgroundAlerts(!server && (tracking || copiesOpen || priceAlertsOpen || dumpsOpen)).catch((e: Error) => console.warn('background alerts', e.message));
+  }, [server, tracking, copiesOpen, priceAlertsOpen, dumpsOpen]);
 
   useEffect(() => {
     if (!native) return;

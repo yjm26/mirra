@@ -45,6 +45,7 @@ type SessionState = {
   priceAlerts: PriceAlert[];
   safetyPrefs: SafetyPrefs;
   minAlertUsd: number;
+  dumpAlertsEnabled: boolean;
   quickBuyUsd: number;
   slippage: number;
   joinedAt: number | null;
@@ -60,12 +61,13 @@ type SessionState = {
   markPriceAlert: (id: string) => void;
   setSafetyPrefs: (patch: Partial<SafetyPrefs>) => void;
   setMinAlertUsd: (v: number) => void;
+  setDumpAlertsEnabled: (v: boolean) => void;
   setQuickBuyUsd: (v: number) => void;
   setSlippage: (v: number) => void;
   reset: () => void;
 };
 
-const initial = { onboarded: false, walletAddress: null, username: null as string | null, followed: [] as string[], muted: [] as string[], watchlist: [] as TokenRef[], priceAlerts: [] as PriceAlert[], safetyPrefs: { ...SAFETY_PRESETS.balanced } as SafetyPrefs, minAlertUsd: 1000, quickBuyUsd: 50, slippage: 0.01, joinedAt: null as number | null };
+const initial = { onboarded: false, walletAddress: null, username: null as string | null, followed: [] as string[], muted: [] as string[], watchlist: [] as TokenRef[], priceAlerts: [] as PriceAlert[], safetyPrefs: { ...SAFETY_PRESETS.balanced } as SafetyPrefs, minAlertUsd: 1000, dumpAlertsEnabled: true, quickBuyUsd: 50, slippage: 0.01, joinedAt: null as number | null };
 
 const toggle = (list: string[], v: string) => (list.includes(v) ? list.filter((x) => x !== v) : [...list, v]);
 
@@ -112,6 +114,7 @@ export const useSession = create<SessionState>()(
         set((s) => ({ priceAlerts: (s.priceAlerts ?? []).map((x) => (x.id === id ? { ...x, triggered: true } : x)) })),
       setSafetyPrefs: (patch) => set((s) => ({ safetyPrefs: { ...(s.safetyPrefs ?? SAFETY_PRESETS.balanced), ...patch } })),
       setMinAlertUsd: (minAlertUsd) => set({ minAlertUsd }),
+      setDumpAlertsEnabled: (dumpAlertsEnabled) => set({ dumpAlertsEnabled }),
       setQuickBuyUsd: (quickBuyUsd) => set({ quickBuyUsd }),
       setSlippage: (slippage) => set({ slippage }),
       reset: () => set({ ...initial }),
