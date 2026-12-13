@@ -31,16 +31,20 @@ const PeriodRow = z.object({
   best: z.object({ symbol: z.string(), pnlUsd: z.number() }).nullable(),
 });
 
+export const periodTradersQuery = (period: Period) => ({
+  queryKey: [...leaderboardKeys.traders, period] as const,
+  queryFn: async ({ signal }: { signal: AbortSignal }): Promise<TopTrader[]> => {
+    if (!LIVE_API) return mockFetch(mockTopTraders, { emptyValue: [] });
+    const rows = await apiGet(`/leaderboard/${period}`, z.array(PeriodRow), signal);
+    return rows.map((r) => ({ address: r.address, name: r.label ?? short(r.address), pnlUsd: r.pnlUsd, winRate: r.winRate, trades: r.trades, best: r.best?.symbol ?? null }));
+  },
+  staleTime: 5 * 60_000,
+});
+
 // PnL from each wallet's CoinGecko trades in the window, valued at its average buy price.
 export function usePeriodTraders(period: Period) {
   return useQuery({
-    queryKey: [...leaderboardKeys.traders, period],
-    queryFn: async ({ signal }): Promise<TopTrader[]> => {
-      if (!LIVE_API) return mockFetch(mockTopTraders, { emptyValue: [] });
-      const rows = await apiGet(`/leaderboard/${period}`, z.array(PeriodRow), signal);
-      return rows.map((r) => ({ address: r.address, name: r.label ?? short(r.address), pnlUsd: r.pnlUsd, winRate: r.winRate, trades: r.trades, best: r.best?.symbol ?? null }));
-    },
-    staleTime: 5 * 60_000,
+    ...periodTradersQuery(period),
     placeholderData: (prev) => prev,
   });
 }

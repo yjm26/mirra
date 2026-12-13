@@ -32,7 +32,7 @@ export function mergeRuns(items: FeedItem[]): FeedItem[] {
 }
 
 export const followingKeys = {
-  feed: (mode: string, wallets: string[]) => ['feed', mode, wallets.join(',')] as const,
+  feed: (mode: string, wallets: string[]) => ['feed', mode, [...wallets].sort().join(',')] as const,
   wallets: ['following', 'wallets'] as const,
 };
 
@@ -48,17 +48,23 @@ const mockFeed = (): FeedItem[] =>
     position: { valueUsd: a.trade.valueUsd * 1.3, pnlUsd: a.trade.valueUsd * 0.3, open: a.trade.side === 'buy' },
   }));
 
+export const feedQuery = (mode: 'for_you' | 'following', followed: string[]) => ({
+  queryKey: followingKeys.feed(mode, followed),
+  queryFn: ({ signal }: { signal: AbortSignal }) => {
+    if (!LIVE_API) return mockFetch(mode === 'following' ? mockFeed().filter((f) => followed.includes(f.wallet)) : mockFeed(), { emptyValue: [] });
+    if (mode === 'following' && !followed.length) return Promise.resolve([] as FeedItem[]);
+    const q = new URLSearchParams({ wallets: followed.join(','), top: mode === 'for_you' ? '1' : '0' });
+    return apiGet(`/feed?${q}`, z.array(FeedItem), signal);
+  },
+  staleTime: 20_000,
+});
+
 // For you: top traders plus followed wallets. Following: followed wallets only.
 export function useFeed(mode: 'for_you' | 'following', followed: string[]) {
   return useQuery({
-    queryKey: followingKeys.feed(mode, followed),
-    queryFn: ({ signal }) => {
-      if (!LIVE_API) return mockFetch(mode === 'following' ? mockFeed().filter((f) => followed.includes(f.wallet)) : mockFeed(), { emptyValue: [] });
-      if (mode === 'following' && !followed.length) return Promise.resolve([] as FeedItem[]);
-      const q = new URLSearchParams({ wallets: followed.join(','), top: mode === 'for_you' ? '1' : '0' });
-      return apiGet(`/feed?${q}`, z.array(FeedItem), signal);
-    },
+    ...feedQuery(mode, followed),
     select: mergeRuns,
+    placeholderData: (prev) => prev,
     refetchInterval: 30_000,
   });
 }
