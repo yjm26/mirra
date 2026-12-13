@@ -17,5 +17,6 @@ export { Segmented } from './Segmented';
 export { Tabs } from './Tabs';
 export { Tappable } from './Tappable';
 export { Toaster, toast } from './Toast';
+export { usePullRefresh } from './PullRefresh';
 export { CoinGeckoCredit } from './CoinGeckoCredit';
 export { Choice, Field } from './Choice';

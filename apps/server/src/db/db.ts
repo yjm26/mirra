@@ -34,6 +34,7 @@ export function openDb(path: string) {
     CREATE INDEX IF NOT EXISTS device_follows_wallet ON device_follows (wallet);
     CREATE TABLE IF NOT EXISTS wallet_age (wallet TEXT PRIMARY KEY, first_ts INTEGER, old INTEGER NOT NULL, checked_at INTEGER NOT NULL);
     CREATE TABLE IF NOT EXISTS watch (wallet TEXT PRIMARY KEY, last_ts INTEGER NOT NULL);
+    CREATE TABLE IF NOT EXISTS snapshots (key TEXT PRIMARY KEY, at INTEGER NOT NULL, json TEXT NOT NULL);
   `);
   // older files: add columns that came later
   const cols = (db.prepare('PRAGMA table_info(wallet_sync)').all() as { name: string }[]).map((c) => c.name);

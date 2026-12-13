@@ -4,7 +4,7 @@ import { config } from './config.ts';
 import { openDb } from './db/db.ts';
 import { createRouter, HttpError } from './http/router.ts';
 import { leaderboard, topTrades } from './market/leaderboard.ts';
-import { activeTraders, search, token, topTraders, trending } from './market/market.ts';
+import { activeTraders, peekCache, search, seedCache, token, topTraders, trending } from './market/market.ts';
 import { chart, type Tf } from './market/chart.ts';
 import { taggedHolders } from './market/holders.ts';
 import { safety } from './market/safety.ts';
@@ -72,7 +72,23 @@ get('/top-trades', async () => topTrades());
 get('/markets/stocks', async () => stocks());
 // The coin list behind stock mints is big: load it once at start.
 void stocks().catch((e: Error) => console.warn('stocks warm', e.message));
-void topTrades().catch((e: Error) => console.warn('top trades warm', e.message));
+// Leaderboards take 10-20 s cold (CoinGecko trades per wallet). The last ones are saved every 5 min and
+// served at boot if under 6 h old; else all three build at boot, one after another.
+const BOARDS = ['board:24h', 'board:7d', 'board:30d'];
+for (const r of db.prepare(`SELECT key, at, json FROM snapshots WHERE key IN (${BOARDS.map(() => '?').join(',')})`).all(...BOARDS) as { key: string; at: number; json: string }[]) {
+  if (Date.now() - r.at < 6 * 3_600_000) seedCache(r.key, JSON.parse(r.json));
+}
+const saveBoards = () => {
+  for (const key of BOARDS) {
+    void peekCache(key).then((v) => v !== undefined && db.prepare('INSERT OR REPLACE INTO snapshots (key, at, json) VALUES (?,?,?)').run(key, Date.now(), JSON.stringify(v)));
+  }
+};
+setInterval(saveBoards, 5 * 60_000).unref();
+void (async () => {
+  for (const p of ['24h', '7d', '30d'] as const) await periodBoard(p).catch((e: Error) => console.warn('board warm', p, e.message));
+  await topTrades().catch((e: Error) => console.warn('top trades warm', e.message));
+  saveBoards();
+})();
 // Phone registers its Expo push token with the wallets it follows.
 post('/devices', async ({ body }) => registerDevice(db, body));
 // Buy and sell: Jupiter builds the transaction, the phone's wallet signs, Jupiter lands it.

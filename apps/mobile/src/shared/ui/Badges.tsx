@@ -48,7 +48,7 @@ export function TokenBadge({ symbol, size = 36, imageUrl }: { symbol: string; si
       <Text variant="label" tone="secondary" style={{ fontSize: Math.max(9, size * 0.28) }}>
         {symbol.replace(/^\$/, '').slice(0, 3).toUpperCase()}
       </Text>
-      {imageUrl && !broken ? <Image source={{ uri: imageUrl }} style={[StyleSheet.absoluteFill, round]} contentFit="cover" transition={150} onError={() => setBroken(true)} accessibilityIgnoresInvertColors /> : null}
+      {imageUrl && !broken ? <Image source={{ uri: imageUrl }} style={[StyleSheet.absoluteFill, round]} contentFit="cover" transition={150} cachePolicy="memory-disk" recyclingKey={imageUrl} onError={() => setBroken(true)} accessibilityIgnoresInvertColors /> : null}
     </View>
   );
 }

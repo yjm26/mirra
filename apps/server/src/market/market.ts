@@ -36,6 +36,15 @@ export function cached<T>(key: string, ttlMs: number, fn: () => Promise<T>): Pro
   return p;
 }
 
+// Put a saved value in the cache (as fresh) and read a finished one back, for snapshots across restarts.
+export function seedCache(key: string, value: unknown) {
+  cache.set(key, { at: Date.now(), p: Promise.resolve(value), done: true });
+}
+export async function peekCache(key: string): Promise<unknown> {
+  const hit = cache.get(key);
+  return hit?.done ? hit.p : undefined;
+}
+
 const num = (v: string | number | null | undefined) => (v === null || v === undefined || v === '' ? null : Number(v));
 const QUOTES = new Set(['So11111111111111111111111111111111111111112', 'EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v', 'Es9vMFrzaCERmJfrF4H2FYD4KCoNkY11McCe8BenwNYB']);
 

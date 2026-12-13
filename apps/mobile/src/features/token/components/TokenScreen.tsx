@@ -7,7 +7,7 @@ import { ChevronLeft } from 'lucide-react-native';
 import { useSession } from '@/features/session';
 import { shortAddress } from '@/shared/lib/format';
 import { color, motion, screenTop, space, radius } from '@/shared/theme';
-import { CoinGeckoCredit, Button, EmptyState, ErrorState, Header, PnlText, Segmented, Skeleton, Tappable, Text, TokenBadge } from '@/shared/ui';
+import { CoinGeckoCredit, Button, EmptyState, ErrorState, Header, PnlText, Segmented, Skeleton, Tappable, Text, TokenBadge, usePullRefresh } from '@/shared/ui';
 import { useTaggedHolders, useTokenInfo } from '../api';
 import { HolderNote, TagChip } from './HolderTags';
 import { PriceChart } from './PriceChart';
@@ -28,18 +28,22 @@ type Group = 'top10' | 'snipers' | 'insiders' | 'early';
 const TAG = { snipers: 'sniper', insiders: 'insider', early: 'early' } as const;
 const GROUP_NAMES: Record<Group, string> = { top10: 'holders', snipers: 'snipers', insiders: 'insiders', early: 'early buyers' };
 // Each tab carries its share of supply, so the numbers stay visible without a summary row.
-const groupOptions = (s: { top10Pct: number; sniperPct: number; insiderPct: number; earlyPct: number }) =>
-  [
+// Without a launch read, sniper/insider/early are unknown: a dash, not 0%.
+const groupOptions = (s: { top10Pct: number; sniperPct: number; insiderPct: number; earlyPct: number }, launch: boolean) => {
+  const pct = (v: number) => (launch ? `${v.toFixed(0)}%` : '—');
+  return [
     { value: 'top10', label: `Top 10 ${s.top10Pct.toFixed(0)}%` },
-    { value: 'snipers', label: `Snipers ${s.sniperPct.toFixed(0)}%` },
-    { value: 'insiders', label: `Insiders ${s.insiderPct.toFixed(0)}%` },
-    { value: 'early', label: `Early ${s.earlyPct.toFixed(0)}%` },
+    { value: 'snipers', label: `Snipers ${pct(s.sniperPct)}` },
+    { value: 'insiders', label: `Insiders ${pct(s.insiderPct)}` },
+    { value: 'early', label: `Early ${pct(s.earlyPct)}` },
   ] as const satisfies readonly { value: Group; label: string }[];
+};
 
 export function TokenScreen({ address }: { address: string }) {
   const insets = useSafeAreaInsets();
   const info = useTokenInfo(address);
   const holders = useTaggedHolders(address);
+  const refresh = usePullRefresh([['token', address]]);
   const { followed, toggleFollow } = useSession();
   const t = info.data;
   const [group, setGroup] = useState<Group>('top10');
@@ -58,7 +62,7 @@ export function TokenScreen({ address }: { address: string }) {
 
   return (
     <View style={styles.screen}>
-      <ScrollView contentContainerStyle={[styles.content, { paddingTop: insets.top + screenTop, paddingBottom: TRADE_BAR_SPACE + insets.bottom }]}>
+      <ScrollView refreshControl={refresh} contentContainerStyle={[styles.content, { paddingTop: insets.top + screenTop, paddingBottom: TRADE_BAR_SPACE + insets.bottom }]}>
         {t ? (
           <Animated.View entering={motion.fadeIn} style={styles.ident}>
             <BackButton />
@@ -109,7 +113,7 @@ export function TokenScreen({ address }: { address: string }) {
             <EmptyState title="No holder data" body="No holder data yet." />
           ) : (
             <>
-              <Segmented value={group} options={groupOptions(holders.data.summary)} onChange={setGroup} />
+              <Segmented value={group} options={groupOptions(holders.data.summary, !!holders.data.launch)} onChange={setGroup} />
               <HolderNote data={holders.data} />
               <View style={{ gap: 2 }}>
                 {shown.length === 0 ? (

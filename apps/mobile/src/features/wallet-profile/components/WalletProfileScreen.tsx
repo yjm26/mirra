@@ -22,6 +22,7 @@ import { CoinGeckoCredit,
   Text,
   TokenBadge,
   Tappable,
+  usePullRefresh,
 } from '@/shared/ui';
 import {
   formatCount,
@@ -60,9 +61,10 @@ const dash = '—';
 export function WalletProfileScreen({ address }: { address: string }) {
   const q = useWalletProfile(address);
   const name = useWalletLabel(address);
+  const refresh = usePullRefresh([['wallet', address]]);
 
   return (
-    <Screen>
+    <Screen refreshControl={refresh}>
       <TopBar address={address} name={name} />
       {q.isError ? (
         <>

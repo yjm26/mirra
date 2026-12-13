@@ -12,10 +12,11 @@ import {
   Segmented,
   Text,
   Tappable,
+  usePullRefresh,
 } from '@/shared/ui'
 import { formatPct } from '@/shared/lib/format'
 import { color, motion, radius, space } from '@/shared/theme'
-import { usePeriodTraders, type Period } from './api'
+import { leaderboardKeys, usePeriodTraders, type Period } from './api'
 import { openWallet } from '@/features/wallet-profile/open'
 
 const PERIODS = [
@@ -27,10 +28,11 @@ const PERIODS = [
 export function LeaderboardScreen() {
   const [period, setPeriod] = useState<Period>('7d')
   const traders = usePeriodTraders(period)
+  const refresh = usePullRefresh([leaderboardKeys.traders])
   const { followed, toggleFollow } = useSession()
 
   return (
-    <Screen>
+    <Screen refreshControl={refresh}>
       <View style={styles.head}>
         <Text variant="label" tone="muted">
           TOP PNL

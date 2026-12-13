@@ -1,5 +1,6 @@
 import { useEffect } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { Platform, StyleSheet, View } from 'react-native';
+import * as Haptics from 'expo-haptics';
 import Animated, { FadeOutUp, SlideInUp } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Check, X } from 'lucide-react-native';
@@ -14,9 +15,14 @@ const useToasts = create<{ list: Toast[]; push: (t: Omit<Toast, 'id'>) => void; 
   drop: (id) => set((s) => ({ list: s.list.filter((x) => x.id !== id) })),
 }));
 
+// Each outcome toast buzzes on the same frame it shows: success or error.
+const buzz = (t: Haptics.NotificationFeedbackType) => {
+  if (Platform.OS !== 'web') Haptics.notificationAsync(t).catch(() => {});
+};
+
 export const toast = {
-  ok: (title: string, body?: string) => useToasts.getState().push({ title, body, tone: 'ok' }),
-  error: (title: string, body?: string) => useToasts.getState().push({ title, body, tone: 'error' }),
+  ok: (title: string, body?: string) => (buzz(Haptics.NotificationFeedbackType.Success), useToasts.getState().push({ title, body, tone: 'ok' })),
+  error: (title: string, body?: string) => (buzz(Haptics.NotificationFeedbackType.Error), useToasts.getState().push({ title, body, tone: 'error' })),
 };
 
 const SHOW_MS = 3500;

@@ -153,10 +153,12 @@ function Body({
 function Holders({ address }: { address: string }) {
   const q = useTaggedHolders(address)
   const s = q.data?.summary
+  // Without a launch read, snipers and insiders are unknown: a dash, not 0%.
+  const launch = !!q.data?.launch
   const cells = [
-    { label: 'Top 10', pct: s?.top10Pct, bad: 30 },
-    { label: 'Snipers', pct: s?.sniperPct, bad: 10 },
-    { label: 'Insiders', pct: s?.insiderPct, bad: 10 },
+    { label: 'Top 10', pct: s?.top10Pct, bad: 30, known: true },
+    { label: 'Snipers', pct: s?.sniperPct, bad: 10, known: launch },
+    { label: 'Insiders', pct: s?.insiderPct, bad: 10, known: launch },
   ]
   if (q.isError) return null
   return (
@@ -168,6 +170,10 @@ function Holders({ address }: { address: string }) {
           </Text>
           {c.pct === undefined ? (
             <Skeleton width={44} height={16} />
+          ) : !c.known ? (
+            <Text variant="bodyStrong" tone="muted" style={styles.num}>
+              —
+            </Text>
           ) : (
             <Text variant="bodyStrong" tone={c.pct >= c.bad ? 'down' : 'primary'} style={styles.num}>
               {c.pct.toFixed(1)}%
