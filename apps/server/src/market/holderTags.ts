@@ -14,13 +14,15 @@ export type TaggedHolder = Holder & { entryMcUsd: number | null; tags: HolderTag
 
 const secs = (ms: number) => `${Math.max(0, Math.round(ms / 1000))}s`;
 
-export function tagHolder(h: Holder, l: Launch | null, supply: number | null, mcUsd: number | null, pools: string[] = []): TaggedHolder {
+export function tagHolder(h: Holder, l: Launch | null, supply: number | null, mcUsd: number | null, pools: string[] = [], devAddress: string | null = null): TaggedHolder {
   const tags: HolderTag[] = [];
   if (pools.includes(h.address)) return { ...h, entryMcUsd: null, tags: [{ id: 'pool', label: 'Liquidity pool', reason: 'Tokens sitting in a trading pool' }] };
   const entryMcUsd = h.avgBuyUsd && supply ? h.avgBuyUsd * supply : null;
   if (KNOWN[h.address]) tags.push({ id: 'exchange', label: KNOWN[h.address]!, reason: 'Known exchange wallet' });
   const first = l?.buyers[h.address];
-  if (l && h.address === l.creator) tags.push({ id: 'dev', label: 'Dev', reason: 'Created the token' });
+  // Creator from the launch scan, or CoinGecko's developer address when there is no scan (older tokens).
+  const dev = l?.creator ?? devAddress;
+  if (dev && h.address === dev) tags.push({ id: 'dev', label: 'Dev', reason: 'Created the token' });
   else if (first && l) {
     const sameSlot = first.slot !== null && first.slot === l.slot;
     if (first.how === 'from_dev') tags.push({ id: 'insider', label: 'Insider', reason: 'Got tokens straight from the creator' });

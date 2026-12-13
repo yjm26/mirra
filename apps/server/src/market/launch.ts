@@ -12,13 +12,13 @@ export type Launch = { at: number; slot: number | null; creator: string | null; 
 
 export function launch(mint: string): Promise<Launch | null> {
   return cached(`launch:${mint}`, 24 * 3600_000, async () => {
-    let after: string | undefined;
+    let cursor: string | undefined;
     let first: { at: number; slot: number | null; creator: string } | null = null;
     const buyers: Record<string, FirstIn> = {};
     let last = 0;
     let trades = 0;
     for (let page = 0; page < LAUNCH.maxPages; page++) {
-      const txs = await txPage(mint, { asc: true, after, limit: 100, priority: 'low' });
+      const { txs, next } = await txPage(mint, { asc: true, cursor, limit: 100, priority: 'low' });
       if (!txs.length) break;
       for (const tx of txs) {
         if (tx.transactionError) continue;
@@ -33,8 +33,8 @@ export function launch(mint: string): Promise<Launch | null> {
           if (how) buyers[t.toUserAccount] = { at: tx.timestamp, slot: tx.slot ?? null, how };
         }
       }
-      if (!first || txs.at(-1)!.timestamp - first.at > LAUNCH.windowSecs || txs.length < 100) break;
-      after = txs.at(-1)!.signature;
+      if (!first || txs.at(-1)!.timestamp - first.at > LAUNCH.windowSecs || !next) break;
+      cursor = next;
     }
     if (!first) return null;
     return { at: first.at * 1000, slot: first.slot, creator: first.creator, buyers, scannedUntil: last * 1000, trades };

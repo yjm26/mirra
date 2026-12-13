@@ -14,7 +14,7 @@ export async function taggedHolders(mint: string) {
   const found = l === 'pending' ? null : l;
   const ready = found && info?.developer_address ? { ...found, creator: info.developer_address } : found;
   const mc = t.fdvUsd;
-  const tagged = list.map((h) => tagHolder(h, ready, t.supply, mc, t.pools));
+  const tagged = list.map((h) => tagHolder(h, ready, t.supply, mc, t.pools, info?.developer_address ?? null));
   const pct = (id: HolderTag['id']) => tagged.filter((h) => h.tags.some((x) => x.id === id)).reduce((a, h) => a + h.percentage, 0);
   return {
     holders: tagged,

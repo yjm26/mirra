@@ -35,15 +35,28 @@ function poolTx(pool: string) {
   });
 }
 
+// Holder count change over the last 24h, from CoinGecko's holder history.
+function holdersChange24h(mint: string) {
+  return cached(`holdgrow:${mint}`, 15 * 60_000, async () => {
+    const r = await getJson<{ data?: { attributes?: { token_holders_list?: [string, number][] } } }>(`${config.cgBase}/onchain/networks/solana/tokens/${mint}/holders_chart?days=7`, { headers });
+    const pts = (r.data?.attributes?.token_holders_list ?? []).map(([at, n]) => [Date.parse(at), n] as const).filter(([at, n]) => Number.isFinite(at) && n > 0);
+    const last = pts.at(-1);
+    const dayAgo = pts.find(([at]) => at >= Date.now() - 86_400_000);
+    if (!last || !dayAgo || last[0] - dayAgo[0] < 12 * 3_600_000) return null;
+    return last[1] / dayAgo[1] - 1;
+  });
+}
+
 export async function safety(mint: string) {
   const [t, info] = await Promise.all([token(mint), tokenInfo(mint)]);
-  const [h1, holders] = await Promise.all([t.pool ? poolTx(t.pool).catch(() => null) : null, taggedHolders(mint).catch(() => null)]);
+  const [h1, holders, growth] = await Promise.all([t.pool ? poolTx(t.pool).catch(() => null) : null, taggedHolders(mint).catch(() => null), holdersChange24h(mint).catch(() => null)]);
   const crowd = holders && holders.launch ? holders.summary.sniperPct + holders.summary.insiderPct : null;
   return {
     mintAuthority: live(info.mint_authority),
     freezeAuthority: live(info.freeze_authority),
     top10HolderPct: num(info.holders?.distribution_percentage?.top_10) ?? holders?.summary.top10Pct ?? 0,
     holdersCount: info.holders?.count ?? null,
+    holdersChange24hPct: growth,
     liquidityUsd: t.liquidityUsd ?? 0,
     poolAgeHours: t.poolCreatedAt ? (Date.now() - t.poolCreatedAt) / 3_600_000 : 0,
     gtScore: info.gt_score,

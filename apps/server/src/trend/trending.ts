@@ -1,5 +1,7 @@
+import { config } from '../config.ts';
 import type { Db } from '../db/db.ts';
-import { trending, type Duration } from '../market/market.ts';
+import { cached, trending, type Duration } from '../market/market.ts';
+import { getJson } from '../sources/fetch.ts';
 import { smartBuys } from '../market/periodPnl.ts';
 import { tokenInfo } from '../market/safety.ts';
 import { freshPct } from './fresh.ts';
@@ -28,9 +30,27 @@ async function warm(db: Db, pools: string[]) {
   }
 }
 
+// Rank among the Solana pools people search most on CoinGecko right now (1 = most searched; the API gives 10 pools max).
+function searchRanks() {
+  return cached('searched', 5 * 60_000, async () => {
+    type P = { attributes: { trending_rank: number }; relationships: { network: { data: { id: string } }; base_token: { data: { id: string } } } };
+    const r = await getJson<{ data: P[] }>(`${config.cgBase}/onchain/pools/trending_search?pools=10`, { headers: { 'x-cg-pro-api-key': config.cgKey, accept: 'application/json' } });
+    const ranks = new Map<string, number>();
+    const sol = r.data.filter((p) => p.relationships.network.data.id === 'solana').sort((a, b) => a.attributes.trending_rank - b.attributes.trending_rank);
+    for (const p of sol) {
+      const mint = p.relationships.base_token.data.id.replace(/^solana_/, '');
+      if (!ranks.has(mint)) ranks.set(mint, ranks.size + 1);
+    }
+    return ranks;
+  });
+}
+
 export async function richTrending(db: Db, duration: Duration = '24h') {
   const list = (await trending(duration)).slice(0, 20);
-  const infos = await Promise.all(list.map((t) => tokenInfo(t.token.address).catch(() => null)));
+  const [infos, searched] = await Promise.all([
+    Promise.all(list.map((t) => tokenInfo(t.token.address).catch(() => null))),
+    searchRanks().catch(() => new Map<string, number>()),
+  ]);
   const share = mindshare(list.map((t) => t.win.tx?.buyers ?? null));
   void warm(db, list.flatMap((t) => (t.pool ? [t.pool] : [])));
   return list.map((t, i) => {
@@ -44,6 +64,7 @@ export async function richTrending(db: Db, duration: Duration = '24h') {
       smartWallets: smart ? (smart.get(t.token.address) ?? 0) : null,
       freshPct: fresh?.pct ?? null,
       freshSampled: fresh?.sampled ?? 0,
+      searchRank: searched.get(t.token.address) ?? null,
     };
   });
 }

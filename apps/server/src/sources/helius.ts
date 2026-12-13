@@ -16,29 +16,35 @@ export type HeliusTx = {
   accountData: { account: string; nativeBalanceChange: number; tokenBalanceChanges: { userAccount: string; mint: string; rawTokenAmount: { tokenAmount: string; decimals: number } }[] }[];
 };
 
-const API = 'https://api.helius.xyz/v0';
+const HOST = 'https://mainnet.helius-rpc.com';
+const PE = `${HOST}/v1/parsed-events`; // Parsed Events: 10 credits a request (legacy Enhanced API was 100)
 
-// Out of plan credits ("max usage reached"): stop calling Helius for a while and fail at once.
-let outUntil = 0;
-export const heliusOut = () => !config.heliusKey || Date.now() < outUntil;
+// Several keys: a key out of credits ("max usage reached") rests for an hour and the next one is used.
+const keys = config.heliusKeys;
+const restUntil = new Map<string, number>();
+const liveKey = () => keys.find((k) => (restUntil.get(k) ?? 0) < Date.now());
+export const heliusOut = () => !liveKey();
 const OUT = () => new Error('helius_out');
 
-async function hjson<T>(url: string, init: RequestInit = {}): Promise<T> {
+async function hjson<T>(url: (key: string) => string, init: RequestInit = {}): Promise<T> {
   for (let i = 0; ; i++) {
-    if (heliusOut()) throw OUT();
-    countCall(url);
-    const res = await fetch(url, { ...init, signal: AbortSignal.timeout(15_000) }).catch((e: Error) => e);
+    const key = liveKey();
+    if (!key) throw OUT();
+    const u = url(key);
+    countCall(u);
+    const res = await fetch(u, { ...init, signal: AbortSignal.timeout(15_000) }).catch((e: Error) => e);
     if (res instanceof Error) {
-      if (i >= 2) throw res;
+      if (i >= 2) throw new Error(`helius network: ${res.message}`);
     } else {
       if (res.ok) return (await res.json()) as T;
       const text = await res.text().catch(() => '');
       if (res.status === 429 && /max usage/i.test(text)) {
-        outUntil = Date.now() + 10 * 60_000;
-        console.warn('helius credits used up; using CoinGecko and public RPC for 10 min');
-        throw OUT();
+        restUntil.set(key, Date.now() + 60 * 60_000);
+        console.warn(`helius key ${keys.indexOf(key) + 1}/${keys.length} out of credits; ${liveKey() ? 'next key' : 'none left, using backups'}`);
+        i--; // not a retry: go again with the next key
+        continue;
       }
-      if ((res.status !== 429 && res.status < 500) || i >= 3) throw new Error(`${res.status} ${new URL(url).pathname}: ${text.slice(0, 120)}`);
+      if ((res.status !== 429 && res.status < 500) || i >= 3) throw new Error(`${res.status} ${new URL(u).pathname}: ${text.slice(0, 120)}`);
     }
     await new Promise((r) => setTimeout(r, 500 * 2 ** i));
   }
@@ -68,50 +74,103 @@ function lane(gapMs: number) {
       if (!busy) next();
     });
 }
-const parsedLane = lane(Number(process.env.HELIUS_GAP_MS ?? 450));
+const parsedLane = lane(Number(process.env.HELIUS_GAP_MS ?? 550));
 const rpcLane = lane(120);
 
-const RPC = () => `https://mainnet.helius-rpc.com/?api-key=${config.heliusKey}`;
-const PUBLIC_RPC = process.env.SOLANA_RPC_URL || 'https://api.mainnet-beta.solana.com';
+// Parsed Events item -> the HeliusTx shape the callers read.
+type PeTransfer = { fromUserAccount: string | null; toUserAccount: string | null };
+type PeItem = {
+  signature: string;
+  parserStatus: 'OK' | 'ERROR';
+  parsed?: {
+    slot: number;
+    blockTime: number;
+    fee: number;
+    feePayer: string;
+    error: unknown;
+    nativeTransfers?: (PeTransfer & { amount: number })[];
+    tokenTransfers?: (PeTransfer & { mint: string; rawTokenAmount: number | string; decimals: number })[];
+    summary?: { type?: string; parsedData?: { protocol?: string } } | null;
+  };
+};
+function toTx(it: PeItem): HeliusTx | null {
+  const p = it.parsed;
+  if (it.parserStatus !== 'OK' || !p) return null;
+  return {
+    signature: it.signature,
+    timestamp: p.blockTime,
+    slot: p.slot,
+    type: (p.summary?.type ?? 'unknown').toUpperCase(),
+    source: (p.summary?.parsedData?.protocol ?? 'unknown').toUpperCase(),
+    fee: p.fee,
+    feePayer: p.feePayer,
+    transactionError: p.error ?? null,
+    nativeTransfers: (p.nativeTransfers ?? []).map((n) => ({ fromUserAccount: n.fromUserAccount ?? '', toUserAccount: n.toUserAccount ?? '', amount: n.amount })),
+    tokenTransfers: (p.tokenTransfers ?? []).map((t) => ({
+      fromUserAccount: t.fromUserAccount ?? '',
+      toUserAccount: t.toUserAccount ?? '',
+      mint: t.mint,
+      tokenAmount: Number(t.rawTokenAmount) / 10 ** t.decimals,
+    })),
+    accountData: [],
+  };
+}
+const post = (body: unknown) => ({ method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
 
-export function txPage(address: string, opts: { before?: string; until?: string; after?: string; asc?: boolean; limit?: number; priority?: 'high' | 'low' } = {}) {
-  const q = new URLSearchParams({ 'api-key': config.heliusKey, limit: String(opts.limit ?? 100) });
-  if (opts.before) q.set('before', opts.before);
-  if (opts.until) q.set('until', opts.until);
-  if (opts.asc) q.set('sort-order', 'asc');
-  if (opts.after) q.set('after-signature', opts.after);
-  return parsedLane(() => hjson<HeliusTx[]>(`${API}/addresses/${address}/transactions?${q}`), opts.priority);
+// One page (up to 100) of an address's parsed history. `next` continues it; null when there is no more.
+export function txPage(address: string, opts: { asc?: boolean; limit?: number; cursor?: string; priority?: 'high' | 'low' } = {}) {
+  const body = { address, limit: Math.min(opts.limit ?? 100, 100), sortOrder: opts.asc ? 'asc' : 'desc', ...(opts.cursor ? { paginationToken: opts.cursor } : {}) };
+  return parsedLane(async () => {
+    const r = await hjson<{ data: PeItem[]; paginationToken?: string | null }>((k) => `${PE}/transaction-history?api-key=${k}`, post(body));
+    return { txs: r.data.map(toTx).filter((t): t is HeliusTx => !!t), next: r.paginationToken ?? null };
+  }, opts.priority);
 }
 
-export function parseTxs(signatures: string[]) {
-  return parsedLane(() =>
-    hjson<HeliusTx[]>(`${API}/transactions?api-key=${config.heliusKey}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ transactions: signatures }) }),
-  );
+export async function parseTxs(signatures: string[]) {
+  const out: HeliusTx[] = [];
+  for (let i = 0; i < signatures.length; i += 100) {
+    const items = await parsedLane(() => hjson<PeItem[]>((k) => `${PE}/transactions?api-key=${k}`, post({ transactions: signatures.slice(i, i + 100) })));
+    for (const it of items) {
+      const tx = toTx(it);
+      if (tx) out.push(tx);
+    }
+  }
+  return out;
 }
 
 type RpcRes<T> = { result?: T; error?: { message: string } };
-const rpcBody = (method: string, params: unknown) => ({
-  method: 'POST',
-  headers: { 'content-type': 'application/json' },
-  body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params }),
-});
+const rpcBody = (method: string, params: unknown) => post({ jsonrpc: '2.0', id: 1, method, params });
+const PUBLIC_RPC = process.env.SOLANA_RPC_URL || 'https://api.mainnet-beta.solana.com';
+const ALCHEMY = config.alchemyKey ? `https://solana-mainnet.g.alchemy.com/v2/${config.alchemyKey}` : '';
 
-// Standard Solana RPC: Helius first, the public endpoint when Helius is out.
+// Backups for standard methods: Alchemy, then the public endpoint. Errors never carry the key-bearing URL.
+async function backupRpc<T>(method: string, params: unknown): Promise<RpcRes<T>> {
+  if (ALCHEMY) {
+    try {
+      const r = await getJson<RpcRes<T>>(ALCHEMY, rpcBody(method, params), 2);
+      if (!r.error) return r;
+    } catch {
+      // fall through to the public endpoint
+    }
+  }
+  return getJson<RpcRes<T>>(PUBLIC_RPC, rpcBody(method, params), 3);
+}
+
+// Standard Solana RPC: Helius first, then the backups when Helius is out or failing.
 async function rpc<T>(method: string, params: unknown): Promise<T> {
   let r: RpcRes<T>;
   try {
-    r = await rpcLane(() => hjson<RpcRes<T>>(RPC(), rpcBody(method, params)));
-  } catch (e) {
-    if ((e as Error).message !== 'helius_out') throw e;
-    r = await getJson<RpcRes<T>>(PUBLIC_RPC, rpcBody(method, params), 3);
+    r = await rpcLane(() => hjson<RpcRes<T>>((k) => `${HOST}/?api-key=${k}`, rpcBody(method, params)));
+  } catch {
+    r = await backupRpc<T>(method, params);
   }
   if (r.error) throw new Error(`rpc ${method}: ${r.error.message}`);
   return r.result as T;
 }
 
-// Helius-only methods (DAS): no public fallback.
+// Helius-only methods (DAS): no backup.
 async function heliusRpc<T>(method: string, params: unknown): Promise<T> {
-  const r = await rpcLane(() => hjson<RpcRes<T>>(RPC(), rpcBody(method, params)));
+  const r = await rpcLane(() => hjson<RpcRes<T>>((k) => `${HOST}/?api-key=${k}`, rpcBody(method, params)));
   if (r.error) throw new Error(`rpc ${method}: ${r.error.message}`);
   return r.result as T;
 }
@@ -134,8 +193,9 @@ export async function tokenAccounts(owner: string) {
   return { sol: sol.value / 1e9, tokens: [...by].filter(([, v]) => v.raw > 0).map(([mint, v]) => ({ mint, ...v })) };
 }
 
+// Standard method, so it falls back to Alchemy / public when Helius is out.
 export const signatures = (address: string, before?: string) =>
-  heliusRpc<{ signature: string; blockTime: number | null; err: unknown }[]>('getSignaturesForAddress', [address, { limit: 1000, ...(before ? { before } : {}) }]);
+  rpc<{ signature: string; blockTime: number | null; err: unknown }[]>('getSignaturesForAddress', [address, { limit: 1000, ...(before ? { before } : {}) }]);
 
 export type Asset = {
   id: string;

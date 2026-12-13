@@ -170,8 +170,9 @@ export type Holder = { rank: number; address: string; label: string | null; perc
 export function holders(address: string): Promise<Holder[]> {
   return cached(`holders:${address}`, 10 * 60_000, async () => {
     type H = { rank: number; address: string; label: string | null; percentage: string; value: string; realized_pnl_usd: string | null; unrealized_pnl_usd: string | null; average_buy_price_usd: string | null };
-    const r = await cg<{ data: { attributes: { holders: H[] } } }>(`/tokens/${address}/top_holders?holders=20&include_pnl_details=true`);
-    return r.data.attributes.holders.map((h) => ({
+    const r = await cg<{ data?: { attributes?: { holders?: H[] } } }>(`/tokens/${address}/top_holders?holders=20&include_pnl_details=true`);
+    // Brand-new tokens have no holder data yet.
+    return (r.data?.attributes?.holders ?? []).map((h) => ({
       rank: h.rank,
       address: h.address,
       label: label(h.address) ?? h.label,
@@ -315,7 +316,7 @@ export type DumpEvent = {
   pctSupply: number | null;
 };
 
-// Detects recent large sells ($2K+) by the token's developer or a Top-10 whale holder.
+// Detects recent large sells ($2K+) by the token's developer or a Top-10 whale holder, across all of the token's pools.
 export function tokenDumps(mint: string): Promise<{ token: TokenRef; dumps: DumpEvent[] }> {
   return cached(`dumps:${mint}`, 60_000, async () => {
     const [t, hs, info] = await Promise.all([
@@ -328,7 +329,9 @@ export function tokenDumps(mint: string): Promise<{ token: TokenRef; dumps: Dump
     const dev = info.data?.attributes?.developer_address ?? null;
     const poolSet = new Set(t.pools ?? [t.pool]);
     const topWhales = new Map<string, number>();
-    for (const h of hs.slice(0, 12)) {
+    // The ten biggest holders that are not pools or exchanges.
+    for (const h of hs) {
+      if (topWhales.size >= 10) break;
       if (poolSet.has(h.address) || (h.label && /pool|raydium|orca|meteora|exchange|binance|okx|bybit|coinbase/i.test(h.label))) continue;
       topWhales.set(h.address, h.percentage);
     }
@@ -342,7 +345,7 @@ export function tokenDumps(mint: string): Promise<{ token: TokenRef; dumps: Dump
         volume_in_usd: string;
       };
     };
-    const r = await cg<{ data: PoolTrade[] }>(`/pools/${t.pool}/trades?trade_volume_in_usd_greater_than=2000`).catch(() => ({ data: [] as PoolTrade[] }));
+    const r = await cg<{ data: PoolTrade[] }>(`/tokens/${mint}/trades?trade_volume_in_usd_greater_than=2000`).catch(() => ({ data: [] as PoolTrade[] }));
     const cutoff = Date.now() - 2 * 3_600_000;
     const seen = new Set<string>();
     const dumps: DumpEvent[] = [];

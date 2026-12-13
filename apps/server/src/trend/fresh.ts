@@ -29,8 +29,13 @@ export function freshPct(db: Db, pool: string) {
   return cached(`fresh:${pool}`, 15 * 60_000, async () => {
     const r = await getJson<{ data: PoolTrade[] }>(`${config.cgBase}/onchain/networks/solana/pools/${pool}/trades`, { headers });
     const buyers = [...new Set(r.data.filter((t) => t.attributes.kind === 'buy').map((t) => t.attributes.tx_from_address))].slice(0, TREND.sample);
+    // A wallet we could not read is left out, not counted as old; none read means no figure.
     const ages: Age[] = [];
-    for (const w of buyers) ages.push(await walletAge(db, w).catch(() => ({ firstTs: null, old: false })));
+    for (const w of buyers) {
+      const a = await walletAge(db, w).catch(() => null);
+      if (a) ages.push(a);
+    }
+    if (buyers.length && !ages.length) throw new Error('fresh: no wallet ages');
     return { pct: freshShare(ages), sampled: ages.length };
   });
 }
